@@ -145,7 +145,7 @@
                     BorderThickness="1">
                     <ListBox
                         x:Name="historyList"
-                        MaxHeight="480"
+                        MaxHeight="540"
                         Background="Transparent">
                         <ListBox.Styles>
                             <Style Selector="ListBoxItem">

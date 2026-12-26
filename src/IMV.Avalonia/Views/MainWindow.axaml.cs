@@ -76,6 +76,8 @@ public partial class MainWindow : Window
         var config = IMVConfig.Shared.Load();
 
         ApplyConfig(config);
+        _history.LoadRecent(config.AddressHistory ?? []);
+        UpdateNavigationButtons();
 
         // ウィンドウ状態を復元
         config.MainWindowInfo.Restore(this);
@@ -228,6 +230,7 @@ public partial class MainWindow : Window
             var folder = _vm.CurrentFolder ?? "";
             config.LastFolder = IsVirtualFolder(folder) ? "" : folder;
         }
+        config.AddressHistory = [.. _history.Recent];
         IMVConfig.Shared.Save(config);
         exitMode = config.ThumbnailCacheOnExit;
 
@@ -717,6 +720,18 @@ public partial class MainWindow : Window
 
         _history.Clear();
         UpdateNavigationButtons();
+
+        // 終了時の保存を待たずに、設定ファイルからも削除する
+        try
+        {
+            var config = IMVConfig.Shared.Load();
+            config.AddressHistory = [];
+            IMVConfig.Shared.Save(config);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await MessageBoxWindow.ShowError(this, $"設定ファイルから履歴を削除できませんでした。\n\n{ex.Message}", "アドレス履歴の削除");
+        }
     }
 
     #endregion

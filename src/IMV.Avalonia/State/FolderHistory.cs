@@ -51,6 +51,22 @@ public class FolderHistory
     public FolderHistoryEntry? Next => _entries.ElementAtOrDefault(_position + 1);
 
     /// <summary>
+    /// 保存しておいた最近のフォルダを読み込む。「戻る」「進む」の履歴には影響しない。
+    /// </summary>
+    /// <param name="folders">新しい順のフォルダ</param>
+    public void LoadRecent(IEnumerable<string> folders)
+    {
+        _recent.Clear();
+        foreach (var folder in folders
+            .Where(x => !string.IsNullOrEmpty(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(_maxCount))
+        {
+            _recent.Add(folder);
+        }
+    }
+
+    /// <summary>
     /// 新しく開いたフォルダを追加する。現在位置より先の履歴は破棄する。
     /// </summary>
     public void Visit(FolderHistoryEntry entry)
