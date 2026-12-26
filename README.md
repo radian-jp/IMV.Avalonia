@@ -1,18 +1,29 @@
 # IMV.Avalonia
-エクスプローラー風の2ページ見開き表示可能な画像ビューワー。まだまだ開発中。
-サムネイル一覧はマルチスレッドで画像読み込みを行うので、SSDならそこそこ高速に読み込みます。
 
-基本機能は、けんじ氏作成のフリーソフト [Leeyes](http://www3.tokai.or.jp/boxes/leeyes/) を参考にしていますが、
-自分の欲しい機能のみ実装するつもりで、フル機能のカバーまでは目指しません。
+Windows 用の画像・動画ビューアーです。フォルダツリーとサムネイル一覧から選んで、見開きで読めます。
+
+- **見開き表示**: 2ページを並べて表示。右開き・左開きの両方に対応し、漫画や電子書籍の画像も読みやすい
+- **ZIP をそのまま閲覧**: 解凍せずに、フォルダと同じように開ける
+- **サムネイルが速い**: 複数の画像を同時に読み込み、一度作ったサムネイルは保存して再利用
+- **動画も同じ画面で**: 画像と動画を並べて一覧表示し、ホイールで続けて見られる。GIF アニメーションにも対応
+- **新しい形式にも対応**: AVIF、WebP、DDS を追加ソフトなしで表示
+- **インストール不要**: ZIP を解凍して実行するだけ。.NET の導入も不要
 
 **[ダウンロード](https://github.com/radian-jp/IMV.Avalonia/releases/latest)** ｜ **[マニュアル](https://radian-jp.github.io/IMV.Avalonia/)** ｜ [更新履歴](CHANGELOG.md)
 
-インストール方法や操作、設定の説明は、マニュアルをご覧ください。
+操作や設定の説明は、マニュアルをご覧ください。
+
+基本機能は、けんじ氏作成のフリーソフト [Leeyes](http://www3.tokai.or.jp/boxes/leeyes/) を参考にしています。フル機能のカバーは目指さず、自分の欲しい機能を中心に開発中です。
 
 <img width="1756" height="1095" alt="imv" src="https://github.com/user-attachments/assets/759fbc9f-7a33-4a79-a780-fff8460a7bb7" />
 
-## 対応画像形式
-jpeg, png, gif(アニメーション表示もOK), bmp, tif, webp, dds, avif
+## 対応形式
+
+| 種類 | 拡張子 |
+|---|---|
+| 画像 | jpg、jpeg、png、gif、bmp、tif、tiff、webp、dds、avif |
+| 動画 | mp4、avi、wmv、mov、mpeg、mpg |
+| 圧縮ファイル | zip |
 
 ## 設定ファイル
 
