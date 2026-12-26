@@ -165,11 +165,25 @@ public partial class WindowConfigs : Window
 
     private async void OnBrowseClick(object? sender, RoutedEventArgs e)
     {
+        // 現在の保存先を開く。まだ作成されていない場合は、残っている上の階層を開く
+        var config = new IMVConfig();
+        WriteTo(config);
+        var current = config.GetResolvedThumbnailCacheInfo().Folder;
+        var start = await Task.Run(() => FindExistingFolder(current));
+
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "キャッシュの保存先"
+            Title = "キャッシュの保存先",
+            SuggestedStartLocation = start != null ? await StorageProvider.TryGetFolderFromPathAsync(start) : null
         });
         if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
             cacheFolder.Text = path;
+
+        static string? FindExistingFolder(string? folder)
+        {
+            while (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
+                folder = Path.GetDirectoryName(folder);
+            return folder;
+        }
     }
 }
