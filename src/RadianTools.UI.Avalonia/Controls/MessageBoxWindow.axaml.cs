@@ -356,7 +356,7 @@ public partial class MessageBoxWindow : Window
         // 左矢印
         if (e.Key == Key.Left)
         {
-            MoveButtonFocus(true);
+            MoveButtonFocus(false);
             e.Handled = true;
             return;
         }
@@ -364,7 +364,7 @@ public partial class MessageBoxWindow : Window
         // 右矢印
         if (e.Key == Key.Right)
         {
-            MoveButtonFocus(false);
+            MoveButtonFocus(true);
             e.Handled = true;
             return;
         }
