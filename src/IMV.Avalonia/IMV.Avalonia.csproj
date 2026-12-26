@@ -5,6 +5,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <!-- "IMV.Avalonia" を名前空間にすると Avalonia 本体の名前空間と衝突するため IMV とする -->
     <RootNamespace>IMV</RootNamespace>
+    <AssemblyName>IMV</AssemblyName>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Company>RadianTools</Company>
