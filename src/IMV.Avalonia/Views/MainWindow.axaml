@@ -10,30 +10,54 @@
     x:DataType="vm:MainWindowViewModel"
     Icon="/icon/imv.ico">
 
-    <Grid x:Name="rootGrid" ColumnDefinitions="250,5,*">
+    <DockPanel>
 
-        <!--  左: フォルダツリー  -->
-        <controls:FolderTreeView
-            x:Name="folderTree"
-            Grid.Column="0"
-            SelectedItem="{Binding SelectedFolder}"
-            SelectedItemChanged="OnSelectedFolderChanged"
-            SelectedTreePath="{Binding SelectedTreePath, Mode=TwoWay}" />
+        <!--  上: アドレス入力  -->
+        <Grid
+            Margin="4"
+            ColumnDefinitions="*,Auto"
+            DockPanel.Dock="Top">
+            <TextBox
+                x:Name="addressBox"
+                Grid.Column="0"
+                MinHeight="28"
+                Padding="8,4"
+                VerticalContentAlignment="Center"
+                PlaceholderText="フォルダまたはファイルのパスを入力して Enter" />
+            <TextBlock
+                x:Name="addressError"
+                Grid.Column="1"
+                Margin="8,0,4,0"
+                VerticalAlignment="Center"
+                Foreground="#FF9A9A"
+                IsVisible="False" />
+        </Grid>
 
-        <!--  中央: GridSplitter  -->
-        <GridSplitter
-            Grid.Column="1"
-            Background="Gray"
-            ResizeBehavior="PreviousAndNext"
-            ResizeDirection="Columns" />
+        <Grid x:Name="rootGrid" ColumnDefinitions="250,5,*">
 
-        <!--  右: サムネイル一覧  -->
-        <controls:ThumbnailListView
-            x:Name="thumbnailList"
-            Grid.Column="2"
-            Folder="{Binding SelectedFolder.FilePath}"
-            ItemDoubleClick="OnThumbnailDoubleClick"
-            SelectedIndex="{Binding ViewState.SelectedThumbnailIndex, Mode=TwoWay}" />
+            <!--  左: フォルダツリー  -->
+            <controls:FolderTreeView
+                x:Name="folderTree"
+                Grid.Column="0"
+                SelectedItem="{Binding SelectedFolder}"
+                SelectedItemChanged="OnSelectedFolderChanged"
+                SelectedTreePath="{Binding SelectedTreePath, Mode=TwoWay}" />
 
-    </Grid>
+            <!--  中央: GridSplitter  -->
+            <GridSplitter
+                Grid.Column="1"
+                Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                ResizeBehavior="PreviousAndNext"
+                ResizeDirection="Columns" />
+
+            <!--  右: サムネイル一覧  -->
+            <controls:ThumbnailListView
+                x:Name="thumbnailList"
+                Grid.Column="2"
+                Folder="{Binding CurrentFolder}"
+                ItemDoubleClick="OnThumbnailDoubleClick"
+                SelectedIndex="{Binding ViewState.SelectedThumbnailIndex, Mode=TwoWay}" />
+
+        </Grid>
+    </DockPanel>
 </Window>

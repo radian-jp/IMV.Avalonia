@@ -220,6 +220,48 @@ public partial class ThumbnailListView : UserControl, IDisposable
     }
 
     /// <summary>
+    /// 現在のフォルダを読み込み直します。
+    /// </summary>
+    public void Reload() => _ = ReloadFolderAsync();
+
+    /// <summary>
+    /// 指定した名前のファイルを選択し、見える位置までスクロールしてフォーカスを移します。
+    /// </summary>
+    /// <param name="displayName">ファイル名</param>
+    /// <returns>一覧に見つかった場合は true。</returns>
+    public bool SelectItem(string displayName)
+    {
+        for (int i = 0; i < _items.Count; i++)
+        {
+            if (!_items[i].DisplayName.Equals(displayName, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            SelectAndFocus(i);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 先頭のファイルを選択し、フォーカスを移します。
+    /// </summary>
+    public void SelectFirstItem()
+    {
+        if (_items.Count > 0)
+            SelectAndFocus(0);
+    }
+
+    private void SelectAndFocus(int index)
+    {
+        SetCurrentValue(SelectedIndexProperty, index);
+        PART_ListBox.SelectedIndex = index;
+        PART_ListBox.ScrollIntoView(index);
+        PART_ListBox.UpdateLayout();
+        PART_ListBox.ContainerFromIndex(index)?.Focus();
+    }
+
+    /// <summary>
     /// スクロールを最上部に移動
     /// </summary>
     private void ResetScrollToTop()

@@ -1,0 +1,82 @@
+using RadianTools.UI.IO;
+
+namespace IMV.IO;
+
+/// <summary>
+/// アドレス入力の解決結果
+/// </summary>
+/// <param name="Folder">開くフォルダ（ZIPファイルも可）</param>
+/// <param name="FileName">選択するファイルの名前。フォルダが入力された場合は null</param>
+public record AddressTarget(string Folder, string? FileName);
+
+/// <summary>
+/// 入力されたアドレスから、開くフォルダと選択するファイルを求める
+/// </summary>
+public static class AddressResolver
+{
+    /// <summary>
+    /// アドレスを解決する。ディスクやネットワークへのアクセスを伴う。
+    /// </summary>
+    /// <param name="input">入力文字列（前後の引用符と環境変数も可）</param>
+    /// <returns>解決結果。見つからない場合は null</returns>
+    public static AddressTarget? Resolve(string? input)
+    {
+        try
+        {
+            var path = Normalize(input);
+            if (path == null)
+                return null;
+
+            if (Directory.Exists(path))
+                return new AddressTarget(path, null);
+
+            if (File.Exists(path))
+            {
+                // ZIPファイルはフォルダとして開く
+                return IsZip(path)
+                    ? new AddressTarget(path, null)
+                    : new AddressTarget(Path.GetDirectoryName(path)!, Path.GetFileName(path));
+            }
+
+            return ResolveInsideZip(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static string? Normalize(string? input)
+    {
+        var path = Environment.ExpandEnvironmentVariables(input ?? "").Trim().Trim('"').Trim();
+
+        // 「C:」はカレントフォルダではなくドライブのルートとして扱う
+        if (path.Length == 2 && path[1] == ':')
+            path += Path.DirectorySeparatorChar;
+
+        return Path.IsPathFullyQualified(path)
+            ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))
+            : null;
+    }
+
+    private static bool IsZip(string path)
+        => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+    private static AddressTarget? ResolveInsideZip(string path)
+    {
+        var spec = FileSourceFactory.Create(path);
+        if (spec.Kind != FileSourceKind.ZipArchiveDirectory || !File.Exists(spec.RootPath))
+            return null;
+
+        if (FileEnumeratorFactory.Create(path).Enumerate().Any())
+            return new AddressTarget(path, null);
+
+        var parent = Path.GetDirectoryName(path)!;
+        var name = Path.GetFileName(path);
+        var exists = FileEnumeratorFactory.Create(parent).Enumerate()
+            .Any(x => x.DisplayName.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+        return exists ? new AddressTarget(parent, name) : null;
+    }
+}

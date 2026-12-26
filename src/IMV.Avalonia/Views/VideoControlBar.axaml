@@ -18,7 +18,7 @@
     </UserControl.Styles>
 
     <!--  スライダーの見た目は ImageWindow のテーマに従う  -->
-    <Border Padding="6,3" Background="#E6DCDCDC">
+    <Border Padding="6,3" Background="#E62D2D2D">
         <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,70">
 
             <Button

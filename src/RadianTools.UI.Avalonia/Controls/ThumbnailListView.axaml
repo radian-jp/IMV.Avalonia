@@ -41,7 +41,7 @@
                 </Setter>
 
                 <Style Selector="^:selected /template/ Border#Bd">
-                    <Setter Property="Background" Value="#CBE8F6" />
+                    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}" />
                 </Style>
                 <Style Selector="^:disabled /template/ Border#Bd">
                     <Setter Property="Opacity" Value="0.5" />
@@ -54,7 +54,7 @@
                 <Border
                     Margin="2"
                     Padding="2"
-                    BorderBrush="Black"
+                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                     BorderThickness="1">
                     <StackPanel>
                         <Image

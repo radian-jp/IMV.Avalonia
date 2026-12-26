@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using IMV.Common;
 using IMV.Config;
 using IMV.IO;
@@ -15,6 +17,12 @@ public partial class MainWindow : Window
     private readonly MainWindowViewModel _vm = new();
     private ImageWindow? _imageWindow;
 
+    /// <summary>アドレス欄からの移動の番号（古い移動の結果を捨てるため）</summary>
+    private int _navigateVersion;
+
+    /// <summary>アドレス欄からの移動中かどうか</summary>
+    private bool _navigating;
+
     private ColumnDefinition FolderTreeColumn => rootGrid.ColumnDefinitions[0];
 
     /// <summary>
@@ -29,6 +37,20 @@ public partial class MainWindow : Window
             thumbnailList.SelectedIndex >= 0 ? thumbnailList.Items[thumbnailList.SelectedIndex] : null);
 
         DataContext = _vm;
+
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.CurrentFolder))
+                ResetAddress();
+        };
+        addressBox.KeyDown += OnAddressKeyDown;
+        // TextChanged は遅れて発生し、直後に表示したメッセージまで消してしまうため使わない
+        addressBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty)
+                ShowAddressError(null);
+        };
+        addressBox.AddHandler(PointerPressedEvent, OnAddressPointerPressed, RoutingStrategies.Tunnel);
 
         // 設定の読み込み
         var config = IMVConfig.Shared.Load();
@@ -92,7 +114,7 @@ public partial class MainWindow : Window
 
     private async void OnSelectedFolderChanged(object? sender, FolderItemEventArgs e)
     {
-        if (_imageWindow == null)
+        if (_imageWindow == null || _navigating)
             return;
 
         // このイベントはバインディングより先に発生するため、一覧を新しいフォルダに切り替えてから表示する
@@ -101,4 +123,118 @@ public partial class MainWindow : Window
 
         await _imageWindow.ShowImagesAsync(thumbnailList.Items, _vm.ViewState);
     }
+
+    #region アドレス欄
+
+    /// <summary>
+    /// アドレス欄を現在のフォルダに戻す
+    /// </summary>
+    private void ResetAddress()
+    {
+        // 「PC」などの仮想フォルダのパス（::{GUID}）は表示しない
+        var folder = _vm.CurrentFolder ?? "";
+        addressBox.Text = folder.StartsWith("::") ? "" : folder;
+        ShowAddressError(null);
+    }
+
+    private void ShowAddressError(string? message)
+    {
+        addressError.Text = message;
+        addressError.IsVisible = message != null;
+    }
+
+    /// <summary>
+    /// 最初のクリックで全体を選択する
+    /// </summary>
+    private void OnAddressPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (addressBox.IsFocused || !e.GetCurrentPoint(addressBox).Properties.IsLeftButtonPressed)
+            return;
+
+        addressBox.Focus();
+        addressBox.SelectAll();
+        e.Handled = true;
+    }
+
+    private async void OnAddressKeyDown(object? sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter:
+                e.Handled = true;
+                await NavigateAsync(addressBox.Text);
+                break;
+
+            case Key.Escape:
+                e.Handled = true;
+                ResetAddress();
+                addressBox.SelectAll();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// 入力されたフォルダを開く。ファイルの場合は、そのフォルダを開いてファイルを選択する。
+    /// </summary>
+    /// <param name="address">フォルダまたはファイルのパス</param>
+    public async Task NavigateAsync(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address))
+            return;
+
+        // 応答の遅いドライブやネットワークで画面が固まらないよう、存在確認は別スレッドで行う
+        var version = ++_navigateVersion;
+        var target = await Task.Run(() => AddressResolver.Resolve(address));
+        if (version != _navigateVersion || !IsVisible)
+            return;
+
+        if (target == null)
+        {
+            ShowAddressError("見つかりません");
+            return;
+        }
+
+        var selected = OpenFolder(target);
+
+        // 同じフォルダを開き直した場合も、入力した文字列を実際のパスに揃える
+        ResetAddress();
+        if (!selected)
+            ShowAddressError("一覧に表示できないファイルです");
+
+        if (_imageWindow != null)
+            await _imageWindow.ShowImagesAsync(thumbnailList.Items, _vm.ViewState);
+    }
+
+    /// <returns>ファイルが指定されていて、一覧で選択できなかった場合は false</returns>
+    private bool OpenFolder(AddressTarget target)
+    {
+        _navigating = true;
+        try
+        {
+            var previous = _vm.CurrentFolder;
+
+            // ツリーにないフォルダ（ネットワーク共有など）は、一覧だけで開く
+            if (!folderTree.SelectItemFromFilePath(target.Folder))
+            {
+                folderTree.ClearSelection();
+                _vm.CurrentFolder = target.Folder;
+            }
+
+            // 開いていたフォルダの場合は、後から追加されたファイルも表示する
+            if (string.Equals(previous, _vm.CurrentFolder, StringComparison.OrdinalIgnoreCase))
+                thumbnailList.Reload();
+
+            if (target.FileName != null)
+                return thumbnailList.SelectItem(target.FileName);
+
+            thumbnailList.SelectFirstItem();
+            return true;
+        }
+        finally
+        {
+            _navigating = false;
+        }
+    }
+
+    #endregion
 }

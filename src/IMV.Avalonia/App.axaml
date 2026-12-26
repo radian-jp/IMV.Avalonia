@@ -2,9 +2,14 @@
     x:Class="IMV.App"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    RequestedThemeVariant="Light">
+    RequestedThemeVariant="Dark">
     <Application.Styles>
-        <FluentTheme />
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <!--  既定の背景は真っ黒なので、少し明るいグレーにする  -->
+                <ColorPaletteResources x:Key="Dark" RegionColor="#202020" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
 
         <!--  スクロールバーを自動で細くせず、常に通常の太さで表示する  -->
         <Style Selector="TreeView, ListBox">

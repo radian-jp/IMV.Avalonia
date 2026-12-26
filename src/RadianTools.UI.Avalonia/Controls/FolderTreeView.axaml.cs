@@ -147,10 +147,11 @@ public partial class FolderTreeView : UserControl, IDisposable
     /// 指定されたファイルパスに基づいて、ツリー内の対応するアイテムを選択・展開します。
     /// </summary>
     /// <param name="filePath">選択するターゲットのファイルパス。</param>
-    public void SelectItemFromFilePath(string filePath)
+    /// <returns>アイテムが見つかり、選択した場合は true。</returns>
+    public bool SelectItemFromFilePath(string filePath)
     {
         if (string.IsNullOrEmpty(filePath))
-            return;
+            return false;
 
         IEnumerable<FolderTreeItemViewModel> drives = Array.Empty<FolderTreeItemViewModel>();
 
@@ -159,7 +160,7 @@ public partial class FolderTreeView : UserControl, IDisposable
         {
             case FolderRootMode.DesktopVirtualFolders:
                 var pcNode = _rootItems.FirstOrDefault(item => item.Item.DisplayName == "PC");
-                if (pcNode == null) return;
+                if (pcNode == null) return false;
                 if (!pcNode.IsExpanded) pcNode.IsExpanded = true;
                 drives = pcNode.Children;
                 break;
@@ -170,9 +171,29 @@ public partial class FolderTreeView : UserControl, IDisposable
 
         // 再帰的にパスを探索
         var current = SearchChildFromFilePath(filePath, drives);
-        if (current == null) return;
+        if (current == null) return false;
 
         SelectTreeItem(current);
+        return true;
+    }
+
+    /// <summary>
+    /// 選択を解除します。
+    /// </summary>
+    public void ClearSelection() => treeView.SelectedItem = null;
+
+    /// <summary>
+    /// 指定したパスが、フォルダの配下にあるかどうかを判定します。
+    /// </summary>
+    private static bool IsUnder(string filePath, string folderPath)
+    {
+        if (string.IsNullOrEmpty(folderPath))
+            return false;
+
+        // 「C:\abc」が「C:\a」の配下と判定されないよう、区切り文字まで含めて比較する
+        var prefix = folderPath.TrimEnd(Path.DirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        return filePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -190,7 +211,7 @@ public partial class FolderTreeView : UserControl, IDisposable
             }
 
             // パスの階層を掘り下げて探索
-            if (filePath.StartsWith(childPath, StringComparison.OrdinalIgnoreCase))
+            if (IsUnder(filePath, childPath))
             {
                 child.IsExpanded = true;
                 var result = SearchChildFromFilePath(filePath, child.Children);

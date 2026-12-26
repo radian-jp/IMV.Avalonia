@@ -28,7 +28,7 @@
             </Setter>
 
             <Style Selector="^:checked /template/ Border#Border">
-                <Setter Property="Background" Value="#FFFFE08A" />
+                <Setter Property="Background" Value="#4A6E94" />
             </Style>
             <Style Selector="^:pointerover /template/ Border#Border">
                 <Setter Property="Background" Value="#22FFFFFF" />
@@ -75,7 +75,7 @@
                         <Track.IncreaseButton>
                             <RepeatButton
                                 x:Name="PART_IncreaseButton"
-                                Background="#333"
+                                Background="#666"
                                 Theme="{StaticResource TrackButton}" />
                         </Track.IncreaseButton>
 
@@ -97,7 +97,7 @@
         <!--  上部情報バー  -->
         <Grid
             Grid.Row="0"
-            Background="Gainsboro"
+            Background="#2D2D2D"
             ColumnDefinitions="Auto,*">
 
             <StackPanel Grid.Column="0" Orientation="Horizontal">
@@ -140,7 +140,7 @@
                     Width="1"
                     Height="32"
                     Margin="5,0"
-                    BorderBrush="DarkGray"
+                    BorderBrush="#555"
                     BorderThickness="1" />
             </StackPanel>
 
@@ -163,14 +163,14 @@
 
             <Border
                 Grid.Column="0"
-                BorderBrush="Gray"
+                BorderBrush="#444"
                 BorderThickness="1">
                 <local:MediaViewerControl x:Name="LeftImage" />
             </Border>
 
             <Border
                 Grid.Column="1"
-                BorderBrush="Gray"
+                BorderBrush="#444"
                 BorderThickness="1">
                 <local:MediaViewerControl x:Name="RightImage" />
             </Border>
