@@ -8,7 +8,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 - `src/IMV.Avalonia`: アプリ本体（出力は `IMV.exe`）
 - `src/RadianTools.UI.Avalonia`: 共通ライブラリ
 - `external/rsimage`: 画像デコード用 DLL のソース（Rust、サブモジュール）。通常のビルドでは不要
-- `docs`: Web マニュアル（VitePress）。未公開。`npm --prefix docs run dev` で表示を確認する。
+- `docs`: Web マニュアル（VitePress）。GitHub Actions の「マニュアルの公開」を手動で実行すると公開される。`npm --prefix docs run dev` で表示を確認する。
   画面の説明の枠と番号は `UiImage` で画像に重ねる（書き方は `docs/.vitepress/theme/UiImage.vue` のコメント）
 
 ### 実行時に作られるファイル

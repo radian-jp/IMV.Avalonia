@@ -123,6 +123,7 @@ dotnet publish src/IMV.Avalonia/IMV.Avalonia.csproj -c Release -r win-x64 -o pub
 
 6. GitHub の [Actions](https://github.com/radian-jp/IMV.Avalonia/actions) で完了を確認します。
 7. [Releases](https://github.com/radian-jp/IMV.Avalonia/releases) にできた下書きの説明と zip を確認し、公開します。
+8. Actions の画面で「マニュアルの公開」を選び、「Run workflow」で実行します。`docs` の内容が [Web マニュアル](https://radian-jp.github.io/IMV.Avalonia/)に反映されます。
 
 タグと `Version` が違う場合や、`CHANGELOG.md` にそのバージョンの内容がない場合は、途中で止まります。
 
