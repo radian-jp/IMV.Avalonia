@@ -1,0 +1,171 @@
+<Window
+    x:Class="IMV.Views.WindowConfigs"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="設定"
+    Width="640"
+    Height="620"
+    MinWidth="600"
+    MinHeight="300"
+    CanMinimize="False"
+    Icon="/icon/imv.ico"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner">
+
+    <Window.Styles>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="#A0A0A0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <!--  項目名と説明を左、入力欄を右に並べる  -->
+        <Style Selector="Grid.item > StackPanel">
+            <Setter Property="Margin" Value="0,0,12,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Grid.item > NumericUpDown, Grid.item > ComboBox">
+            <Setter Property="Grid.Column" Value="1" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="NumericUpDown">
+            <Setter Property="FormatString" Value="0" />
+            <Setter Property="ParsingNumberStyle" Value="Integer" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <Grid
+            Margin="16,12"
+            ColumnDefinitions="Auto,*,Auto"
+            DockPanel.Dock="Bottom">
+            <StackPanel
+                Grid.Column="0"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    x:Name="resetButton"
+                    Click="OnResetClick"
+                    Content="初期状態に戻す" />
+                <Button
+                    x:Name="deleteAllButton"
+                    Click="OnDeleteAllClick"
+                    Content="キャッシュ・設定ファイルを全削除して終了" />
+            </StackPanel>
+            <StackPanel
+                Grid.Column="2"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    x:Name="applyButton"
+                    Classes="accent"
+                    Click="OnApplyClick"
+                    Content="変更を適用" />
+                <Button
+                    x:Name="cancelButton"
+                    Click="OnCancelClick"
+                    Content="キャンセル"
+                    IsCancel="True" />
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer AllowAutoHide="False">
+            <StackPanel Margin="16,8,24,8" Spacing="12">
+
+                <TextBlock Classes="section" Text="全般" />
+                <Grid Classes="item" ColumnDefinitions="*,190">
+                    <StackPanel>
+                        <TextBlock Text="アドレス履歴の最大件数" />
+                    </StackPanel>
+                    <NumericUpDown x:Name="maxHistory" Maximum="1000" Minimum="1" />
+                </Grid>
+                <Grid Classes="item" ColumnDefinitions="*,190">
+                    <StackPanel>
+                        <TextBlock Text="画像ウィンドウの表示" />
+                    </StackPanel>
+                    <ComboBox x:Name="pageMode">
+                        <ComboBoxItem Content="1ページ" />
+                        <ComboBoxItem Content="2ページ（右→左）" />
+                        <ComboBoxItem Content="2ページ（左→右）" />
+                    </ComboBox>
+                </Grid>
+
+                <TextBlock Classes="section" Text="サムネイル" />
+                <Grid Classes="item" ColumnDefinitions="*,190">
+                    <StackPanel>
+                        <TextBlock Text="フォルダの画像を探す階層数" />
+                        <TextBlock Classes="note" Text="1 はフォルダの直下だけを探します。" />
+                    </StackPanel>
+                    <NumericUpDown x:Name="searchDepth" Maximum="100" Minimum="1" />
+                </Grid>
+                <Grid Classes="item" ColumnDefinitions="*,190">
+                    <StackPanel>
+                        <TextBlock Text="メモリに読み込む上限（MB）" />
+                        <TextBlock Classes="note" Text="ZIP内の圧縮された動画などのサムネイルを作るときに使います。" />
+                    </StackPanel>
+                    <NumericUpDown x:Name="bufferSize" Increment="64" Maximum="65536" Minimum="0" />
+                </Grid>
+
+                <TextBlock Classes="section" Text="サムネイルのキャッシュ" />
+                <CheckBox x:Name="cacheEnabled" Content="作成したサムネイルを保存して再利用する" />
+                <StackPanel IsEnabled="{Binding #cacheEnabled.IsChecked, FallbackValue=False}" Spacing="12">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="保存先のフォルダ" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="cacheFolder" />
+                            <Button
+                                x:Name="browseButton"
+                                Grid.Column="1"
+                                Click="OnBrowseClick"
+                                Content="参照..." />
+                        </Grid>
+                        <TextBlock Classes="note" Text="空にすると既定の場所に保存します。変更しても、前の保存先のファイルは残ります。" />
+                    </StackPanel>
+                    <Grid Classes="item" ColumnDefinitions="*,190">
+                        <StackPanel>
+                            <TextBlock Text="保存期間（日）" />
+                            <TextBlock Classes="note" Text="最後に使ってからの日数。0 は無期限です。" />
+                        </StackPanel>
+                        <NumericUpDown x:Name="retentionDays" Maximum="36500" Minimum="0" />
+                    </Grid>
+                    <Grid Classes="item" ColumnDefinitions="*,190">
+                        <StackPanel>
+                            <TextBlock Text="最大サイズ（MB）" />
+                            <TextBlock Classes="note" Text="超えると、使った日時が古いものから削除します。0 は無制限です。" />
+                        </StackPanel>
+                        <NumericUpDown x:Name="maxSize" Increment="100" Maximum="1000000" Minimum="0" />
+                    </Grid>
+                    <Grid Classes="item" ColumnDefinitions="*,190">
+                        <StackPanel>
+                            <TextBlock Text="画質（1～100）" />
+                            <TextBlock Classes="note" Text="これから保存するサムネイルに使います。" />
+                        </StackPanel>
+                        <NumericUpDown x:Name="quality" Maximum="100" Minimum="1" />
+                    </Grid>
+                    <Grid Classes="item" ColumnDefinitions="*,190">
+                        <StackPanel>
+                            <TextBlock Text="保存を省略する作成時間（ミリ秒）" />
+                            <TextBlock Classes="note" Text="これより短い時間で作成できたサムネイルは保存しません。0 はすべて保存します。" />
+                        </StackPanel>
+                        <NumericUpDown x:Name="skipThreshold" Maximum="10000" Minimum="0" />
+                    </Grid>
+                    <Grid Classes="item" ColumnDefinitions="*,190">
+                        <StackPanel>
+                            <TextBlock Text="終了時に保存が終わっていない場合" />
+                        </StackPanel>
+                        <ComboBox x:Name="exitMode">
+                            <ComboBoxItem Content="終わるまで待つ" />
+                            <ComboBoxItem Content="残りを破棄する" />
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

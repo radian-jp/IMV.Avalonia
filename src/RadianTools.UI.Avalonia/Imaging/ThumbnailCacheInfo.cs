@@ -15,10 +15,10 @@ public sealed record ThumbnailCacheInfo
     public string Folder { get; set; } = "";
 
     /// <summary>最後に使ってから保存しておく日数。0 以下は無期限</summary>
-    public int RetentionDays { get; set; } = 90;
+    public int RetentionDays { get; set; } = 30;
 
     /// <summary>最大サイズ（MB）。超えた場合は、最後に使った日時が古いものから削除する。0 以下は無制限</summary>
-    public int MaxSizeMB { get; set; } = 500;
+    public int MaxSizeMB { get; set; } = 1024;
 
     /// <summary>保存する画像の画質（1～100）</summary>
     public int Quality { get; set; } = 85;

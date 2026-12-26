@@ -75,10 +75,7 @@ public partial class MainWindow : Window
         // 設定の読み込み
         var config = IMVConfig.Shared.Load();
 
-        _history.MaxCount = config.MaxHistory;
-        thumbnailList.MaxSearchDepth = config.MaxThumbnailSearchDepth;
-        thumbnailList.MaxBufferSize = config.MaxThumbnailBufferMB * 1024L * 1024;
-        thumbnailList.CacheInfo = config.GetResolvedThumbnailCacheInfo();
+        ApplyConfig(config);
 
         // ウィンドウ状態を復元
         config.MainWindowInfo.Restore(this);
@@ -89,6 +86,17 @@ public partial class MainWindow : Window
             _vm.SelectedTreePath = config.SelectedTreePath;
 
         FolderTreeColumn.Width = new GridLength(config.TreeColumnWidth);
+    }
+
+    /// <summary>
+    /// 設定画面で変更できる設定を、このウィンドウに反映する。
+    /// </summary>
+    private void ApplyConfig(IMVConfig config)
+    {
+        _history.MaxCount = config.MaxHistory;
+        thumbnailList.MaxSearchDepth = config.MaxThumbnailSearchDepth;
+        thumbnailList.MaxBufferSize = config.MaxThumbnailBufferMB * 1024L * 1024;
+        thumbnailList.CacheInfo = config.GetResolvedThumbnailCacheInfo();
     }
 
     /// <summary>
@@ -109,8 +117,8 @@ public partial class MainWindow : Window
                 _ = WaitThumbnailsAndCloseAsync(factory);
         }
 
-        // 登録を待っている間は閉じない。待ち終わると、もう一度閉じる
-        if (_waitingThumbnails && e.CloseReason != WindowCloseReason.OSShutdown)
+        // 登録や削除を待っている間は閉じない。待ち終わると、もう一度閉じる
+        if (_waitingToClose && e.CloseReason != WindowCloseReason.OSShutdown)
             e.Cancel = true;
         else
             // テンポラリファイルとフォルダ削除
@@ -120,14 +128,14 @@ public partial class MainWindow : Window
     }
 
     private bool _closing;
-    private bool _waitingThumbnails;
+    private bool _waitingToClose;
 
     /// <summary>
     /// サムネイルの登録が終わるのを待ってから、ウィンドウを閉じる。
     /// </summary>
     private async Task WaitThumbnailsAndCloseAsync(ThumbnailFactory factory)
     {
-        _waitingThumbnails = true;
+        _waitingToClose = true;
         IsEnabled = false;
         try
         {
@@ -141,8 +149,62 @@ public partial class MainWindow : Window
         }
         finally
         {
-            _waitingThumbnails = false;
+            _waitingToClose = false;
             Close();
+        }
+    }
+
+    /// <summary>
+    /// サムネイルのキャッシュと設定ファイルを削除し、設定を保存せずにウィンドウを閉じる。
+    /// </summary>
+    private async Task DeleteAllAndCloseAsync()
+    {
+        // 終了時の保存を行わないようにし、削除が終わるまでは閉じられないようにする
+        _closing = true;
+        _waitingToClose = true;
+        IsEnabled = false;
+        try
+        {
+            // 画像ウィンドウは閉じるときに設定を保存するため、削除する前に閉じる
+            _imageWindow?.Close();
+            _navigateVersion++;
+            folderTree.Dispose();
+            thumbnailList.Dispose();
+            if (thumbnailList.ThumbnailFactory is { } factory)
+            {
+                factory.Discard();
+                await factory.CompleteAsync();
+            }
+
+            // 保存先を変更した場合に備えて、既定の保存先も削除する
+            var folders = new[] { thumbnailList.CacheInfo?.Folder, IMVConfig.DefaultThumbnailCacheFolder }
+                .OfType<string>()
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            var errors = new List<string>();
+            foreach (var folder in folders)
+                await DeleteAsync(() => ThumbnailFactory.DeleteFilesAsync(folder), errors);
+            await DeleteAsync(() => { IMVConfig.Shared.DeleteFile(); return Task.CompletedTask; }, errors);
+
+            if (errors.Count > 0)
+                await MessageBoxWindow.ShowError(
+                    this, $"削除できないファイルがありました。\n\n{string.Join("\n", errors)}", "全削除して終了");
+        }
+        finally
+        {
+            _waitingToClose = false;
+            Close();
+        }
+
+        static async Task DeleteAsync(Func<Task> delete, List<string> errors)
+        {
+            try
+            {
+                await Task.Run(delete);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                errors.Add(ex.Message);
+            }
         }
     }
 
@@ -243,6 +305,61 @@ public partial class MainWindow : Window
             _restoring = null;
         }
     }
+
+    #region ツールバー
+
+    private async void OnConfigsClick(object? sender, RoutedEventArgs e)
+    {
+        var config = IMVConfig.Shared.Load();
+        if (_imageWindow != null)
+            config.ImageWindowPageMode = _imageWindow.PageMode;
+
+        var dialog = new WindowConfigs(config);
+        switch (await dialog.ShowDialog<WindowConfigsResult>(this))
+        {
+            case WindowConfigsResult.Cancel:
+                return;
+
+            case WindowConfigsResult.DeleteAll:
+                await DeleteAllAndCloseAsync();
+                return;
+        }
+
+        // 表示中に画像ウィンドウが設定を保存することがあるため、読み込み直してから書き込む
+        config = IMVConfig.Shared.Load();
+        if (_imageWindow != null)
+            config.ImageWindowPageMode = _imageWindow.PageMode;
+        dialog.WriteTo(config);
+        try
+        {
+            IMVConfig.Shared.Save(config);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await MessageBoxWindow.ShowError(this, $"設定を保存できませんでした。\n\n{ex.Message}", "設定");
+            return;
+        }
+
+        var searchDepth = thumbnailList.MaxSearchDepth;
+        var bufferSize = thumbnailList.MaxBufferSize;
+        ApplyConfig(config);
+        UpdateNavigationButtons();
+
+        // サムネイルを表示できる範囲が変わった場合は、選択を保ったまま一覧を読み込み直す
+        if (searchDepth != thumbnailList.MaxSearchDepth || bufferSize != thumbnailList.MaxBufferSize)
+        {
+            var index = _vm.ViewState.SelectedThumbnailIndex;
+            thumbnailList.Reload();
+            _vm.ViewState.SelectedThumbnailIndex = index;
+        }
+
+        if (_imageWindow != null)
+            await _imageWindow.SetPageModeAsync(config.ImageWindowPageMode);
+    }
+
+    private async void OnAboutClick(object? sender, RoutedEventArgs e) => await new WindowAbout().ShowDialog(this);
+
+    #endregion
 
     #region アドレス欄
 

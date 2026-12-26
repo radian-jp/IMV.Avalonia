@@ -379,6 +379,17 @@ public partial class ImageWindow : Window
         if (rb.Tag is not ImageWindowPageMode mode)
             return;
 
+        await SetPageModeAsync(mode);
+    }
+
+    /// <summary>
+    /// ページの表示方法を変更し、表示し直す。
+    /// </summary>
+    public async Task SetPageModeAsync(ImageWindowPageMode mode)
+    {
+        if (mode == PageMode)
+            return;
+
         PageMode = mode;
         await RefreshAsync();
     }

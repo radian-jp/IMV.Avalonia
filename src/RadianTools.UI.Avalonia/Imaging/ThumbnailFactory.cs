@@ -51,6 +51,9 @@ public sealed class ThumbnailFactory
     private readonly ThumbnailCacheInfo _info;
     private readonly long _maxSize;
     private readonly string _connectionString;
+
+    /// <summary>読み取り用。削除された後に、空のファイルを作り直さないようにする</summary>
+    private readonly string _readConnectionString;
     private readonly Channel<Entry> _queue = Channel.CreateUnbounded<Entry>(new() { SingleReader = true });
     private readonly ConcurrentDictionary<ThumbnailKey, Bitmap> _pending = new();
     private readonly CancellationTokenSource _discardCts = new();
@@ -68,10 +71,10 @@ public sealed class ThumbnailFactory
         // バックグラウンドで使うため、呼び出し元で書き換えられないように複製しておく
         _info = info with { };
         _maxSize = info.MaxSizeMB * 1024L * 1024;
-        _connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = Path.Combine(_info.Folder, FileName)
-        }.ToString();
+        var builder = new SqliteConnectionStringBuilder { DataSource = Path.Combine(_info.Folder, FileName) };
+        _connectionString = builder.ToString();
+        builder.Mode = SqliteOpenMode.ReadWrite;
+        _readConnectionString = builder.ToString();
         _worker = Task.Run(RunAsync);
     }
 
@@ -130,11 +133,41 @@ public sealed class ThumbnailFactory
         _discardCts.Cancel();
     }
 
+    /// <summary>
+    /// 保存先のキャッシュファイルを削除する。使用中の場合は、しばらく待ってから再試行する。
+    /// </summary>
+    /// <param name="folder">保存先のフォルダ。使用していたファクトリは、先に終了しておくこと</param>
+    /// <exception cref="IOException">削除できなかった場合</exception>
+    /// <exception cref="UnauthorizedAccessException">削除できなかった場合</exception>
+    public static async Task DeleteFilesAsync(string folder)
+    {
+        for (var retry = 0; ; retry++)
+        {
+            try
+            {
+                SqliteConnection.ClearAllPools();
+                foreach (var path in GetFiles(folder))
+                {
+                    if (File.Exists(path))
+                        File.Delete(path);
+                }
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && retry < 20)
+            {
+                await Task.Delay(100).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static IEnumerable<string> GetFiles(string folder)
+        => new[] { "", "-wal", "-shm" }.Select(x => Path.Combine(folder, FileName + x));
+
     private CachedThumbnail Read(ThumbnailKey key)
     {
         try
         {
-            using var connection = new SqliteConnection(_connectionString);
+            using var connection = new SqliteConnection(_readConnectionString);
             connection.Open();
 
             using var command = connection.CreateCommand();
@@ -233,8 +266,8 @@ public sealed class ThumbnailFactory
         {
             Logger.Shared.Error(ex.ToString());
             SqliteConnection.ClearAllPools();
-            foreach (var suffix in new[] { "", "-wal", "-shm" })
-                File.Delete(Path.Combine(_info.Folder, FileName + suffix));
+            foreach (var path in GetFiles(_info.Folder))
+                File.Delete(path);
             return Open();
         }
 

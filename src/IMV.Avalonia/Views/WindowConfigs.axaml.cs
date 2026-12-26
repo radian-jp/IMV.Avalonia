@@ -1,0 +1,175 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using IMV.Config;
+using RadianTools.UI.Controls;
+using RadianTools.UI.Imaging;
+
+namespace IMV.Views;
+
+/// <summary>設定画面を閉じた後に行う処理</summary>
+public enum WindowConfigsResult
+{
+    /// <summary>何もしない（×ボタンで閉じた場合を含む）</summary>
+    Cancel,
+
+    /// <summary>画面の内容を保存して反映する</summary>
+    Apply,
+
+    /// <summary>キャッシュと設定ファイルを削除して、アプリを終了する</summary>
+    DeleteAll
+}
+
+/// <summary>
+/// 設定画面。<see cref="Window.ShowDialog{TResult}"/> で <see cref="WindowConfigsResult"/> を返す。
+/// </summary>
+public partial class WindowConfigs : Window
+{
+    /// <summary>表示したときの設定</summary>
+    private readonly IMVConfig _original = new();
+
+    /// <summary>
+    /// デザイン画面・Runtime Loader用
+    /// </summary>
+    public WindowConfigs() => InitializeComponent();
+
+    /// <param name="config">現在の設定（この画面では書き換えない）</param>
+    public WindowConfigs(IMVConfig config) : this()
+    {
+        _original = config;
+        cacheFolder.PlaceholderText = IMVConfig.DefaultThumbnailCacheFolder;
+        ShowConfig(config);
+    }
+
+    private void ShowConfig(IMVConfig config)
+    {
+        var cache = config.ThumbnailCacheInfo;
+
+        maxHistory.Value = config.MaxHistory;
+        pageMode.SelectedIndex = Math.Max(0, config.ImageWindowPageMode - ImageWindowPageMode.Single);
+        searchDepth.Value = config.MaxThumbnailSearchDepth;
+        bufferSize.Value = config.MaxThumbnailBufferMB;
+        cacheEnabled.IsChecked = cache.Enabled;
+        cacheFolder.Text = cache.Folder;
+        retentionDays.Value = cache.RetentionDays;
+        maxSize.Value = cache.MaxSizeMB;
+        quality.Value = cache.Quality;
+        skipThreshold.Value = cache.SkipThresholdMs;
+        exitMode.SelectedIndex = (int)config.ThumbnailCacheOnExit;
+    }
+
+    /// <summary>
+    /// 画面の内容を設定に書き込む。画面にない項目は変更しない。
+    /// </summary>
+    public void WriteTo(IMVConfig config)
+    {
+        var cache = _original.ThumbnailCacheInfo;
+
+        config.MaxHistory = GetValue(maxHistory, _original.MaxHistory);
+        config.MaxThumbnailSearchDepth = GetValue(searchDepth, _original.MaxThumbnailSearchDepth);
+        config.MaxThumbnailBufferMB = GetValue(bufferSize, _original.MaxThumbnailBufferMB);
+        config.ThumbnailCacheInfo = new ThumbnailCacheInfo
+        {
+            Enabled = cacheEnabled.IsChecked == true,
+            Folder = cacheFolder.Text?.Trim() ?? "",
+            RetentionDays = GetValue(retentionDays, cache.RetentionDays),
+            MaxSizeMB = GetValue(maxSize, cache.MaxSizeMB),
+            Quality = GetValue(quality, cache.Quality),
+            SkipThresholdMs = GetValue(skipThreshold, cache.SkipThresholdMs)
+        };
+        config.ThumbnailCacheOnExit = (ThumbnailCacheExitMode)exitMode.SelectedIndex;
+
+        // この画面を開いている間に、画像ウィンドウのボタンで変更されることがあるため、変更した場合だけ書き込む
+        var mode = ImageWindowPageMode.Single + pageMode.SelectedIndex;
+        if (mode != _original.ImageWindowPageMode)
+            config.ImageWindowPageMode = mode;
+    }
+
+    /// <returns>入力された値。空の場合は元の値</returns>
+    private static int GetValue(NumericUpDown control, int original) => (int?)control.Value ?? original;
+
+    private async void OnApplyClick(object? sender, RoutedEventArgs e) => await ApplyAsync();
+
+    private async void OnResetClick(object? sender, RoutedEventArgs e)
+    {
+        var result = await MessageBoxWindow.ShowOKCancel(
+            this,
+            "この画面の設定をすべて初期状態に戻します。よろしいですか？\n\n戻した設定はすぐに反映されます。",
+            "初期状態に戻す",
+            MessageBoxDefaultButton.Button2);
+        if (result != DialogResult.OK)
+            return;
+
+        ShowConfig(new IMVConfig());
+        await ApplyAsync();
+    }
+
+    private async void OnDeleteAllClick(object? sender, RoutedEventArgs e)
+    {
+        var result = await MessageBoxWindow.ShowOKCancel(
+            this,
+            "サムネイルのキャッシュと設定ファイルをすべて削除して、IMV を終了します。よろしいですか？\n\n" +
+            "削除したファイルは元に戻せません。画像や動画のファイルは削除しません。",
+            "全削除して終了",
+            MessageBoxDefaultButton.Button2);
+        if (result == DialogResult.OK)
+            Close(WindowConfigsResult.DeleteAll);
+    }
+
+    /// <summary>
+    /// 入力内容を確認し、問題がなければ画面を閉じて反映する。
+    /// </summary>
+    private async Task ApplyAsync()
+    {
+        var config = new IMVConfig();
+        WriteTo(config);
+
+        IsEnabled = false;
+        try
+        {
+            if (config.ThumbnailCacheInfo.Enabled &&
+                await GetFolderErrorAsync(config.GetResolvedThumbnailCacheInfo().Folder) is { } error)
+            {
+                await MessageBoxWindow.ShowError(this, $"キャッシュの保存先のフォルダを使用できません。\n\n{error}", "設定");
+                return;
+            }
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+
+        Close(WindowConfigsResult.Apply);
+    }
+
+    /// <summary>
+    /// フォルダを作成し、書き込めるかどうかを確認する。
+    /// </summary>
+    /// <returns>使用できない場合は、その理由</returns>
+    private static Task<string?> GetFolderErrorAsync(string folder) => Task.Run(() =>
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var path = Path.Combine(folder, $"{Guid.NewGuid():N}.tmp");
+            using var _ = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    });
+
+    private void OnCancelClick(object? sender, RoutedEventArgs e) => Close(WindowConfigsResult.Cancel);
+
+    private async void OnBrowseClick(object? sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "キャッシュの保存先"
+        });
+        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
+            cacheFolder.Text = path;
+    }
+}

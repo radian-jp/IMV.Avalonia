@@ -40,7 +40,7 @@ public class IMVConfig
     public ThumbnailCacheExitMode ThumbnailCacheOnExit { get; set; } = ThumbnailCacheExitMode.Wait;
 
     /// <summary>既定の保存先。ドキュメントは OneDrive で同期されることがあるため、LocalAppData にする</summary>
-    private static string DefaultThumbnailCacheFolder => Path.Combine(
+    public static string DefaultThumbnailCacheFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RadianTools", "IMV");
 
     /// <summary>保存先を実際のパスにしたキャッシュ設定を取得する。相対パスは、exe のあるフォルダを基準にする</summary>

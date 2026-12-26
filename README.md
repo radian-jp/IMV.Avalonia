@@ -5,14 +5,14 @@ Simple Explorer-like image viewer
 
 ## サムネイルのキャッシュ
 
-一度表示したサムネイルをディスクに保存し、次回から再利用します。設定は、アプリを終了した状態で `ドキュメント\RadianTools\IMV\IMV.config.json` を編集して変更します。
+一度表示したサムネイルをディスクに保存し、次回から再利用します。設定は、左端のツールバーの歯車から変更できます。`ドキュメント\RadianTools\IMV\IMV.config.json` には、次の形で保存されます。
 
 ```json
 "ThumbnailCacheInfo": {
   "Enabled": true,
   "Folder": "",
-  "RetentionDays": 90,
-  "MaxSizeMB": 500,
+  "RetentionDays": 30,
+  "MaxSizeMB": 1024,
   "Quality": 85,
   "SkipThresholdMs": 5
 },
@@ -29,7 +29,7 @@ Simple Explorer-like image viewer
 | `SkipThresholdMs` | 元の画像からこの時間（ミリ秒）未満で作成できたサムネイルは保存せず、保存が不要なことだけを記録（`0` はすべて保存） |
 | `ThumbnailCacheOnExit` | 終了時に登録が終わっていない場合の動作。`"Wait"` は完了を待ち、`"Discard"` は残りを破棄 |
 
-元の画像を削除しても、サムネイルは期限かサイズの上限に達するまで残ります。すべて消す場合は、アプリを終了して、保存先の `thumbnails.sqlite`（`-wal`、`-shm` が付くものも）を削除してください。
+元の画像を削除しても、サムネイルは期限かサイズの上限に達するまで残ります。すべて消す場合は、設定画面の「キャッシュ・設定ファイルを全削除して終了」を使います。設定を残したい場合は、アプリを終了して、保存先の `thumbnails.sqlite`（`-wal`、`-shm` が付くものも）を削除してください。
 
 ## ビルド
 

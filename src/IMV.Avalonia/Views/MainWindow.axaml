@@ -26,9 +26,54 @@
             <Setter Property="Width" Value="14" />
             <Setter Property="Height" Value="14" />
         </Style>
+        <Style Selector="StackPanel.sideBar Button.toolButton">
+            <Setter Property="Height" Value="32" />
+        </Style>
+        <Style Selector="StackPanel.sideBar PathIcon">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+        </Style>
     </Window.Styles>
 
     <DockPanel>
+
+        <!--  左端: ツールバー（下詰めで並べる）  -->
+        <Border Background="#2B2B2B" DockPanel.Dock="Left">
+            <StackPanel
+                Margin="2,4"
+                VerticalAlignment="Bottom"
+                Classes="sideBar"
+                Spacing="4">
+                <Button
+                    x:Name="configsButton"
+                    Classes="toolButton"
+                    Click="OnConfigsClick"
+                    ToolTip.Placement="Right"
+                    ToolTip.Tip="設定">
+                    <PathIcon Data="F0 M9.79,4 L10.14,1.16 13.86,1.16 14.21,4 16.09,4.78 18.35,3.02 20.98,5.65 19.22,7.91 20,9.79 22.84,10.14 22.84,13.86 20,14.21 19.22,16.09 20.98,18.35 18.35,20.98 16.09,19.22 14.21,20 13.86,22.84 10.14,22.84 9.79,20 7.91,19.22 5.65,20.98 3.02,18.35 4.78,16.09 4,14.21 1.16,13.86 1.16,10.14 4,9.79 4.78,7.91 3.02,5.65 5.65,3.02 7.91,4.78 Z M12,8 A4,4 0 1 0 12,16 A4,4 0 1 0 12,8 Z" />
+                </Button>
+                <Button
+                    x:Name="aboutButton"
+                    Classes="toolButton"
+                    Click="OnAboutClick"
+                    ToolTip.Placement="Right"
+                    ToolTip.Tip="IMV について">
+                    <Border
+                        Width="18"
+                        Height="18"
+                        BorderBrush="{Binding $parent[Button].Foreground}"
+                        BorderThickness="1.5"
+                        CornerRadius="9">
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontSize="12"
+                            FontWeight="Bold"
+                            Text="?" />
+                    </Border>
+                </Button>
+            </StackPanel>
+        </Border>
 
         <!--  上: アドレス入力  -->
         <Grid
