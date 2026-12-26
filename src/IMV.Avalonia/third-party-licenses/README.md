@@ -10,7 +10,9 @@
 | LibVLC (VideoLAN.LibVLC.Windows) | 3.0.24 | LGPL-2.1-or-later | LibVLC_license.txt, LibVLC_AUTHORS.txt |
 | LibVLCSharp | 3.10.2 | LGPL-2.1-or-later | LibVLCSharp_license.txt |
 | MicroCom.Runtime | 0.11.7 | MIT | MicroCom_license.txt |
+| Microsoft.Data.Sqlite.Core | 11.0.1 | MIT | Microsoft.Data.Sqlite_license.txt |
 | SkiaSharp | 3.119.4 | MIT | SkiaSharp_license.txt, SkiaSharp_THIRD-PARTY-NOTICES.txt |
+| SQLitePCLRaw | 3.0.5 | Apache-2.0 | SQLitePCLRaw_license.txt |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | Tmds.DBus.Protocol_license.txt |
 | dav1d | - | BSD-2-Clause | dav1d_license.txt |
 | libjpeg-turbo | - | BSD 系 | libjpeg-turbo-license.md |

@@ -1,0 +1,23 @@
+<Window
+    x:Class="IMV.Views.ThumbnailCacheProgressWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="IMV"
+    Width="340"
+    CanResize="False"
+    CanMinimize="False"
+    ShowInTaskbar="False"
+    SizeToContent="Height"
+    WindowStartupLocation="CenterOwner">
+
+    <StackPanel Margin="16" Spacing="12">
+        <TextBlock x:Name="messageText" Text="サムネイルを登録しています…" />
+        <!--  既定の色は Windows のアクセントカラーで、暗い色だと見えないため指定する  -->
+        <ProgressBar x:Name="progressBar" Foreground="#4CA0E0" />
+        <Button
+            x:Name="discardButton"
+            HorizontalAlignment="Right"
+            Click="OnDiscardClick"
+            Content="破棄して終了" />
+    </StackPanel>
+</Window>

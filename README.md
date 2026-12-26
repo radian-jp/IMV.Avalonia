@@ -3,6 +3,34 @@ Simple Explorer-like image viewer
 
 エクスプローラー風の画像ビューアです。WPF 版の [IMV](https://github.com/radian-jp/IMV) を Avalonia に移植したもので、Windows（x64）専用です。
 
+## サムネイルのキャッシュ
+
+一度表示したサムネイルをディスクに保存し、次回から再利用します。設定は、アプリを終了した状態で `ドキュメント\RadianTools\IMV\IMV.config.json` を編集して変更します。
+
+```json
+"ThumbnailCacheInfo": {
+  "Enabled": true,
+  "Folder": "",
+  "RetentionDays": 90,
+  "MaxSizeMB": 500,
+  "Quality": 85,
+  "SkipThresholdMs": 5
+},
+"ThumbnailCacheOnExit": "Wait",
+```
+
+| 設定 | 内容 |
+|---|---|
+| `Enabled` | キャッシュを使うかどうか |
+| `Folder` | 保存先のフォルダー。空の場合は `%LOCALAPPDATA%\RadianTools\IMV` |
+| `RetentionDays` | 最後に使ってから保存しておく日数（`0` は無期限） |
+| `MaxSizeMB` | 最大サイズ（MB）。超えると、使った日時が古いものから削除（`0` は無制限） |
+| `Quality` | 画質（1～100） |
+| `SkipThresholdMs` | 元の画像からこの時間（ミリ秒）未満で作成できたサムネイルは保存せず、保存が不要なことだけを記録（`0` はすべて保存） |
+| `ThumbnailCacheOnExit` | 終了時に登録が終わっていない場合の動作。`"Wait"` は完了を待ち、`"Discard"` は残りを破棄 |
+
+元の画像を削除しても、サムネイルは期限かサイズの上限に達するまで残ります。すべて消す場合は、アプリを終了して、保存先の `thumbnails.sqlite`（`-wal`、`-shm` が付くものも）を削除してください。
+
 ## ビルド
 
 Visual Studio（「.NET デスクトップ開発」ワークロード）、または .NET 10 SDK 以降が必要です。

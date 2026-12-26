@@ -1,6 +1,17 @@
 ﻿namespace IMV.Config;
 
 using IMV.Views;
+using RadianTools.UI.Imaging;
+
+/// <summary>アプリの終了時に、キャッシュへの登録が終わっていないサムネイルの扱い</summary>
+public enum ThumbnailCacheExitMode
+{
+    /// <summary>登録が終わるまで待つ</summary>
+    Wait,
+
+    /// <summary>破棄してすぐに終了する</summary>
+    Discard
+}
 
 public class IMVConfig
 {
@@ -22,6 +33,27 @@ public class IMVConfig
 
     /// <summary>ZIP内の圧縮された動画などを、サムネイル作成のためにメモリへ読み込む上限（MB）</summary>
     public int MaxThumbnailBufferMB { get; set; } = 256;
+
+    // サムネイルのキャッシュ設定
+    /// <summary>保存先のフォルダは環境変数も可。空の場合は <see cref="DefaultThumbnailCacheFolder"/></summary>
+    public ThumbnailCacheInfo ThumbnailCacheInfo { get; set; } = new ThumbnailCacheInfo();
+    public ThumbnailCacheExitMode ThumbnailCacheOnExit { get; set; } = ThumbnailCacheExitMode.Wait;
+
+    /// <summary>既定の保存先。ドキュメントは OneDrive で同期されることがあるため、LocalAppData にする</summary>
+    private static string DefaultThumbnailCacheFolder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RadianTools", "IMV");
+
+    /// <summary>保存先を実際のパスにしたキャッシュ設定を取得する。相対パスは、exe のあるフォルダを基準にする</summary>
+    public ThumbnailCacheInfo GetResolvedThumbnailCacheInfo()
+    {
+        var folder = ThumbnailCacheInfo.Folder;
+        return ThumbnailCacheInfo with
+        {
+            Folder = string.IsNullOrWhiteSpace(folder)
+                ? DefaultThumbnailCacheFolder
+                : Path.Combine(AppContext.BaseDirectory, Environment.ExpandEnvironmentVariables(folder.Trim()))
+        };
+    }
 
     // ImageWindow設定
     public WindowInfo ImageWindowInfo { get; set; } = new WindowInfo();

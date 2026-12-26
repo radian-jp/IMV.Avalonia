@@ -9,6 +9,7 @@ using IMV.IO;
 using IMV.State;
 using IMV.ViewModels;
 using RadianTools.UI.Controls;
+using RadianTools.UI.Imaging;
 using RadianTools.UI.ViewModels;
 
 namespace IMV.Views;
@@ -77,6 +78,7 @@ public partial class MainWindow : Window
         _history.MaxCount = config.MaxHistory;
         thumbnailList.MaxSearchDepth = config.MaxThumbnailSearchDepth;
         thumbnailList.MaxBufferSize = config.MaxThumbnailBufferMB * 1024L * 1024;
+        thumbnailList.CacheInfo = config.GetResolvedThumbnailCacheInfo();
 
         // ウィンドウ状態を復元
         config.MainWindowInfo.Restore(this);
@@ -94,6 +96,60 @@ public partial class MainWindow : Window
     /// </summary>
     /// <param name="e">イベント引数</param>
     protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (!_closing)
+        {
+            _closing = true;
+            SaveAndRelease(out var exitMode);
+
+            // Windows の終了時は、待つとシャットダウンを妨げるため破棄する
+            if (exitMode == ThumbnailCacheExitMode.Discard || e.CloseReason == WindowCloseReason.OSShutdown)
+                thumbnailList.ThumbnailFactory?.Discard();
+            else if (thumbnailList.ThumbnailFactory is { PendingCount: > 0 } factory)
+                _ = WaitThumbnailsAndCloseAsync(factory);
+        }
+
+        // 登録を待っている間は閉じない。待ち終わると、もう一度閉じる
+        if (_waitingThumbnails && e.CloseReason != WindowCloseReason.OSShutdown)
+            e.Cancel = true;
+        else
+            // テンポラリファイルとフォルダ削除
+            TempFileManager.Shared.Cleanup();
+
+        base.OnClosing(e);
+    }
+
+    private bool _closing;
+    private bool _waitingThumbnails;
+
+    /// <summary>
+    /// サムネイルの登録が終わるのを待ってから、ウィンドウを閉じる。
+    /// </summary>
+    private async Task WaitThumbnailsAndCloseAsync(ThumbnailFactory factory)
+    {
+        _waitingThumbnails = true;
+        IsEnabled = false;
+        try
+        {
+            // 閉じる処理の途中で Close を呼び出さないようにする
+            await Task.Yield();
+
+            // 件数が少なければすぐに終わるため、少し待ってからダイアログを表示する
+            var task = factory.CompleteAsync();
+            if (await Task.WhenAny(task, Task.Delay(300)) != task)
+                await ThumbnailCacheProgressWindow.ShowAsync(this, factory);
+        }
+        finally
+        {
+            _waitingThumbnails = false;
+            Close();
+        }
+    }
+
+    /// <summary>
+    /// 設定を保存し、読み込みなどの処理を終了する。
+    /// </summary>
+    private void SaveAndRelease(out ThumbnailCacheExitMode exitMode)
     {
         _imageWindow?.Close();
 
@@ -114,15 +170,11 @@ public partial class MainWindow : Window
             config.SelectedTreePath = _vm.SelectedTreePath ?? "";
         }
         IMVConfig.Shared.Save(config);
+        exitMode = config.ThumbnailCacheOnExit;
 
         // ユーザーコントロール開放
         folderTree.Dispose();
         thumbnailList.Dispose();
-
-        // テンポラリファイルとフォルダ削除
-        TempFileManager.Shared.Cleanup();
-
-        base.OnClosing(e);
     }
 
     private async void OnThumbnailDoubleClick(object? sender, ThumbnailItemEventArgs e)
