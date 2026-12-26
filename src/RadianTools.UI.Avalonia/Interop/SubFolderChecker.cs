@@ -10,8 +10,13 @@ namespace RadianTools.UI.Interop;
 /// <remarks>シェルの SFGAO_HASSUBFOLDER は1件に約 1ms かかり、フォルダが多いと列挙の時間のほとんどを占めるため使わない</remarks>
 internal static class SubFolderChecker
 {
-    /// <summary>ZIP のように、シェルがフォルダとして扱うファイルかどうか（拡張子ごと）</summary>
-    private static readonly ConcurrentDictionary<string, bool> _folderExtensions = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// ZIP のように、シェルがフォルダとして扱うファイルかどうか（拡張子ごと）。PDF はシェルでは扱われないが、ツリーに表示するため登録しておく
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, bool> _folderExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".pdf"] = true,
+    };
 
     private static readonly EnumerationOptions _options = new()
     {

@@ -5,7 +5,7 @@ namespace IMV.State;
 /// <summary>
 /// 履歴に残すフォルダ
 /// </summary>
-/// <param name="Folder">フォルダのパス（ZIPファイルも可）</param>
+/// <param name="Folder">フォルダのパス（ZIPファイルとPDFファイルも可）</param>
 /// <param name="TreePath">「ごみ箱」などの仮想フォルダの場合はツリーパス。それ以外は null</param>
 public sealed record FolderHistoryEntry(string Folder, string? TreePath = null);
 

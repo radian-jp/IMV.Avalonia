@@ -4,6 +4,7 @@ using Avalonia.Media.Imaging;
 using IMV.Common;
 using IMV.IO;
 using RadianTools.UI.Imaging;
+using RadianTools.UI.IO;
 using RadianTools.UI.ViewModels;
 using RadianTools.UI.Logging;
 using System.Diagnostics;
@@ -53,10 +54,13 @@ public class ImageContextMenu : ContextMenu
 
         try
         {
-            // 実ファイルならそのまま、ZIP内部などはテンポラリに展開して開く
-            var path = File.Exists(entry.LogicalPath)
-                ? entry.LogicalPath
-                : await TempFileManager.Shared.CreateFromEntryAsync(entry);
+            // PDF のページは元の PDF を、実ファイルはそのまま、ZIP内部などはテンポラリに展開して開く
+            var path = entry switch
+            {
+                IRenderableFileEntry page => page.SourcePath,
+                _ when File.Exists(entry.LogicalPath) => entry.LogicalPath,
+                _ => await TempFileManager.Shared.CreateFromEntryAsync(entry),
+            };
 
             Process.Start(new ProcessStartInfo(path)
             {
@@ -99,7 +103,6 @@ public class ImageContextMenu : ContextMenu
         if (item?.FileEntry == null)
             return null;
 
-        await using var stream = await item.FileEntry.OpenReadAsync();
-        return await _imageFactory.CreateImageFromEntryStreamAsync(item, stream, CancellationToken.None);
+        return await _imageFactory.CreateImageFromEntryAsync(item, CancellationToken.None);
     }
 }

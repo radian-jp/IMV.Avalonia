@@ -118,7 +118,10 @@ public sealed class RsImageFactory : IImageFactory
         return decoded;
     }
 
-    private static Bitmap CreateBitmap(RSIDecodedImage decoded)
+    /// <summary>
+    /// 展開した画像から Bitmap を作成する。
+    /// </summary>
+    internal static Bitmap CreateBitmap(RSIDecodedImage decoded)
     {
         if (decoded.width == 0 || decoded.height == 0)
             throw new InvalidOperationException("Invalid image size.");

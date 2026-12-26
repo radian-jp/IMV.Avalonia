@@ -17,6 +17,7 @@
 | dav1d | - | BSD-2-Clause | dav1d_license.txt |
 | libjpeg-turbo | - | BSD 系 | libjpeg-turbo-license.md |
 | rsimage が使用する Rust クレート | - | 文書を参照 | rsimage-third-party-licenses.txt |
+| hayro に同梱のフォントなど（PDF の描画に使用） | - | BSD-3-Clause、CC0-1.0 | hayro-assets-licenses.txt |
 
 ## LibVLC / LibVLCSharp（LGPL）について
 

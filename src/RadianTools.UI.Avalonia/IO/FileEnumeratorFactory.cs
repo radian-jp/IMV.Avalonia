@@ -27,6 +27,7 @@ public static class FileEnumeratorFactory
             FileSourceKind.Directory => new DirectoryFileEnumerator(spec.RootPath),
             FileSourceKind.ZipArchive => new ZipFileEnumerator(spec.RootPath, ""),
             FileSourceKind.ZipArchiveDirectory => new ZipFileEnumerator(spec.RootPath, spec.InnerPath ?? ""),
+            FileSourceKind.PdfDocument => new PdfFileEnumerator(spec.RootPath),
             _ => throw new NotSupportedException()
         };
     }

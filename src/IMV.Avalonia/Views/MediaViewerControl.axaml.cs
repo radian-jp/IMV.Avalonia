@@ -71,8 +71,7 @@ public partial class MediaViewerControl : UserControl
 
     private async Task ShowImageAsync(ThumbnailItemViewModel item, CancellationToken token)
     {
-        await using var stream = await item.FileEntry!.OpenReadAsync(token);
-        var image = await _imageFactory.CreateImageFromEntryStreamAsync(item, stream, token);
+        var image = await _imageFactory.CreateImageFromEntryAsync(item, token);
         if (token.IsCancellationRequested)
             return;
 

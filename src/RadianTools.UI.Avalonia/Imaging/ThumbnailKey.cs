@@ -6,10 +6,10 @@ namespace RadianTools.UI.Imaging;
 /// <summary>
 /// キャッシュしたサムネイルを識別するキー
 /// </summary>
-/// <param name="Path">元のファイルのパス（ZIP内の場合は、ZIPのパスとエントリ名）</param>
+/// <param name="Path">元のファイルのパス（ZIP内の場合は、ZIPのパスとエントリ名。PDFの場合は、PDFのパスとページ）</param>
 /// <param name="Width">サムネイルの最大の幅</param>
 /// <param name="Height">サムネイルの最大の高さ</param>
-/// <param name="LastWriteTime">元のファイルの更新日時（ZIP内の場合は、ZIPの更新日時）</param>
+/// <param name="LastWriteTime">元のファイルの更新日時（ZIP内やPDFの場合は、ZIPやPDFの更新日時）</param>
 /// <param name="Length">元のファイルのサイズ</param>
 public sealed record ThumbnailKey(string Path, int Width, int Height, long LastWriteTime, long Length)
 {

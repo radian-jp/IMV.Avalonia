@@ -80,7 +80,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
         set => SetValue(TextHeightProperty, value);
     }
 
-    /// <summary>表示するフォルダ（ZIPファイルも可）。</summary>
+    /// <summary>表示するフォルダ（ZIPファイルとPDFファイルも可）。</summary>
     public string? Folder
     {
         get => GetValue(FolderProperty);
@@ -558,7 +558,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
         foreach (var file in files)
         {
             // サムネイル生成可能なファイルのみ追加
-            if (!ImageFactory.CanCreate(file.DisplayName, out _))
+            if (!ImageFactory.CanCreate(file))
                 continue;
 
             var item = new ThumbnailItemViewModel { FileEntry = file };
@@ -604,9 +604,15 @@ public partial class ThumbnailListView : UserControl, IDisposable
     }
 
     private IFileEntry? FindImageDirectlyUnder(IFileEnumerator enumerator)
-        => enumerator.Enumerate()
-            .Where(x => ImageFactory.CanCreate(x.DisplayName, out _))
+    {
+        // サムネイルがキャッシュにある場合もあるため、PDF はまだ開かない
+        if (enumerator is PdfFileEnumerator pdf)
+            return pdf.GetFirstPage();
+
+        return enumerator.Enumerate()
+            .Where(ImageFactory.CanCreate)
             .MinBy(x => x.DisplayName, NaturalStringComparer.Shared);
+    }
 
     /// <summary>
     /// フォルダを読み取ります。アクセスできないフォルダや壊れたZIPの場合は、ほかのフォルダを探せるよう null を返します。
@@ -730,6 +736,10 @@ public partial class ThumbnailListView : UserControl, IDisposable
                 if (_disposed || token.IsCancellationRequested || version != _loadVersion)
                     return;
 
+                // 開けない PDF は、表示するたびに読み込み直さない
+                if (thumbnail == null && entry is IRenderableFileEntry)
+                    item.HasNoThumbnail = true;
+
                 if (thumbnail != null)
                 {
                     // Dispatcher で UI 側にセット
@@ -770,6 +780,9 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// </summary>
     private async Task<Bitmap?> CreateThumbnailAsync(IFileEntry entry, Size size, CancellationToken token)
     {
+        if (entry is IRenderableFileEntry renderable)
+            return await renderable.RenderAsync(size, token).ConfigureAwait(false);
+
         using var stream = await entry.OpenReadAsync(token).ConfigureAwait(false);
         if (stream.CanSeek)
             return await ImageFactory.CreateThumbnailAsync(entry.DisplayName, stream, size, token).ConfigureAwait(false);
@@ -955,7 +968,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
 /// </summary>
 public class FolderInvokedEventArgs(string folderPath) : EventArgs
 {
-    /// <summary>開くフォルダ（ZIPファイルも可）のフルパス。</summary>
+    /// <summary>開くフォルダ（ZIPファイルとPDFファイルも可）のフルパス。</summary>
     public string FolderPath { get; } = folderPath;
 }
 

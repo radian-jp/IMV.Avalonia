@@ -29,6 +29,7 @@ public sealed class DirectoryFileEnumerator : IFileEnumerator
         // 既定のオプションで、隠しフォルダ・システムフォルダと、アクセスできないものは除かれる
         var options = new EnumerationOptions();
         return Directory.EnumerateDirectories(_folder, "*", options)
-            .Concat(Directory.EnumerateFiles(_folder, "*.zip", options));
+            .Concat(Directory.EnumerateFiles(_folder, "*.zip", options))
+            .Concat(Directory.EnumerateFiles(_folder, "*.pdf", options));
     }
 }

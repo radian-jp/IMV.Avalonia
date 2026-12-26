@@ -160,8 +160,39 @@ public class SafePIDL : IDisposable, IEquatable<SafePIDL>
         }
     }
 
+    /// <summary>
+    /// 直下のフォルダを列挙する。シェルがフォルダとして扱う ZIP などと、PDF も含む。
+    /// </summary>
     public IEnumerable<SafePIDL> EnumFolders(CancellationToken? token = null)
-        => InternalEnumChildsAsync(SHCONTF.SHCONTF_FOLDERS, token);
+        => InternalEnumChildsAsync(SHCONTF.SHCONTF_FOLDERS, token).Concat(EnumPdfFiles(token));
+
+    private IEnumerable<SafePIDL> EnumPdfFiles(CancellationToken? token)
+    {
+        foreach (var path in GetPdfFiles(FilePath))
+        {
+            if (token?.IsCancellationRequested == true)
+                yield break;
+
+            var pidl = FromFilePath(path);
+            if (!pidl.IsNull)
+                yield return pidl;
+        }
+
+        static string[] GetPdfFiles(string folder)
+        {
+            try
+            {
+                // 仮想フォルダや ZIP の中の場合は、実在するフォルダではない
+                return Path.IsPathFullyQualified(folder) && Directory.Exists(folder)
+                    ? Directory.GetFiles(folder, "*.pdf", new EnumerationOptions())
+                    : [];
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return [];
+            }
+        }
+    }
 
     public IEnumerable<SafePIDL> EnumFiles(CancellationToken? token = null)
         => InternalEnumChildsAsync(SHCONTF.SHCONTF_NONFOLDERS, token);

@@ -27,6 +27,15 @@ public static class FileSourceFactory
         if (normalized.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             return new FileSourceSpec(FileSourceKind.ZipArchive, folder, null);
 
+        if (IsPdf(folder))
+            return new FileSourceSpec(FileSourceKind.PdfDocument, folder, null);
+
         return new FileSourceSpec(FileSourceKind.Directory, folder, null);
     }
+
+    /// <summary>
+    /// PDFファイルのパスかどうかを判定します。「.pdf」で終わる名前のフォルダは除きます。
+    /// </summary>
+    public static bool IsPdf(string path)
+        => path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) && !Directory.Exists(path);
 }

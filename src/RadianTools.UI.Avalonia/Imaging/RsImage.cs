@@ -1,3 +1,4 @@
+using RadianTools.UI.IO;
 using System.Runtime.InteropServices;
 
 namespace RadianTools.UI.Imaging;
@@ -25,6 +26,8 @@ internal static partial class RsImage
         AllocationFailure = -4,
         UnsupportedFormat = -5,
         InternalError = -6,
+        FileReadFailure = -7,
+        PasswordRequired = -8,
     }
 
     public enum RSIResizeFilter : int
@@ -78,4 +81,29 @@ internal static partial class RsImage
         IntPtr allocator,
         ref RSIDecodedImage output
     );
+
+    [LibraryImport("rsimage.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial RSIDecodeResult rsimage_pdf_open(string path, out IntPtr document, out uint page_count);
+
+    [LibraryImport("rsimage.dll")]
+    public static partial RSIDecodeResult rsimage_pdf_page_size(
+        PdfDocument.PdfHandle document,
+        uint page_index,
+        out float width,
+        out float height
+    );
+
+    [LibraryImport("rsimage.dll")]
+    public static partial RSIDecodeResult rsimage_pdf_render_page(
+        PdfDocument.PdfHandle document,
+        uint page_index,
+        uint max_width,
+        uint max_height,
+        RSIPixelFormat format,
+        IntPtr allocator,
+        ref RSIDecodedImage output
+    );
+
+    [LibraryImport("rsimage.dll")]
+    public static partial void rsimage_pdf_close(IntPtr document);
 }

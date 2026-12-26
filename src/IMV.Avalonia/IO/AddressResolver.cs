@@ -5,9 +5,10 @@ namespace IMV.IO;
 /// <summary>
 /// アドレス入力の解決結果
 /// </summary>
-/// <param name="Folder">開くフォルダ（ZIPファイルも可）</param>
+/// <param name="Folder">開くフォルダ（ZIPファイルとPDFファイルも可）</param>
 /// <param name="FileName">選択するファイルの名前。フォルダが入力された場合は null</param>
-public record AddressTarget(string Folder, string? FileName);
+/// <param name="Pdf">PDFの場合に、先に読み込んだもの。一覧に表示するときに再利用されるよう、参照を保持しておく</param>
+public record AddressTarget(string Folder, string? FileName, PdfDocument? Pdf = null);
 
 /// <summary>
 /// 入力されたアドレスから、開くフォルダと選択するファイルを求める
@@ -47,13 +48,16 @@ public static class AddressResolver
             {
                 path = GetActualPath(path);
 
-                // ZIPファイルはフォルダとして開く
+                // PDFとZIPファイルはフォルダとして開く
+                if (FileSourceFactory.IsPdf(path))
+                    return new AddressTarget(path, null, TryOpenPdf(path));
+
                 return IsZip(path)
                     ? new AddressTarget(path, null)
                     : new AddressTarget(Path.GetDirectoryName(path)!, Path.GetFileName(path));
             }
 
-            return ResolveInsideZip(path);
+            return ResolvePdfPage(path) ?? ResolveInsideZip(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
             or NotSupportedException or InvalidDataException)
@@ -105,6 +109,33 @@ public static class AddressResolver
 
     private static bool IsZip(string path)
         => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+    /// <returns>開けない場合は null。一覧は空で表示される</returns>
+    private static PdfDocument? TryOpenPdf(string path)
+    {
+        try
+        {
+            return PdfDocument.OpenShared(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static AddressTarget? ResolvePdfPage(string path)
+    {
+        if (Path.GetDirectoryName(path) is not { } parent || !FileSourceFactory.IsPdf(parent) || !File.Exists(parent))
+            return null;
+
+        parent = GetActualPath(parent);
+        var pdf = TryOpenPdf(parent);
+        var name = Path.GetFileName(path);
+        var exists = FileEnumeratorFactory.Create(parent).Enumerate()
+            .Any(x => x.DisplayName.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+        return exists ? new AddressTarget(parent, name, pdf) : null;
+    }
 
     private static AddressTarget? ResolveInsideZip(string path)
     {
