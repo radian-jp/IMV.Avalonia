@@ -1,0 +1,51 @@
+# IMV.Avalonia
+
+Windows 用の画像・動画ビューアー。返答、コメント、コミットメッセージは日本語で書く。
+ビルド、NativeAOT での発行、DLL の更新手順は README.md を参照。
+
+## 構成
+
+- `src/IMV.Avalonia`: アプリ本体（出力は `IMV.exe`）
+- `src/RadianTools.UI.Avalonia`: 共通ライブラリ
+- `external/rsimage`: 画像デコード用 DLL のソース（Rust、サブモジュール）。通常のビルドでは不要
+
+### 実行時に作られるファイル
+
+| 種類 | 場所 | 扱うクラス |
+|---|---|---|
+| 設定 | `ドキュメント\RadianTools\IMV\IMV.config.json` | `IMVConfig`、`JsonConfigSerializer` |
+| サムネイルのキャッシュ | `%LOCALAPPDATA%\RadianTools\IMV\thumbnails.sqlite`（設定で変更可） | `ThumbnailFactory`、`ThumbnailCacheManager` |
+| ZIP 内のファイルの一時展開 | `%TEMP%\IMV_TempFiles\<プロセス ID>` | `TempFileManager` |
+
+- 設定: JSON。フォルダ名とファイル名は、csproj の `Company` と `Product` から決まる。
+  項目の説明は `IMVConfig` のコメント、キャッシュ関連の項目は README.md を参照
+- キャッシュ: SQLite（WAL のため、使用中は `-wal` と `-shm` もできる）。画像は WebP で保存する。
+  テーブルの構造を変えるときは `ThumbnailFactory` の `SchemaVersion` を上げる。古いキャッシュは破棄され、作り直される
+- 一時展開: アプリの終了時に削除する
+
+## 方針
+
+- 対象は Windows x64 のみ
+- 既存ユーザーの設定ファイルは、項目を変更しても読めるようにする
+- NuGet パッケージの更新時は、csproj のコメントにある制約を確認する（SkiaSharp は単独で上げない）
+- 共通ライブラリの機能は、未使用という理由だけで削除しない
+
+## 作業のルール
+
+- コミットは指示されたときだけ行う。プッシュはしない
+- コミット時に、変更内容に合わせてこの CLAUDE.md も必要に応じて更新し、同じコミットに含める
+  （構成、保存先、方針の変更、既知の問題の追加や解消など）
+- 改行コードはファイルごとに異なるので、元のまま保つ
+
+## 確認方法
+
+- 自動テストはないので、変更した機能は実際に動かして確認する
+- NativeAOT で発行した exe でも確認する
+- `IMV.exe` の起動中は DLL をコピーできず、ビルドに失敗する。勝手に終了させず、終了を依頼する
+- 動作確認で、ユーザーの設定ファイルやキャッシュを書き換えない
+
+## 既知の問題
+
+- `MessageBoxWindow` の左右キーの移動方向が逆
+- AVIF の向き情報（回転）に未対応
+- 起動後に接続した USB ドライブは、再起動するまでフォルダツリーの先頭に表示されない
