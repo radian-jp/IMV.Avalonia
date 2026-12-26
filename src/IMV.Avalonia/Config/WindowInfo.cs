@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 
 /// <summary>
 /// ウィンドウの位置・サイズ・状態。
-/// 設定ファイルを WPF 版と共有するため、WPF と同じく「枠を含むサイズ」「プライマリ画面基準の論理座標」で保持する。
+/// 「枠を含むサイズ」「プライマリ画面基準の論理座標」で保持する。
 /// </summary>
 public class WindowInfo
 {
@@ -20,7 +20,7 @@ public class WindowInfo
     {
         var info = new WindowInfo
         {
-            // 最小化・全画面は次回起動時の状態として扱わない（FullScreen は WPF 版で読み込めない）
+            // 最小化・全画面は次回起動時の状態として扱わない
             State = window.WindowState is WindowState.Maximized or WindowState.FullScreen
                 ? WindowState.Maximized
                 : WindowState.Normal

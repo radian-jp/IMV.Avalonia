@@ -86,7 +86,7 @@
                                 StrokeThickness="1" />
                         </Panel>
 
-                        <!--  FontSize は WPF の既定値に合わせる（TextHeight に2行分収めるため）  -->
+                        <!--  TextHeight に2行分収まる FontSize にする  -->
                         <TextBlock
                             Width="{Binding #root.ThumbnailWidth}"
                             Height="{Binding #root.TextHeight}"

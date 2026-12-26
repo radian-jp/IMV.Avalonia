@@ -15,7 +15,7 @@ namespace IMV.Media;
 /// </summary>
 public sealed class VideoPlayback : IMediaPlayback
 {
-    // 初期値は WPF 版の MediaElement の既定値 0.5 に近い大きさ（LibVLC の音量は知覚に合わせた目盛り）
+    // LibVLC の音量は知覚に合わせた目盛り。80 で振幅が最大のおよそ半分になる
     private static int _volume = 80;
     private static event Action? VolumeChanged;
 
