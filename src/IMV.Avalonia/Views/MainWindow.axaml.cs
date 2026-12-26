@@ -33,8 +33,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         thumbnailList.ImageFactory = IMVImageFactory.Shared;
-        thumbnailList.ContextMenu = new ImageContextMenu(thumbnailList, () =>
-            thumbnailList.SelectedIndex >= 0 ? thumbnailList.Items[thumbnailList.SelectedIndex] : null);
+        thumbnailList.ContextMenu = new ImageContextMenu(thumbnailList, () => thumbnailList.SelectedImage);
 
         DataContext = _vm;
 
@@ -194,6 +193,21 @@ public partial class MainWindow : Window
             return;
         }
 
+        await OpenTargetAsync(target);
+    }
+
+    /// <summary>
+    /// 一覧でフォルダが選ばれたとき
+    /// </summary>
+    private async void OnFolderInvoked(object? sender, FolderInvokedEventArgs e)
+    {
+        // アドレス欄からの移動を待っている場合は、こちらを優先する
+        _navigateVersion++;
+        await OpenTargetAsync(new AddressTarget(e.FolderPath, null));
+    }
+
+    private async Task OpenTargetAsync(AddressTarget target)
+    {
         var selected = OpenFolder(target);
 
         // 同じフォルダを開き直した場合も、入力した文字列を実際のパスに揃える

@@ -55,6 +55,7 @@
                 x:Name="thumbnailList"
                 Grid.Column="2"
                 Folder="{Binding CurrentFolder}"
+                FolderInvoked="OnFolderInvoked"
                 ItemDoubleClick="OnThumbnailDoubleClick"
                 SelectedIndex="{Binding ViewState.SelectedThumbnailIndex, Mode=TwoWay}" />
 

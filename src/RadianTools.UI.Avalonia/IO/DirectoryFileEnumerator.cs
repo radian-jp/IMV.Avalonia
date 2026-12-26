@@ -20,4 +20,15 @@ public sealed class DirectoryFileEnumerator : IFileEnumerator
         foreach (var file in Directory.EnumerateFiles(_folder))
             yield return new DirectoryFileEntry(file);
     }
+
+    public IEnumerable<string> EnumerateFolders()
+    {
+        if (!Directory.Exists(_folder))
+            return [];
+
+        // 既定のオプションで、隠しフォルダ・システムフォルダと、アクセスできないものは除かれる
+        var options = new EnumerationOptions();
+        return Directory.EnumerateDirectories(_folder, "*", options)
+            .Concat(Directory.EnumerateFiles(_folder, "*.zip", options));
+    }
 }

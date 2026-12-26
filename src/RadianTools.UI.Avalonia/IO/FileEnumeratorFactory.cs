@@ -8,6 +8,9 @@ public static class FileEnumeratorFactory
     {
         public IEnumerable<IFileEntry> Enumerate()
             => Array.Empty<IFileEntry>();
+
+        public IEnumerable<string> EnumerateFolders()
+            => Array.Empty<string>();
     }
 
     private static EmptyFileEnumerator _emptyEnumerator = new ();

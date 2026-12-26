@@ -69,7 +69,8 @@ public static class AddressResolver
         if (spec.Kind != FileSourceKind.ZipArchiveDirectory || !File.Exists(spec.RootPath))
             return null;
 
-        if (FileEnumeratorFactory.Create(path).Enumerate().Any())
+        var enumerator = FileEnumeratorFactory.Create(path);
+        if (enumerator.Enumerate().Any() || enumerator.EnumerateFolders().Any())
             return new AddressTarget(path, null);
 
         var parent = Path.GetDirectoryName(path)!;

@@ -8,13 +8,12 @@ public sealed class DirectoryFileEntry : IFileEntry
 
     public string DisplayName { get; }
     public string LogicalPath => _filePath;
-    public long Length { get; }
+    public long Length => new FileInfo(_filePath).Length;
 
 
     public DirectoryFileEntry(string filePath)
     {
         _filePath = filePath;
-        Length = new FileInfo(filePath).Length;
         DisplayName = Path.GetFileName(filePath);
     }
 

@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RadianTools.UI.Imaging;
@@ -69,7 +71,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
         set => SetValue(FolderProperty, value);
     }
 
-    /// <summary>選択中のインデックス。</summary>
+    /// <summary>選択中の画像のインデックス（<see cref="Items"/> 内の位置）。フォルダを選択している間は、直前の値のまま。</summary>
     public int SelectedIndex
     {
         get => GetValue(SelectedIndexProperty);
@@ -90,8 +92,30 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
     public event EventHandler<ThumbnailItemEventArgs>? ItemDoubleClick;
 
+    /// <summary>
+    /// フォルダがクリックまたは Enter で開かれたときのイベントハンドラ。
+    /// </summary>
+    public event EventHandler<FolderInvokedEventArgs>? FolderInvoked;
+
+    /// <summary>画像の一覧（フォルダは含まない）。</summary>
     public IReadOnlyList<ThumbnailItemViewModel> Items => _items;
     private ObservableCollection<ThumbnailItemViewModel> _items = new();
+
+    /// <summary>画面に並べるアイテム。先頭にフォルダ、その後ろに <see cref="_items"/> と同じ順で画像が続く。</summary>
+    private readonly ObservableCollection<ThumbnailItemViewModel> _entries = new();
+
+    /// <summary><see cref="_entries"/> の先頭にあるフォルダの数。</summary>
+    private int _folderCount;
+
+    /// <summary>フォルダの内容を入れ替えている間かどうか。</summary>
+    private bool _isLoadingFolder;
+
+    /// <summary>直前のクリックでフォルダを開いたかどうか（続く2回目のクリックを無視するため）。</summary>
+    private bool _openedByClick;
+
+    /// <summary>選択中の画像。フォルダを選択している場合は null。</summary>
+    public ThumbnailItemViewModel? SelectedImage
+        => PART_ListBox.SelectedItem is ThumbnailItemViewModel { IsFolder: false } item ? item : null;
 
     /// <summary>リスト内の ScrollViewer を保持。</summary>
     private ScrollViewer? _scrollViewer;
@@ -137,13 +161,17 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// <param name="newValue">新しい値</param>
     private void OnSelectedIndexChanged(int newValue)
     {
-        if (PART_ListBox.SelectedIndex == newValue)
+        if (_isLoadingFolder)
             return;
 
-        PART_ListBox.SelectedIndex = newValue;
+        var entryIndex = newValue < 0 ? -1 : newValue + _folderCount;
+        if (PART_ListBox.SelectedIndex == entryIndex)
+            return;
 
-        if ((uint)newValue < (uint)_items.Count)
-            PART_ListBox.ScrollIntoView(_items[newValue]);
+        PART_ListBox.SelectedIndex = entryIndex;
+
+        if ((uint)entryIndex < (uint)_entries.Count)
+            PART_ListBox.ScrollIntoView(entryIndex);
     }
 
     /// <summary>
@@ -168,8 +196,9 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
         _loadSemaphore = GetCurrentSemaphore();
 
-        PART_ListBox.ItemsSource = _items;
+        PART_ListBox.ItemsSource = _entries;
         PART_ListBox.AddHandler(KeyDownEvent, PART_ListBox_PreviewKeyDown, RoutingStrategies.Tunnel);
+        PART_ListBox.AddHandler(PointerPressedEvent, PART_ListBox_PreviewPointerPressed, RoutingStrategies.Tunnel);
 
         _scrollStopTimer.Tick += OnScrollStopped;
 
@@ -213,7 +242,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
         ResetScrollToTop();
         LoadFolder();
 
-        if (_items.Count == 0)
+        if (_entries.Count == 0)
             return;
 
         await LoadVisibleItemsAsync();
@@ -236,7 +265,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
             if (!_items[i].DisplayName.Equals(displayName, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            SelectAndFocus(i);
+            SelectAndFocus(i + _folderCount);
             return true;
         }
 
@@ -244,17 +273,17 @@ public partial class ThumbnailListView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// 先頭のファイルを選択し、フォーカスを移します。
+    /// 先頭のアイテムを選択し、フォーカスを移します。
     /// </summary>
     public void SelectFirstItem()
     {
-        if (_items.Count > 0)
+        if (_entries.Count > 0)
             SelectAndFocus(0);
     }
 
+    /// <param name="index"><see cref="_entries"/> 内の位置</param>
     private void SelectAndFocus(int index)
     {
-        SetCurrentValue(SelectedIndexProperty, index);
         PART_ListBox.SelectedIndex = index;
         PART_ListBox.ScrollIntoView(index);
         PART_ListBox.UpdateLayout();
@@ -356,13 +385,13 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// </returns>
     public (int startIndex, int endIndex) GetVisibleIndices()
     {
-        if (_items.Count == 0)
+        if (_entries.Count == 0)
             return (0, -1);
 
         if (_scrollViewer == null)
         {
             // ScrollViewer が未取得の場合はダミー範囲を返す
-            var visibleCount = Math.Min(10, _items.Count);
+            var visibleCount = Math.Min(10, _entries.Count);
             return (0, visibleCount - 1);
         }
 
@@ -374,7 +403,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
         int? last = null;
 
         // 各アイテムの矩形を ScrollViewer 座標系に変換し、ビューポートと交差するか確認
-        for (int i = 0; i < _items.Count; i++)
+        for (int i = 0; i < _entries.Count; i++)
         {
             if (listBox.ContainerFromIndex(i) is not { } container)
                 continue;
@@ -395,14 +424,14 @@ public partial class ThumbnailListView : UserControl, IDisposable
         if (first == null || last == null)
         {
             // 可視アイテムが未取得の場合はダミー範囲を返す
-            var visibleCount = Math.Min(10, _items.Count);
+            var visibleCount = Math.Min(10, _entries.Count);
             return (0, visibleCount - 1);
         }
 
         // 可視範囲の前後にリザーブ領域を追加
         var reserve = 10;
         var start = Math.Max(0, first.Value - reserve);
-        var end = Math.Min(_items.Count - 1, last.Value + reserve);
+        var end = Math.Min(_entries.Count - 1, last.Value + reserve);
 
         Logger.Shared.Debug($"Measured visible indices: first={first.Value}, last={last.Value}, start={start}, end={end}");
         return (start, end);
@@ -415,26 +444,51 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// <param name="token">キャンセル用の <see cref="CancellationToken"/>.</param>
     public async Task LoadVisibleItemsAsync(CancellationToken token = default)
     {
-        if (_items.Count == 0)
+        if (_entries.Count == 0)
             return;
 
         // 可視インデックス範囲を計算
         var (startIndex, endIndex) = GetVisibleIndices();
-        Logger.Shared.Debug($"LoadVisible_itemsAsync: startIndex={startIndex}, endIndex={endIndex}, total={_items.Count}");
+        Logger.Shared.Debug($"LoadVisible_itemsAsync: startIndex={startIndex}, endIndex={endIndex}, total={_entries.Count}");
 
         // 指定範囲のロードを要求
         await LoadVisibleRangeAsync(startIndex, endIndex, token);
     }
 
     /// <summary>
-    /// 指定フォルダ内の画像ファイルを検出し、<see cref="_items"/> に登録します。
+    /// 指定フォルダ内のサブフォルダと画像ファイルを検出し、<see cref="_entries"/> と <see cref="_items"/> に登録します。
     /// 既存のロード処理はキャンセルされ、アイテムコレクションはクリアされます。
     /// </summary>
     private void LoadFolder()
     {
         // 既存のロード処理をキャンセル
         CancelLoading(null);
+
+        _isLoadingFolder = true;
+        try
+        {
+            LoadEntries();
+
+            // 画像の選択は先頭に戻す
+            SetCurrentValue(SelectedIndexProperty, _items.Count > 0 ? 0 : -1);
+        }
+        finally
+        {
+            _isLoadingFolder = false;
+        }
+
+        if (_entries.Count > 0)
+            PART_ListBox.SelectedIndex = 0;
+
+        // レイアウト生成を強制する
+        PART_ListBox.UpdateLayout();
+    }
+
+    private void LoadEntries()
+    {
         _items.Clear();
+        _entries.Clear();
+        _folderCount = 0;
 
         //// フォルダが無効または存在しない場合は終了
         //if (string.IsNullOrWhiteSpace(Folder) || !Directory.Exists(Folder))
@@ -442,6 +496,15 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
         // フォルダ内のファイルを走査
         var enumerator = FileEnumeratorFactory.Create(Folder);
+
+        var folders = enumerator
+            .EnumerateFolders()
+            .OrderBy(x => Path.GetFileName(x), NaturalStringComparer.Shared);
+
+        foreach (var folder in folders)
+            _entries.Add(new ThumbnailItemViewModel { FolderPath = folder });
+        _folderCount = _entries.Count;
+
         var files = enumerator
             .Enumerate()
             .OrderBy(x => x.DisplayName, NaturalStringComparer.Shared);
@@ -452,18 +515,20 @@ public partial class ThumbnailListView : UserControl, IDisposable
             if (!ImageFactory.CanCreate(file.DisplayName, out _))
                 continue;
 
-            _items.Add(new ThumbnailItemViewModel
-            {
-                FileEntry = file
-            });
+            var item = new ThumbnailItemViewModel { FileEntry = file };
+            _items.Add(item);
+            _entries.Add(item);
         }
-
-        // SelectedIndex範囲制限
-        CoerceValue(SelectedIndexProperty);
-
-        // レイアウト生成を強制する
-        PART_ListBox.UpdateLayout();
     }
+
+    /// <summary>
+    /// フォルダのサムネイルに使う、直下の最初の画像を取得します。
+    /// </summary>
+    private IFileEntry? FindFirstImage(string folder)
+        => FileEnumeratorFactory.Create(folder)
+            .Enumerate()
+            .Where(x => ImageFactory.CanCreate(x.DisplayName, out _))
+            .MinBy(x => x.DisplayName, NaturalStringComparer.Shared);
 
     /// <summary>
     /// 指定インデックス範囲（可視範囲）内のサムネイルをロードします。
@@ -475,7 +540,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
     public async Task LoadVisibleRangeAsync(int startIndex, int endIndex, CancellationToken token = default)
     {
         // Dispose 済みまたはアイテムが存在しない場合は終了
-        if (_disposed || _items.Count == 0)
+        if (_disposed || _entries.Count == 0)
             return;
 
         // インデックス範囲が不正の場合は終了
@@ -484,7 +549,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
         // インデックスを範囲内に制限
         startIndex = Math.Max(0, startIndex);
-        endIndex = Math.Min(_items.Count - 1, endIndex);
+        endIndex = Math.Min(_entries.Count - 1, endIndex);
 
         // 既存のロードをキャンセルし、新しいバージョンで開始
         var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -494,10 +559,10 @@ public partial class ThumbnailListView : UserControl, IDisposable
         var version = _loadVersion;
 
         // サムネイル未生成のアイテムをターゲットとして抽出
-        var targets = _items
+        var targets = _entries
             .Skip(startIndex)
             .Take(endIndex - startIndex + 1)
-            .Where(x => x.Thumbnail == null)
+            .Where(x => x.Thumbnail == null && !x.HasNoThumbnail)
             .ToArray();
 
         // サムネイルサイズを構成
@@ -537,25 +602,32 @@ public partial class ThumbnailListView : UserControl, IDisposable
                 if (_disposed || token.IsCancellationRequested || version != _loadVersion)
                     return;
 
-                if (item.FileEntry == null)
+                var entry = item.FolderPath is { } folder
+                    ? await Task.Run(() => FindFirstImage(folder), token).ConfigureAwait(false)
+                    : item.FileEntry;
+
+                if (entry == null)
+                {
+                    item.HasNoThumbnail = true;
                     return;
+                }
 
                 // サムネイルを生成
                 Bitmap? thumbnail;
-                using var stream = await item.FileEntry.OpenReadAsync(token);
+                using var stream = await entry.OpenReadAsync(token);
                 if( stream.CanSeek )
                 {
                     thumbnail = await ImageFactory.CreateThumbnailAsync(
-                        item.DisplayName,
+                        entry.DisplayName,
                         stream,
                         size,
                         token).ConfigureAwait(false);
                 }
                 else
                 {
-                    using var bufStream = new SeekableBufferedStream(stream, item.FileEntry.Length);
+                    using var bufStream = new SeekableBufferedStream(stream, entry.Length);
                     thumbnail = await ImageFactory.CreateThumbnailAsync(
-                        item.DisplayName,
+                        entry.DisplayName,
                         bufStream,
                         size,
                         token).ConfigureAwait(false);
@@ -591,6 +663,12 @@ public partial class ThumbnailListView : UserControl, IDisposable
         catch (ObjectDisposedException)
         {
             // Dispose 済み時は何もしない
+        }
+        catch (Exception ex)
+        {
+            // アクセスできないフォルダや壊れたZIPなど。ほかのアイテムの読み込みは続ける
+            Logger.Shared.Error(ex.ToString());
+            item.HasNoThumbnail = true;
         }
     }
 
@@ -659,10 +737,14 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
     private void PART_ListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (SelectedIndex != PART_ListBox.SelectedIndex)
-            SetCurrentValue(SelectedIndexProperty, PART_ListBox.SelectedIndex);
-
         var item = PART_ListBox.SelectedItem as ThumbnailItemViewModel;
+        if (item is { IsFolder: true })
+            return;
+
+        var index = item == null ? -1 : PART_ListBox.SelectedIndex - _folderCount;
+        if (SelectedIndex != index)
+            SetCurrentValue(SelectedIndexProperty, index);
+
         if (item == null)
             return;
 
@@ -670,10 +752,18 @@ public partial class ThumbnailListView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// PageUp / PageDown で選択を1画面分移動する。（Avalonia の ListBox はスクロールのみで選択が移動しないため）
+    /// Enter でフォルダを開く。PageUp / PageDown で選択を1画面分移動する。（Avalonia の ListBox はスクロールのみで選択が移動しないため）
     /// </summary>
     private void PART_ListBox_PreviewKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.Enter &&
+            PART_ListBox.SelectedItem is ThumbnailItemViewModel { FolderPath: { } folder })
+        {
+            e.Handled = true;
+            InvokeFolder(folder);
+            return;
+        }
+
         if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.PageUp or Key.PageDown))
             return;
 
@@ -694,18 +784,86 @@ public partial class ThumbnailListView : UserControl, IDisposable
         e.Handled = true;
     }
 
+    /// <summary>
+    /// フォルダをダブルクリックした場合に、2回目のクリックが移動先のアイテムに効かないようにする。
+    /// </summary>
+    private void PART_ListBox_PreviewPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount <= 1)
+            _openedByClick = false;
+        else if (_openedByClick)
+            e.Handled = true;
+    }
+
+    /// <summary>
+    /// クリックでフォルダを開く。
+    /// </summary>
+    private void PART_ListBox_Tapped(object? sender, TappedEventArgs e)
+    {
+        if (_openedByClick || e.KeyModifiers != KeyModifiers.None)
+            return;
+
+        var container = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        if (container?.DataContext is not ThumbnailItemViewModel { FolderPath: { } folder })
+            return;
+
+        _openedByClick = true;
+        InvokeFolder(folder);
+    }
+
+    /// <summary>
+    /// 入力イベントの処理中に一覧を入れ替えないよう、処理後にフォルダを開く。
+    /// </summary>
+    private void InvokeFolder(string folder)
+        => Dispatcher.UIThread.Post(() => FolderInvoked?.Invoke(this, new FolderInvokedEventArgs(folder)));
+
+    /// <summary>
+    /// 名前が表示しきれていない場合だけ、ツールチップを表示する。
+    /// </summary>
+    private void Item_ToolTipOpening(object? sender, CancelRoutedEventArgs e)
+    {
+        var text = (sender as Visual)?.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault();
+        e.Cancel = text == null || !IsTextClipped(text);
+    }
+
+    private static bool IsTextClipped(TextBlock text)
+    {
+        using var layout = new TextLayout(
+            text.Text,
+            new Typeface(text.FontFamily, text.FontStyle, text.FontWeight, text.FontStretch),
+            text.FontSize,
+            foreground: null,
+            textWrapping: text.TextWrapping,
+            maxWidth: text.Bounds.Width);
+
+        // フォントによる行の高さのわずかなはみ出しは無視する
+        return layout.Height > text.Bounds.Height + 4;
+    }
+
     private void PART_ListBox_DoubleTapped(object? sender, TappedEventArgs e)
     {
+        if (_openedByClick)
+            return;
+
         // 余白やスクロールバー上のダブルクリックは無視する
         if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) == null)
             return;
 
         var item = PART_ListBox.SelectedItem as ThumbnailItemViewModel;
-        if (item == null)
+        if (item == null || item.IsFolder)
             return;
 
         ItemDoubleClick?.Invoke(this, CreateThumbnailItemEventArgs(item));
     }
+}
+
+/// <summary>
+/// フォルダを開くイベントの引数クラス。
+/// </summary>
+public class FolderInvokedEventArgs(string folderPath) : EventArgs
+{
+    /// <summary>開くフォルダ（ZIPファイルも可）のフルパス。</summary>
+    public string FolderPath { get; } = folderPath;
 }
 
 /// <summary>

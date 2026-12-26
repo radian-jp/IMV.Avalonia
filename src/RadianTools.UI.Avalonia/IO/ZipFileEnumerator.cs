@@ -39,6 +39,27 @@ public sealed class ZipFileEnumerator : IFileEnumerator
         }
     }
 
+    public IEnumerable<string> EnumerateFolders()
+    {
+        if (!File.Exists(_zipPath))
+            return [];
+
+        using var fs = File.OpenRead(_zipPath);
+        using var archive = new ZipArchive(fs, ZipArchiveMode.Read, leaveOpen: false, _encoding);
+
+        // フォルダ自体のエントリがないZIPもあるため、ファイルのパスからも求める
+        var prefix = _innerFolder.Length == 0 ? "" : _innerFolder + "/";
+        return archive.Entries
+            .Select(x => x.FullName.Replace('\\', '/').TrimStart('/'))
+            .Where(x => x.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .Select(x => x[prefix.Length..])
+            .Where(x => x.IndexOf('/') > 0)
+            .Select(x => x[..x.IndexOf('/')])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(x => Path.Combine(_zipPath, prefix.Replace('/', '\\'), x))
+            .ToArray();
+    }
+
     private bool IsTarget(string fullName)
     {
         var normalized = Normalize(fullName);
