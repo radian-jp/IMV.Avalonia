@@ -97,7 +97,8 @@ public class SafePIDL : IDisposable, IEquatable<SafePIDL>
             return;
         }
 
-        DisplayName = fileInfo.Value.szDisplayName.NativeString();
+        var info = fileInfo.Value;
+        DisplayName = ((ReadOnlySpan<char>)info.szDisplayName).NativeString();
         IconIndex = fileInfo.Value.iIcon;
         IsFolder = (fileInfo.Value.dwAttributes & Constants.SFGAO_FOLDER) != 0;
         HasSubFolder = (fileInfo.Value.dwAttributes & Constants.SFGAO_HASSUBFOLDER) != 0;
