@@ -1,0 +1,179 @@
+<Window
+    x:Class="IMV.Views.ImageWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:IMV.Views"
+    Title="Image Viewer"
+    Width="1200"
+    Height="800"
+    Icon="/icon/imv.ico">
+
+    <Window.Resources>
+        <!--  ページモード切替ボタン  -->
+        <ControlTheme x:Key="{x:Type RadioButton}" TargetType="RadioButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border
+                        x:Name="Border"
+                        Padding="2"
+                        Background="{TemplateBinding Background}">
+                        <ContentPresenter
+                            x:Name="PART_ContentPresenter"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+
+            <Style Selector="^:checked /template/ Border#Border">
+                <Setter Property="Background" Value="#FFFFE08A" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#Border">
+                <Setter Property="Background" Value="#22FFFFFF" />
+            </Style>
+        </ControlTheme>
+
+        <!--  シークバーの左右（見た目は4pxの線、クリック範囲は高さいっぱい）  -->
+        <ControlTheme x:Key="TrackButton" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent">
+                        <Border
+                            Height="4"
+                            VerticalAlignment="Center"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="2" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+
+        <ControlTheme x:Key="{x:Type Slider}" TargetType="Slider">
+            <Setter Property="Height" Value="20" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Track
+                        x:Name="PART_Track"
+                        Maximum="{TemplateBinding Maximum}"
+                        Minimum="{TemplateBinding Minimum}"
+                        Orientation="{TemplateBinding Orientation}"
+                        Value="{TemplateBinding Value, Mode=TwoWay}">
+
+                        <!--  左（進捗）  -->
+                        <Track.DecreaseButton>
+                            <RepeatButton
+                                x:Name="PART_DecreaseButton"
+                                Background="#77aaee"
+                                Theme="{StaticResource TrackButton}" />
+                        </Track.DecreaseButton>
+
+                        <!--  右（残り）  -->
+                        <Track.IncreaseButton>
+                            <RepeatButton
+                                x:Name="PART_IncreaseButton"
+                                Background="#333"
+                                Theme="{StaticResource TrackButton}" />
+                        </Track.IncreaseButton>
+
+                        <Thumb Width="10" Height="10">
+                            <Thumb.Template>
+                                <ControlTemplate>
+                                    <Ellipse Fill="DodgerBlue" />
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </Window.Resources>
+
+    <Grid RowDefinitions="38,*">
+
+        <!--  上部情報バー  -->
+        <Grid
+            Grid.Row="0"
+            Background="Gainsboro"
+            ColumnDefinitions="Auto,*">
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal">
+
+                <!--  モード切替ボタン  -->
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton
+                        x:Name="ButtonPageModeSingle"
+                        Width="32"
+                        Height="32"
+                        Margin="0,0,5,0"
+                        Click="ButtonPageMode_Click"
+                        Tag="{x:Static local:ImageWindowPageMode.Single}">
+                        <Image Source="/icon/page1.png" />
+                    </RadioButton>
+
+                    <RadioButton
+                        x:Name="ButtonPageModeDoubleRL"
+                        Width="32"
+                        Height="32"
+                        Margin="0,0,5,0"
+                        Click="ButtonPageMode_Click"
+                        Tag="{x:Static local:ImageWindowPageMode.DoubleRL}">
+                        <Image Source="/icon/page2_1.png" />
+                    </RadioButton>
+
+                    <RadioButton
+                        x:Name="ButtonPageModeDoubleLR"
+                        Width="32"
+                        Height="32"
+                        Margin="0,0,5,0"
+                        Click="ButtonPageMode_Click"
+                        Tag="{x:Static local:ImageWindowPageMode.DoubleLR}">
+                        <Image Source="/icon/page1_2.png" />
+                    </RadioButton>
+                </StackPanel>
+
+                <!--  セパレータ  -->
+                <Border
+                    Width="1"
+                    Height="32"
+                    Margin="5,0"
+                    BorderBrush="DarkGray"
+                    BorderThickness="1" />
+            </StackPanel>
+
+            <!--  シークバー  -->
+            <Slider
+                x:Name="PageSlider"
+                Grid.Column="1"
+                HorizontalAlignment="Stretch"
+                LargeChange="5"
+                Minimum="0"
+                SmallChange="1"
+                ValueChanged="PageSlider_ValueChanged" />
+        </Grid>
+
+        <!--  画像表示  -->
+        <Grid
+            x:Name="ImageGrid"
+            Grid.Row="1"
+            ColumnDefinitions="*,*">
+
+            <Border
+                Grid.Column="0"
+                BorderBrush="Gray"
+                BorderThickness="1">
+                <local:MediaViewerControl x:Name="LeftImage" />
+            </Border>
+
+            <Border
+                Grid.Column="1"
+                BorderBrush="Gray"
+                BorderThickness="1">
+                <local:MediaViewerControl x:Name="RightImage" />
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

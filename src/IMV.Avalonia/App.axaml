@@ -1,0 +1,14 @@
+<Application
+    x:Class="IMV.App"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedThemeVariant="Light">
+    <Application.Styles>
+        <FluentTheme />
+
+        <!--  スクロールバーを自動で細くせず、常に通常の太さで表示する  -->
+        <Style Selector="TreeView, ListBox">
+            <Setter Property="ScrollViewer.AllowAutoHide" Value="False" />
+        </Style>
+    </Application.Styles>
+</Application>

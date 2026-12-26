@@ -1,0 +1,38 @@
+<UserControl
+    x:Class="RadianTools.UI.Controls.FolderTreeView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:RadianTools.UI.ViewModels"
+    x:Name="root">
+
+    <TreeView x:Name="treeView" SelectionChanged="TreeView_SelectionChanged">
+
+        <TreeView.Styles>
+            <Style x:DataType="vm:FolderTreeItemViewModel" Selector="TreeViewItem">
+                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                <!--  IsSelected をバインドすると、コンテナ生成時に TreeView.SelectedItem の選択が解除されるためバインドしない  -->
+                <Setter Property="MinHeight" Value="0" />
+            </Style>
+        </TreeView.Styles>
+
+        <TreeView.ItemTemplate>
+            <TreeDataTemplate x:DataType="vm:FolderTreeItemViewModel" ItemsSource="{Binding Children}">
+                <Grid ColumnDefinitions="Auto,*">
+                    <Image
+                        Grid.Column="0"
+                        Width="{Binding #root.IconSize}"
+                        Height="{Binding #root.IconSize}"
+                        Margin="{Binding #root.IconMargin}"
+                        Source="{Binding Icon}" />
+                    <TextBlock
+                        Grid.Column="1"
+                        Margin="{Binding #root.TextMargin}"
+                        VerticalAlignment="Center"
+                        Loaded="TreeViewItem_Loaded"
+                        Text="{Binding Name}"
+                        TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </TreeDataTemplate>
+        </TreeView.ItemTemplate>
+    </TreeView>
+</UserControl>

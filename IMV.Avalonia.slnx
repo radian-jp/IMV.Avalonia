@@ -1,0 +1,11 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="src/IMV.Avalonia/IMV.Avalonia.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="src/RadianTools.UI.Avalonia/RadianTools.UI.Avalonia.csproj">
+    <Platform Project="x64" />
+  </Project>
+</Solution>

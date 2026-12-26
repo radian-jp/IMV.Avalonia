@@ -1,0 +1,29 @@
+<UserControl
+    x:Class="IMV.Views.MediaViewerControl"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:gif="using:Avalonia.Labs.Gif"
+    xmlns:local="using:IMV.Views">
+
+    <!--  Background がないと、画像の外側でマウス操作を受け取れない  -->
+    <Panel Background="Transparent">
+
+        <!--  静止画と動画（動画はフレームごとに画像を書き換える）  -->
+        <Image
+            x:Name="PART_Image"
+            RenderOptions.BitmapInterpolationMode="HighQuality"
+            Stretch="Uniform" />
+
+        <!--  GIFアニメーション  -->
+        <gif:GifImage
+            x:Name="PART_Gif"
+            IsVisible="False"
+            IterationCount="Infinite"
+            RenderOptions.BitmapInterpolationMode="HighQuality"
+            Stretch="Uniform" />
+
+        <!--  動画の操作バー（動画の上でマウスを動かすと表示する）  -->
+        <local:VideoControlBar x:Name="PART_VideoControls" VerticalAlignment="Bottom" />
+
+    </Panel>
+</UserControl>

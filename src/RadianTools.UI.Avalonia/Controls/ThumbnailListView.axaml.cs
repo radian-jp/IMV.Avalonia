@@ -1,0 +1,687 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using RadianTools.UI.Imaging;
+using RadianTools.UI.Threading;
+using RadianTools.UI.ViewModels;
+using RadianTools.UI.Interop;
+using RadianTools.UI.IO;
+using RadianTools.UI.Logging;
+using RadianTools.UI.Storage;
+using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
+
+namespace RadianTools.UI.Controls;
+
+/// <summary>
+/// 画像やサムネイルをリスト表示するための ListView コントロール。
+/// 可視範囲内のアイテムのみをロードする最適化処理を含んでいる。
+/// </summary>
+public partial class ThumbnailListView : UserControl, IDisposable
+{
+    public static readonly StyledProperty<double> ThumbnailWidthProperty =
+        AvaloniaProperty.Register<ThumbnailListView, double>(nameof(ThumbnailWidth), 120.0);
+
+    public static readonly StyledProperty<double> ThumbnailHeightProperty =
+        AvaloniaProperty.Register<ThumbnailListView, double>(nameof(ThumbnailHeight), 120.0);
+
+    public static readonly StyledProperty<double> TextHeightProperty =
+        AvaloniaProperty.Register<ThumbnailListView, double>(nameof(TextHeight), 35.0);
+
+    public static readonly StyledProperty<string?> FolderProperty =
+        AvaloniaProperty.Register<ThumbnailListView, string?>(nameof(Folder));
+
+    public static readonly StyledProperty<int> SelectedIndexProperty =
+        AvaloniaProperty.Register<ThumbnailListView, int>(nameof(SelectedIndex), -1, coerce: static (o, v) => ((ThumbnailListView)o).CoerceSelectedIndex(v));
+
+    public static readonly StyledProperty<int> LoadThreadsProperty =
+        AvaloniaProperty.Register<ThumbnailListView, int>(nameof(LoadThreads), Math.Max(1, Environment.ProcessorCount / 2));
+
+    /// <summary>サムネイルの幅。</summary>
+    public double ThumbnailWidth
+    {
+        get => GetValue(ThumbnailWidthProperty);
+        set => SetValue(ThumbnailWidthProperty, value);
+    }
+
+    /// <summary>サムネイルの高さ。</summary>
+    public double ThumbnailHeight
+    {
+        get => GetValue(ThumbnailHeightProperty);
+        set => SetValue(ThumbnailHeightProperty, value);
+    }
+
+    /// <summary>ファイル名表示部の高さ。</summary>
+    public double TextHeight
+    {
+        get => GetValue(TextHeightProperty);
+        set => SetValue(TextHeightProperty, value);
+    }
+
+    /// <summary>表示するフォルダ（ZIPファイルも可）。</summary>
+    public string? Folder
+    {
+        get => GetValue(FolderProperty);
+        set => SetValue(FolderProperty, value);
+    }
+
+    /// <summary>選択中のインデックス。</summary>
+    public int SelectedIndex
+    {
+        get => GetValue(SelectedIndexProperty);
+        set => SetValue(SelectedIndexProperty, value);
+    }
+
+    /// <summary>サムネイルを並列で読み込むスレッド数。</summary>
+    public int LoadThreads
+    {
+        get => GetValue(LoadThreadsProperty);
+        set => SetValue(LoadThreadsProperty, value);
+    }
+
+    /// <summary>
+    /// 選択アイテム変更時のイベントハンドラ。
+    /// </summary>
+    public event EventHandler<ThumbnailItemEventArgs>? SelectedItemChanged;
+
+    public event EventHandler<ThumbnailItemEventArgs>? ItemDoubleClick;
+
+    public IReadOnlyList<ThumbnailItemViewModel> Items => _items;
+    private ObservableCollection<ThumbnailItemViewModel> _items = new();
+
+    /// <summary>リスト内の ScrollViewer を保持。</summary>
+    private ScrollViewer? _scrollViewer;
+
+    /// <summary>初期化済みかどうか</summary>
+    private bool _initialized;
+
+    /// <summary>ロード処理に使用する CancellationTokenSource。</summary>
+    private CancellationTokenSource? _loadCts;
+
+    /// <summary>ロード処理のバージョン番号（キャンセル判定用）。</summary>
+    private int _loadVersion;
+
+    /// <summary>並列ロード数を制御する Semaphore。</summary>
+    private SemaphoreSlim _loadSemaphore;
+
+    /// <summary>スレッド数毎セマフォのキャッシュ。（大した数にはならないのでDisposeしない設計）</summary>
+    private static readonly ConcurrentDictionary<int, SemaphoreSlim> _semaphoreCache = new();
+
+    /// <summary>画像生成ファクトリ。</summary>
+    public IImageFactory ImageFactory { get; set; } = new RsImageFactory();
+
+    /// <summary>スクロール停止後タイマー</summary>
+    private readonly DispatcherTimer _scrollStopTimer =
+        new() { Interval = TimeSpan.FromMilliseconds(100) };
+
+    /// <inheritdoc/>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == SelectedIndexProperty)
+            OnSelectedIndexChanged(change.GetNewValue<int>());
+        else if (change.Property == FolderProperty)
+            OnFolderChanged(change.GetOldValue<string?>(), change.GetNewValue<string?>());
+        else if (change.Property == LoadThreadsProperty)
+            UpdateSemaphore();
+    }
+
+    /// <summary>
+    /// 選択インデックス変更時
+    /// </summary>
+    /// <param name="newValue">新しい値</param>
+    private void OnSelectedIndexChanged(int newValue)
+    {
+        if (PART_ListBox.SelectedIndex == newValue)
+            return;
+
+        PART_ListBox.SelectedIndex = newValue;
+
+        if ((uint)newValue < (uint)_items.Count)
+            PART_ListBox.ScrollIntoView(_items[newValue]);
+    }
+
+    /// <summary>
+    /// SelectedIndex範囲制限
+    /// </summary>
+    /// <param name="index">SelectedIndexに指定された値</param>
+    /// <returns>制限後の値</returns>
+    private int CoerceSelectedIndex(int index)
+    {
+        if (_items.Count == 0)
+            return -1;
+
+        return Math.Clamp(index, 0, _items.Count - 1);
+    }
+
+    /// <summary>
+    /// コンストラクタ
+    /// </summary>
+    public ThumbnailListView()
+    {
+        InitializeComponent();
+
+        _loadSemaphore = GetCurrentSemaphore();
+
+        PART_ListBox.ItemsSource = _items;
+        PART_ListBox.AddHandler(KeyDownEvent, PART_ListBox_PreviewKeyDown, RoutingStrategies.Tunnel);
+
+        _scrollStopTimer.Tick += OnScrollStopped;
+
+        Loaded += OnLoaded;
+    }
+
+    /// <summary>
+    /// ViewModel の Folder 変更イベントハンドラ
+    /// </summary>
+    private void OnFolderChanged(string? oldValue, string? newValue)
+    {
+        if (oldValue == newValue)
+            return;
+
+        Logger.Shared.Debug($"OnFolderChanged oldValue:{oldValue} newValue:{newValue}");
+        _ = ReloadFolderAsync();
+    }
+
+    /// <summary>
+    /// スクロール停止後処理
+    /// </summary>
+    private async void OnScrollStopped(object? sender, EventArgs e)
+    {
+        _scrollStopTimer.Stop();
+        try
+        {
+            await LoadVisibleItemsAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// フォルダ再読み込み
+    /// </summary>
+    private async Task ReloadFolderAsync()
+    {
+        CancelLoading(null);
+        UpdateSemaphore();
+        ResetScrollToTop();
+        LoadFolder();
+
+        if (_items.Count == 0)
+            return;
+
+        await LoadVisibleItemsAsync();
+    }
+
+    /// <summary>
+    /// スクロールを最上部に移動
+    /// </summary>
+    private void ResetScrollToTop()
+    {
+        if (_scrollViewer == null)
+            return;
+
+        _scrollViewer.Offset = default;
+    }
+
+    /// <summary>
+    /// ロード時イベント
+    /// </summary>
+    /// <param name="sender">送信元</param>
+    /// <param name="e">イベント引数</param>
+    private async void OnLoaded(object? sender, RoutedEventArgs e)
+    {
+        if (_initialized)
+            return;
+
+        _initialized = true;
+
+        // ListBox のテンプレート内の ScrollViewer を取得
+        _scrollViewer = PART_ListBox.FindDescendantOfType<ScrollViewer>();
+
+        Logger.Shared.Debug($"ScrollViewer found: {_scrollViewer != null}");
+        if (_scrollViewer != null)
+        {
+            Logger.Shared.Debug(
+                $"Initial: Offset={_scrollViewer.Offset.Y}, Viewport={_scrollViewer.Viewport.Height}, Extent={_scrollViewer.Extent.Height}");
+            // スクロールイベントの登録
+            _scrollViewer.ScrollChanged += ScrollViewer_ScrollChanged;
+        }
+
+        Logger.Shared.Debug("Initial LoadVisible_itemsAsync called");
+        await LoadVisibleItemsAsync();
+    }
+
+    #region IDisposable
+
+    /// <summary>Dispose 済みかどうか。</summary>
+    private bool _disposed;
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        var disposed = Interlocked.Exchange(ref _disposed, true);
+        if (disposed)
+            return;
+
+        Loaded -= OnLoaded;
+
+        _scrollStopTimer.Stop();
+        _scrollStopTimer.Tick -= OnScrollStopped;
+
+        if (_scrollViewer != null)
+            _scrollViewer.ScrollChanged -= ScrollViewer_ScrollChanged;
+
+        CancelLoading(null);
+    }
+
+    #endregion
+
+    /// <summary>
+    /// ScrollViewer スクロールイベント
+    /// </summary>
+    private void ScrollViewer_ScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        // 小さな変化は無視
+        if (Math.Abs(e.OffsetDelta.Y) < 0.1 &&
+            Math.Abs(e.OffsetDelta.X) < 0.1 &&
+            Math.Abs(e.ViewportDelta.Y) < 0.1 &&
+            Math.Abs(e.ViewportDelta.X) < 0.1)
+            return;
+
+        // 現在のロードをキャンセル
+        CancelLoading(null);
+
+        // スクロール停止待ち
+        _scrollStopTimer.Stop();
+        _scrollStopTimer.Start();
+    }
+
+    /// <summary>
+    /// 現在 ScrollViewer で可視となっているアイテムのインデックス範囲を計算します。
+    /// </summary>
+    /// <returns>
+    /// <tuple>
+    ///   <member name="startIndex">開始インデックス</member>
+    ///   <member name="endIndex">終了インデックス</member>
+    /// </tuple>
+    /// </returns>
+    public (int startIndex, int endIndex) GetVisibleIndices()
+    {
+        if (_items.Count == 0)
+            return (0, -1);
+
+        if (_scrollViewer == null)
+        {
+            // ScrollViewer が未取得の場合はダミー範囲を返す
+            var visibleCount = Math.Min(10, _items.Count);
+            return (0, visibleCount - 1);
+        }
+
+        // ScrollViewer のビューポート矩形
+        var listBox = PART_ListBox;
+        var viewportRect = new Rect(_scrollViewer.Viewport);
+
+        int? first = null;
+        int? last = null;
+
+        // 各アイテムの矩形を ScrollViewer 座標系に変換し、ビューポートと交差するか確認
+        for (int i = 0; i < _items.Count; i++)
+        {
+            if (listBox.ContainerFromIndex(i) is not { } container)
+                continue;
+
+            // ScrollViewer への変換を取得
+            if (container.TransformToVisual(_scrollViewer) is not { } transform)
+                continue;
+
+            var itemRect = new Rect(container.Bounds.Size).TransformToAABB(transform);
+            if (!itemRect.Intersects(viewportRect))
+                continue;
+
+            // 最初の可視アイテムと最後の可視アイテムを記録
+            first ??= i;
+            last = i;
+        }
+
+        if (first == null || last == null)
+        {
+            // 可視アイテムが未取得の場合はダミー範囲を返す
+            var visibleCount = Math.Min(10, _items.Count);
+            return (0, visibleCount - 1);
+        }
+
+        // 可視範囲の前後にリザーブ領域を追加
+        var reserve = 10;
+        var start = Math.Max(0, first.Value - reserve);
+        var end = Math.Min(_items.Count - 1, last.Value + reserve);
+
+        Logger.Shared.Debug($"Measured visible indices: first={first.Value}, last={last.Value}, start={start}, end={end}");
+        return (start, end);
+    }
+
+    /// <summary>
+    /// 可視範囲内のアイテムをロードします。
+    /// ViewModel 経由で、指定インデックス範囲のデータを取得します。
+    /// </summary>
+    /// <param name="token">キャンセル用の <see cref="CancellationToken"/>.</param>
+    public async Task LoadVisibleItemsAsync(CancellationToken token = default)
+    {
+        if (_items.Count == 0)
+            return;
+
+        // 可視インデックス範囲を計算
+        var (startIndex, endIndex) = GetVisibleIndices();
+        Logger.Shared.Debug($"LoadVisible_itemsAsync: startIndex={startIndex}, endIndex={endIndex}, total={_items.Count}");
+
+        // 指定範囲のロードを要求
+        await LoadVisibleRangeAsync(startIndex, endIndex, token);
+    }
+
+    /// <summary>
+    /// 指定フォルダ内の画像ファイルを検出し、<see cref="_items"/> に登録します。
+    /// 既存のロード処理はキャンセルされ、アイテムコレクションはクリアされます。
+    /// </summary>
+    private void LoadFolder()
+    {
+        // 既存のロード処理をキャンセル
+        CancelLoading(null);
+        _items.Clear();
+
+        //// フォルダが無効または存在しない場合は終了
+        //if (string.IsNullOrWhiteSpace(Folder) || !Directory.Exists(Folder))
+        //    return;
+
+        // フォルダ内のファイルを走査
+        var enumerator = FileEnumeratorFactory.Create(Folder);
+        var files = enumerator
+            .Enumerate()
+            .OrderBy(x => x.DisplayName, NaturalStringComparer.Shared);
+
+        foreach (var file in files)
+        {
+            // サムネイル生成可能なファイルのみ追加
+            if (!ImageFactory.CanCreate(file.DisplayName, out _))
+                continue;
+
+            _items.Add(new ThumbnailItemViewModel
+            {
+                FileEntry = file
+            });
+        }
+
+        // SelectedIndex範囲制限
+        CoerceValue(SelectedIndexProperty);
+
+        // レイアウト生成を強制する
+        PART_ListBox.UpdateLayout();
+    }
+
+    /// <summary>
+    /// 指定インデックス範囲（可視範囲）内のサムネイルをロードします。
+    /// 既存のロード処理はキャンセルされ、新しいバージョンで再実行されます。
+    /// </summary>
+    /// <param name="startIndex">開始インデックス（0 以上）。</param>
+    /// <param name="endIndex">終了インデックス（startIndex 以上）。</param>
+    /// <param name="token">キャンセル用の <see cref="CancellationToken"/>.</param>
+    public async Task LoadVisibleRangeAsync(int startIndex, int endIndex, CancellationToken token = default)
+    {
+        // Dispose 済みまたはアイテムが存在しない場合は終了
+        if (_disposed || _items.Count == 0)
+            return;
+
+        // インデックス範囲が不正の場合は終了
+        if (startIndex < 0 || endIndex < startIndex)
+            return;
+
+        // インデックスを範囲内に制限
+        startIndex = Math.Max(0, startIndex);
+        endIndex = Math.Min(_items.Count - 1, endIndex);
+
+        // 既存のロードをキャンセルし、新しいバージョンで開始
+        var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        CancelLoading(linkedCts);
+
+        var linkedToken = linkedCts.Token;
+        var version = _loadVersion;
+
+        // サムネイル未生成のアイテムをターゲットとして抽出
+        var targets = _items
+            .Skip(startIndex)
+            .Take(endIndex - startIndex + 1)
+            .Where(x => x.Thumbnail == null)
+            .ToArray();
+
+        // サムネイルサイズを構成
+        var size = new Size(ThumbnailWidth, ThumbnailHeight);
+
+        // 各アイテムに対してサムネイルロードタスクを生成し、並列実行
+        var tasks = targets.Select(item => LoadThumbnailAsync(item, size, linkedToken, version));
+        await Task.WhenAll(tasks).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 指定アイテムのサムネイルを生成します。
+    /// Semaphore で並列数を制御し、キャンセル・バージョンチェックを行います。
+    /// </summary>
+    /// <param name="item">サムネイルを生成するアイテム。</param>
+    /// <param name="size">サムネイルサイズ。</param>
+    /// <param name="token">キャンセル用の <see cref="CancellationToken"/>.</param>
+    /// <param name="version">当前ロードバージョン。</param>
+    private async Task LoadThumbnailAsync(
+        ThumbnailItemViewModel item,
+        Size size,
+        CancellationToken token,
+        int version)
+    {
+        // Dispose 済み、キャンセル、またはバージョン不一致の場合は終了
+        if (_disposed || token.IsCancellationRequested || version != _loadVersion)
+            return;
+
+        try
+        {
+            // Semaphore で並列数を制御
+            var semaphore = _loadSemaphore;
+            await semaphore.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                // セマフォ取得後にも再度チェック
+                if (_disposed || token.IsCancellationRequested || version != _loadVersion)
+                    return;
+
+                if (item.FileEntry == null)
+                    return;
+
+                // サムネイルを生成
+                Bitmap? thumbnail;
+                using var stream = await item.FileEntry.OpenReadAsync(token);
+                if( stream.CanSeek )
+                {
+                    thumbnail = await ImageFactory.CreateThumbnailAsync(
+                        item.DisplayName,
+                        stream,
+                        size,
+                        token).ConfigureAwait(false);
+                }
+                else
+                {
+                    using var bufStream = new SeekableBufferedStream(stream, item.FileEntry.Length);
+                    thumbnail = await ImageFactory.CreateThumbnailAsync(
+                        item.DisplayName,
+                        bufStream,
+                        size,
+                        token).ConfigureAwait(false);
+                }
+
+                // 再度キャンセル・バージョンチェック
+                if (_disposed || token.IsCancellationRequested || version != _loadVersion)
+                    return;
+
+                if (thumbnail != null)
+                {
+                    // Dispatcher で UI 側にセット
+                    await SafeDispatcher.InvokeAsync(() =>
+                    {
+                        if (version != _loadVersion)
+                            return;
+
+                        if (!_disposed && item.Thumbnail == null)
+                            item.Thumbnail = thumbnail;
+                    });
+                }
+            }
+            finally
+            {
+                // セマフォを解放
+                semaphore.Release();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // キャンセル時は何もしない
+        }
+        catch (ObjectDisposedException)
+        {
+            // Dispose 済み時は何もしない
+        }
+    }
+
+    /// <summary>
+    /// 現在のロード処理をキャンセルし、バージョン番号をインクリメントします。
+    /// </summary>
+    /// <param name="newCts">新しいCancellationTokenSource</param>
+    private void CancelLoading(CancellationTokenSource? newCts)
+    {
+        Interlocked.Increment(ref _loadVersion);
+        var oldCts = Interlocked.Exchange(ref _loadCts, newCts);
+        if (oldCts == null)
+            return;
+
+        try
+        {
+            oldCts.Cancel();
+            oldCts.Dispose();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Semaphore のスレッド数を更新します。
+    /// フォルダが光学ドライブかHDD 場合は1、その他は <see cref="LoadThreads"/> を使用します。
+    /// </summary>
+    private void UpdateSemaphore()
+    {
+        CancelLoading(null);
+        _loadSemaphore = GetCurrentSemaphore();
+    }
+
+    /// <summary>
+    /// 現在のスレッド数に対応するセマフォを取得する。
+    /// </summary>
+    /// <returns>セマフォオブジェクト</returns>
+    private SemaphoreSlim GetCurrentSemaphore()
+    {
+        var threads = Math.Min(
+            LoadThreads,
+            Environment.ProcessorCount);
+
+        if (!string.IsNullOrEmpty(Folder))
+        {
+            var diskInfo = DiskAnalyzer.GetDiskInfoFromPath(Folder);
+            if (diskInfo.IsOptical ||
+                diskInfo.StorageMediaType == StorageMediaType.HDD)
+            {
+                threads = 1;
+            }
+        }
+
+        return _semaphoreCache.GetOrAdd(
+            threads,
+            static count => new SemaphoreSlim(count, count));
+    }
+
+    private ThumbnailItemEventArgs CreateThumbnailItemEventArgs(ThumbnailItemViewModel item)
+    {
+        int count = _items.Count;
+        var index = _items.IndexOf(item);
+        return new ThumbnailItemEventArgs(count, index, item);
+    }
+
+    private void PART_ListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (SelectedIndex != PART_ListBox.SelectedIndex)
+            SetCurrentValue(SelectedIndexProperty, PART_ListBox.SelectedIndex);
+
+        var item = PART_ListBox.SelectedItem as ThumbnailItemViewModel;
+        if (item == null)
+            return;
+
+        SelectedItemChanged?.Invoke(this, CreateThumbnailItemEventArgs(item));
+    }
+
+    /// <summary>
+    /// PageUp / PageDown で選択を1画面分移動する。（Avalonia の ListBox はスクロールのみで選択が移動しないため）
+    /// </summary>
+    private void PART_ListBox_PreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.PageUp or Key.PageDown))
+            return;
+
+        if (PART_ListBox.ItemsPanelRoot is not INavigableContainer panel || PART_ListBox.SelectedIndex < 0)
+            return;
+
+        // 選択中のアイテムが表示範囲外でも移動の起点にできるよう、先に表示させる
+        PART_ListBox.ScrollIntoView(PART_ListBox.SelectedIndex);
+        var from = PART_ListBox.ContainerFromIndex(PART_ListBox.SelectedIndex);
+        var direction = e.Key == Key.PageUp ? NavigationDirection.PageUp : NavigationDirection.PageDown;
+
+        if (panel.GetControl(direction, from, false) is Control target)
+        {
+            PART_ListBox.SelectedIndex = PART_ListBox.IndexFromContainer(target);
+            target.Focus(NavigationMethod.Directional);
+        }
+
+        e.Handled = true;
+    }
+
+    private void PART_ListBox_DoubleTapped(object? sender, TappedEventArgs e)
+    {
+        // 余白やスクロールバー上のダブルクリックは無視する
+        if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) == null)
+            return;
+
+        var item = PART_ListBox.SelectedItem as ThumbnailItemViewModel;
+        if (item == null)
+            return;
+
+        ItemDoubleClick?.Invoke(this, CreateThumbnailItemEventArgs(item));
+    }
+}
+
+/// <summary>
+/// サムネイル選択変更イベントの引数クラス。
+/// </summary>
+public class ThumbnailItemEventArgs
+{
+    public int TotalCount { get; }
+    public int Index { get; }
+    public ThumbnailItemViewModel Item { get; }
+
+    public ThumbnailItemEventArgs(
+        int totalCount,
+        int index,
+        ThumbnailItemViewModel item)
+    {
+        TotalCount = totalCount;
+        Index = index;
+        Item = item;
+    }
+}

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <!-- "RadianTools.UI.Avalonia" を名前空間にすると Avalonia 本体の名前空間と衝突するため RadianTools.UI とする -->
+    <RootNamespace>RadianTools.UI</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Platforms>AnyCPU;x64</Platforms>
+    <Version>0.0.1</Version>
+    <Company>RadianTools</Company>
+    <Authors>radian</Authors>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="System.Management" Version="11.0.1" />
+  </ItemGroup>
+
+  <!-- 画像デコード用のネイティブDLL（x64） -->
+  <ItemGroup>
+    <None Update="dav1d.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="rsimage.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

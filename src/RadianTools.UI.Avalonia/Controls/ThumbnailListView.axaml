@@ -1,0 +1,81 @@
+<UserControl
+    x:Class="RadianTools.UI.Controls.ThumbnailListView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:RadianTools.UI.Controls"
+    xmlns:vm="using:RadianTools.UI.ViewModels"
+    x:Name="root">
+
+    <ListBox
+        x:Name="PART_ListBox"
+        Padding="0"
+        Background="Transparent"
+        BorderThickness="0"
+        DoubleTapped="PART_ListBox_DoubleTapped"
+        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+        ScrollViewer.VerticalScrollBarVisibility="Auto"
+        SelectionChanged="PART_ListBox_SelectionChanged">
+
+        <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+                <controls:VirtualizingUniformWrapPanel />
+            </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+
+        <ListBox.ItemContainerTheme>
+            <ControlTheme TargetType="ListBoxItem">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border
+                            x:Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1">
+                            <ContentPresenter
+                                x:Name="PART_ContentPresenter"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+
+                <Style Selector="^:selected /template/ Border#Bd">
+                    <Setter Property="Background" Value="#CBE8F6" />
+                </Style>
+                <Style Selector="^:disabled /template/ Border#Bd">
+                    <Setter Property="Opacity" Value="0.5" />
+                </Style>
+            </ControlTheme>
+        </ListBox.ItemContainerTheme>
+
+        <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ThumbnailItemViewModel">
+                <Border
+                    Margin="2"
+                    Padding="2"
+                    BorderBrush="Black"
+                    BorderThickness="1">
+                    <StackPanel>
+                        <Image
+                            Width="{Binding #root.ThumbnailWidth}"
+                            Height="{Binding #root.ThumbnailHeight}"
+                            RenderOptions.BitmapInterpolationMode="HighQuality"
+                            Source="{Binding Thumbnail}"
+                            Stretch="Uniform" />
+
+                        <!--  FontSize は WPF の既定値に合わせる（TextHeight に2行分収めるため）  -->
+                        <TextBlock
+                            Width="{Binding #root.ThumbnailWidth}"
+                            Height="{Binding #root.TextHeight}"
+                            Margin="3,0,0,0"
+                            ClipToBounds="True"
+                            FontSize="12"
+                            Text="{Binding DisplayName}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+        </ListBox.ItemTemplate>
+    </ListBox>
+</UserControl>

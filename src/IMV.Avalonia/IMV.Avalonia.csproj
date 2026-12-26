@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- "IMV.Avalonia" を名前空間にすると Avalonia 本体の名前空間と衝突するため IMV とする -->
+    <RootNamespace>IMV</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Company>RadianTools</Company>
+    <Authors>radian</Authors>
+    <ApplicationIcon>icon\imv.ico</ApplicationIcon>
+    <Version>0.0.4</Version>
+    <!-- 設定ファイルの保存先に使われるため、WPF 版と同じ名前にして設定を共有する -->
+    <Product>IMV</Product>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- LibVLC は容量が大きいため、使用する x64 版だけを出力する -->
+    <VlcWindowsX64Enabled>true</VlcWindowsX64Enabled>
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
+    <Platforms>AnyCPU;x64</Platforms>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="icon\*.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Labs.Gif" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="LibVLCSharp" Version="3.10.2" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RadianTools.UI.Avalonia\RadianTools.UI.Avalonia.csproj" />
+  </ItemGroup>
+
+  <!-- 再生に使わない LibVLC のプラグインを除く。x26410b（x264 エンコーダー）は GPL のため、同梱しないこと -->
+  <ItemGroup>
+    <VlcWindowsX64ExcludeFiles Include="plugins\codec\libx26410b_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\codec\libzvbi_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access_output\%2A" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\mux\%2A" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\services_discovery\%2A" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\stream_out\%2A" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\visualization\%2A" />
+  </ItemGroup>
+
+  <!-- ライセンス文書 -->
+  <ItemGroup>
+    <None Update="third-party-licenses\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

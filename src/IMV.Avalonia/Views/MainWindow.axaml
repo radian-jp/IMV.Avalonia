@@ -1,0 +1,39 @@
+<Window
+    x:Class="IMV.Views.MainWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:RadianTools.UI.Controls"
+    xmlns:vm="using:IMV.ViewModels"
+    Title="IMV"
+    Width="1000"
+    Height="600"
+    x:DataType="vm:MainWindowViewModel"
+    Icon="/icon/imv.ico">
+
+    <Grid x:Name="rootGrid" ColumnDefinitions="250,5,*">
+
+        <!--  左: フォルダツリー  -->
+        <controls:FolderTreeView
+            x:Name="folderTree"
+            Grid.Column="0"
+            SelectedItem="{Binding SelectedFolder}"
+            SelectedItemChanged="OnSelectedFolderChanged"
+            SelectedTreePath="{Binding SelectedTreePath, Mode=TwoWay}" />
+
+        <!--  中央: GridSplitter  -->
+        <GridSplitter
+            Grid.Column="1"
+            Background="Gray"
+            ResizeBehavior="PreviousAndNext"
+            ResizeDirection="Columns" />
+
+        <!--  右: サムネイル一覧  -->
+        <controls:ThumbnailListView
+            x:Name="thumbnailList"
+            Grid.Column="2"
+            Folder="{Binding SelectedFolder.FilePath}"
+            ItemDoubleClick="OnThumbnailDoubleClick"
+            SelectedIndex="{Binding ViewState.SelectedThumbnailIndex, Mode=TwoWay}" />
+
+    </Grid>
+</Window>
