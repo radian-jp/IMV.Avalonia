@@ -96,6 +96,27 @@ dotnet publish src/IMV.Avalonia/IMV.Avalonia.csproj -c Release -r win-x64 -o pub
 
 `publish` フォルダーの中身をすべて配布します。`IMV.exe` だけでは動きません。
 
+## リリースの手順
+
+バージョンのタグをプッシュすると、GitHub Actions（[release.yml](.github/workflows/release.yml)）が上の手順で発行し、`IMV_バージョン.zip` を添付したリリースの下書きを作ります。
+
+1. `src/IMV.Avalonia/IMV.Avalonia.csproj` の `Version` を上げます。
+2. [CHANGELOG.md](CHANGELOG.md) の「未リリース」を、`## 0.0.6 (2027-01-31)` のように、バージョンと日付に書き換えます。この部分がリリースの説明になります。
+3. 発行した exe の動作を確認し、コミットします。
+4. バージョンと同じ名前のタグを付け、コミットと一緒にプッシュします。TortoiseGit では、プッシュ画面で「タグを含める」にチェックを入れます。
+
+   ```powershell
+   git tag 0.0.6
+   git push origin main 0.0.6
+   ```
+
+5. GitHub の [Actions](https://github.com/radian-jp/IMV.Avalonia/actions) で完了を確認します。
+6. [Releases](https://github.com/radian-jp/IMV.Avalonia/releases) にできた下書きの説明と zip を確認し、公開します。
+
+タグと `Version` が違う場合や、`CHANGELOG.md` にそのバージョンの内容がない場合は、途中で止まります。
+
+Actions の画面で「リリース」を選び、「Run workflow」で手動実行すると、リリースを作らずに zip だけを作れます。できた zip は、実行結果の画面からダウンロードできます。
+
 ## 画像デコード用 DLL の更新
 
 `rsimage.dll` は、サブモジュール `external/rsimage` の [rsimage](https://github.com/radian-jp/rsimage)（Rust 製）からビルドします。更新する場合だけ、次の環境を用意します。

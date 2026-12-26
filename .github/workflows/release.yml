@@ -1,0 +1,86 @@
+# バージョンのタグ（例: 0.0.6）をプッシュすると、配布用の zip を作り、リリースの下書きに添付する。
+# Actions の画面から手動で実行した場合は、リリースは作らず、zip だけを作る（動作確認用）。
+name: リリース
+
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: write # リリースの作成に使用
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # 前のバージョンのタグを調べるため、履歴をすべて取得する
+          persist-credentials: false
+
+      - name: バージョンと更新履歴の確認
+        id: info
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          $version = "$(([xml](Get-Content src/IMV.Avalonia/IMV.Avalonia.csproj -Raw -Encoding utf8)).Project.PropertyGroup.Version)".Trim()
+          if ($env:TAG -and $env:TAG -ne $version) {
+              throw "タグ（$env:TAG）と csproj の Version（$version）が違います。"
+          }
+
+          # CHANGELOG.md から、このバージョンの見出しの次の行から、次の見出しの前までを取り出す
+          $changelog = Get-Content CHANGELOG.md -Raw -Encoding utf8
+          $pattern = '(?ms)^## ' + [regex]::Escape($version) + '(?:[ \t][^\r\n]*)?\r?$(.*?)(?=^## |\z)'
+          $notes = [regex]::Match($changelog, $pattern).Groups[1].Value.Trim()
+          if (-not $notes) {
+              if ($env:TAG) { throw "CHANGELOG.md に $version の内容がありません。" }
+              Write-Host "CHANGELOG.md に $version の内容がありません。（手動実行のため続けます）"
+          }
+
+          if ($env:TAG) {
+              $previous = git tag --merged HEAD --sort=-version:refname |
+                  Where-Object { $_ -match '^\d+\.\d+\.\d+$' -and $_ -ne $version } | Select-Object -First 1
+              if ($previous) {
+                  $notes += "`n`n[$previous からのすべての変更]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/compare/$previous...$version)"
+              }
+          }
+
+          Write-Host $notes
+          Set-Content release-notes.md $notes -Encoding utf8
+          Add-Content $env:GITHUB_OUTPUT "version=$version"
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: NativeAOT で発行
+        run: |
+          $env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          dotnet publish src/IMV.Avalonia/IMV.Avalonia.csproj -c Release -r win-x64 -o publish
+
+      - name: zip の作成
+        env:
+          VERSION: ${{ steps.info.outputs.version }}
+        run: |
+          foreach ($file in 'IMV.exe', 'rsimage.dll', 'dav1d.dll', 'libvlc/win-x64/libvlc.dll', 'third-party-licenses') {
+              if (-not (Test-Path "publish/$file")) { throw "publish に $file がありません。" }
+          }
+          Compress-Archive publish/* "IMV_$env:VERSION.zip"
+
+      - name: zip の保存（手動実行の場合）
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          path: IMV_${{ steps.info.outputs.version }}.zip
+          archive: false # すでに zip のため、そのまま保存する
+          if-no-files-found: error
+
+      - name: リリースの下書きを作成
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.info.outputs.version }}
+        run: |
+          gh release create $env:VERSION "IMV_$env:VERSION.zip" --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "IMV $env:VERSION" --notes-file release-notes.md
