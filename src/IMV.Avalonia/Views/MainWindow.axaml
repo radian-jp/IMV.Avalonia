@@ -185,6 +185,7 @@
             <controls:FolderTreeView
                 x:Name="folderTree"
                 Grid.Column="0"
+                DrivesChanged="OnDrivesChanged"
                 SelectedItem="{Binding SelectedFolder}"
                 SelectedItemChanged="OnSelectedFolderChanged" />
 

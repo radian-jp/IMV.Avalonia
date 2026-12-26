@@ -6,7 +6,7 @@
 public enum FolderRootMode
 {
     /// <summary>
-    /// 論理ドライブと、その下に仮想デスクトップフォルダ（PC など）
+    /// 論理ドライブと、その下に仮想デスクトップフォルダ（ピクチャなど）
     /// </summary>
     DesktopVirtualFolders,
 
@@ -30,6 +30,11 @@ public interface IFolderItemFactory
     /// ルート直下アイテム取得
     /// </summary>
     IEnumerable<IFolderItem> GetRootItems();
+
+    /// <summary>
+    /// ドライブのアイテム取得。<see cref="GetRootItems"/> では、この順番で先頭に並ぶ
+    /// </summary>
+    IEnumerable<IFolderItem> GetDriveItems();
 
     /// <summary>
     /// ダミーアイテム取得

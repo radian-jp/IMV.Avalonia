@@ -17,6 +17,7 @@ public class WindowsFolderItemFactory : IFolderItemFactory
         Guids.FOLDERID_UsersLibraries,
         Guids.FOLDERID_UsersFiles,
         Guids.FOLDERID_NetworkFolder,
+        Guids.FOLDERID_ComputerFolder, // ドライブを直接並べるため、「PC」は表示しない
     };
 
     private static readonly Lazy<SafePIDL> _pidlDesktop = new(() => GetKnownFolderPIDL(ref Guids.FOLDERID_Desktop));
@@ -28,8 +29,8 @@ public class WindowsFolderItemFactory : IFolderItemFactory
     {
         return RootMode switch
         {
-            FolderRootMode.DesktopVirtualFolders => GetLogicalDrives().Concat(GetDesktopChildren()),
-            FolderRootMode.LogicalDrives => GetLogicalDrives(),
+            FolderRootMode.DesktopVirtualFolders => GetDriveItems().Concat(GetDesktopChildren()),
+            FolderRootMode.LogicalDrives => GetDriveItems(),
             _ => new List<IFolderItem>()
         };
     }
@@ -41,7 +42,7 @@ public class WindowsFolderItemFactory : IFolderItemFactory
         => new WindowsFolderItem();
 
     /// <summary>
-    /// デスクトップ配下の仮想フォルダ（PCなど）を取得します。
+    /// デスクトップ配下の仮想フォルダ（ピクチャなど）を取得します。
     /// </summary>
     private IEnumerable<IFolderItem> GetDesktopChildren()
     {
@@ -64,12 +65,13 @@ public class WindowsFolderItemFactory : IFolderItemFactory
     }
 
     /// <summary>
-    /// ドライブのリストを取得します。
+    /// ドライブのリストを取得します。取り出した後の USB メモリや空のカードリーダーなど、中身のないリムーバブルドライブは除きます。
     /// </summary>
-    private IEnumerable<IFolderItem> GetLogicalDrives()
+    public IEnumerable<IFolderItem> GetDriveItems()
     {
         return DriveInfo.GetDrives()
             .Where(d => d.DriveType is not (DriveType.Unknown or DriveType.NoRootDirectory))
+            .Where(d => d.DriveType != DriveType.Removable || d.IsReady)
             .Select(d => new WindowsDriveItem(d));
     }
 }

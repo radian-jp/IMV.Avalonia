@@ -261,7 +261,8 @@ public partial class MainWindow : Window
 
     private async void OnSelectedFolderChanged(object? sender, FolderItemEventArgs e)
     {
-        if (_imageWindow == null || _navigating)
+        // 選択が外れただけの場合は、一覧と同じく、開いていた画像のままにする
+        if (_imageWindow == null || _navigating || e.Item == null)
             return;
 
         // このイベントはバインディングより先に発生するため、一覧を新しいフォルダに切り替えてから表示する
@@ -269,6 +270,31 @@ public partial class MainWindow : Window
         _vm.ViewState.SelectedThumbnailIndex = 0;
 
         await _imageWindow.ShowImagesAsync(thumbnailList.Items, _vm.ViewState);
+    }
+
+    /// <summary>
+    /// ドライブの増減がツリーに反映されたとき
+    /// </summary>
+    private async void OnDrivesChanged(object? sender, DrivesChangedEventArgs e)
+    {
+        if (_closing || _vm.CurrentFolder is not { Length: > 0 } folder)
+            return;
+
+        // 開いているフォルダのドライブに変化がなければ、そのままにする
+        var drive = Path.GetPathRoot(folder);
+        if (!e.Removed.Contains(drive, StringComparer.OrdinalIgnoreCase))
+            return;
+
+        // メディアの入れ替えなどでドライブが残っている場合は、同じフォルダを開き直す
+        var version = ++_navigateVersion;
+        AddressTarget? target = null;
+        if (e.Drives.Contains(drive, StringComparer.OrdinalIgnoreCase))
+            target = await Task.Run(() => AddressResolver.ResolvePath(folder) ?? AddressResolver.ResolvePath(drive!));
+
+        // なくなった場合は、先頭のドライブに移る
+        target ??= e.Drives.Count > 0 ? new AddressTarget(e.Drives[0], null) : null;
+        if (version == _navigateVersion && IsVisible && target != null)
+            await OpenTargetAsync(target);
     }
 
     /// <summary>復元中のフォルダ。復元していないときは null</summary>
@@ -366,7 +392,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void ResetAddress()
     {
-        // 「PC」などの仮想フォルダのパス（::{GUID}）は表示しない
+        // 「ごみ箱」などの仮想フォルダのパス（::{GUID}）は表示しない
         var folder = _vm.CurrentFolder ?? "";
         addressBox.Text = IsVirtualFolder(folder) ? "" : folder;
         ShowAddressError(null);

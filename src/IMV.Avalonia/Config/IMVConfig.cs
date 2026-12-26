@@ -21,7 +21,7 @@ public class IMVConfig
     public WindowInfo MainWindowInfo { get; set; } = new WindowInfo();
     public double TreeColumnWidth { get; set; } = 250;
 
-    /// <summary>終了時に開いていたフォルダ。「PC」など、実際のフォルダがない場合は空</summary>
+    /// <summary>終了時に開いていたフォルダ。「ごみ箱」など、実際のフォルダがない場合は空</summary>
     public string LastFolder { get; set; } = "";
 
     /// <summary>アドレス欄のフォルダ履歴の最大件数</summary>
