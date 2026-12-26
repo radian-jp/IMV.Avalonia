@@ -3,7 +3,6 @@
 | 名称 | バージョン | ライセンス | 文書 |
 |---|---|---|---|
 | Avalonia | 12.2.2 | MIT | Avalonia_license.txt, Avalonia_NOTICE.md |
-| Avalonia.Labs.Gif | 12.2.0 | MIT | Avalonia.Labs_license.txt |
 | ANGLE (Avalonia.Angle.Windows.Natives) | 2.1.27548.20260419 | BSD 系 | ANGLE_license.txt |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | CommunityToolkit.Mvvm_license.txt |
 | HarfBuzzSharp | 8.3.1.3 | MIT | HarfBuzzSharp_license.txt, SkiaSharp_THIRD-PARTY-NOTICES.txt |

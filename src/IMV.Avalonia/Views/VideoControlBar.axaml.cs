@@ -7,7 +7,7 @@ using IMV.Media;
 namespace IMV.Views;
 
 /// <summary>
-/// 動画の操作バー（再生・一時停止・停止・シーク・音量）
+/// 動画と GIF アニメーションの操作バー（再生・一時停止・停止・シーク・音量）
 /// </summary>
 public partial class VideoControlBar : UserControl
 {
@@ -18,7 +18,7 @@ public partial class VideoControlBar : UserControl
     private static readonly TimeSpan SeekSettleTime = TimeSpan.FromMilliseconds(500);
 
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
-    private VideoPlayback? _video;
+    private IMediaPlayback? _video;
     private DateTime _lastActivity;
     private DateTime _lastSeek;
     private bool _updating;
@@ -31,11 +31,12 @@ public partial class VideoControlBar : UserControl
     }
 
     /// <summary>
-    /// 操作対象の動画を設定する。null で解除して隠す。
+    /// 操作対象の動画または GIF アニメーションを設定する。null で解除して隠す。
     /// </summary>
-    public void SetVideo(VideoPlayback? video)
+    public void SetVideo(IMediaPlayback? video)
     {
         _video = video;
+        VolumeIcon.IsVisible = VolumeSlider.IsVisible = video?.HasVolume == true;
         _lastSeek = default;
         if (video == null)
             Hide();

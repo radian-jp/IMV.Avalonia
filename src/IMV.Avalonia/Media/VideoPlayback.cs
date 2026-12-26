@@ -13,7 +13,7 @@ namespace IMV.Media;
 /// 映像をメモリで受け取って <see cref="Bitmap"/> に書き込む。専用のウィンドウを重ねる方式と違い、
 /// 動画の上でもホイールや右クリックなどの操作を通常どおり受け取れる。
 /// </summary>
-public sealed class VideoPlayback : IDisposable
+public sealed class VideoPlayback : IMediaPlayback
 {
     // 初期値は WPF 版の MediaElement の既定値 0.5 に近い大きさ（LibVLC の音量は知覚に合わせた目盛り）
     private static int _volume = 80;
@@ -125,6 +125,8 @@ public sealed class VideoPlayback : IDisposable
         VolumeChanged += ApplyVolume;
         _player.EncounteredError += (_, _) => Logger.Shared.Error("動画の再生に失敗しました。");
     }
+
+    public bool HasVolume => true;
 
     public void Play() => _player.Play(_media);
 

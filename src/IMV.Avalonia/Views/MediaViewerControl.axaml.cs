@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Labs.Gif;
 using IMV.Common;
 using IMV.IO;
 using IMV.Media;
@@ -20,7 +19,7 @@ public partial class MediaViewerControl : UserControl
     };
 
     private readonly IImageFactory _imageFactory = IMVImageFactory.Shared;
-    private VideoPlayback? _video;
+    private IMediaPlayback? _playback;
 
     public MediaViewerControl()
     {
@@ -71,18 +70,9 @@ public partial class MediaViewerControl : UserControl
 
             if (Path.GetExtension(item.DisplayName).Equals(".gif", StringComparison.OrdinalIgnoreCase))
             {
-                await using var stream = await item.FileEntry.OpenReadAsync(token);
-
-                // 再生中は描画スレッドから読まれ続けるため、プールではなく専用のメモリに読み込む
-                var memory = new MemoryStream();
-                await stream.CopyToAsync(memory, token);
-                memory.Position = 0;
-
-                if (token.IsCancellationRequested)
+                // アニメーションでない GIF は、通常の画像として表示する
+                if (await TryShowGifAsync(item.FileEntry, token))
                     return;
-
-                ShowGif(GifStreamSource.FromStream(memory));
-                return;
             }
 
             await ShowImageAsync(item, token);
@@ -112,12 +102,8 @@ public partial class MediaViewerControl : UserControl
     public void Clear()
     {
         PART_VideoControls.SetVideo(null);
-        _video?.Dispose();
-        _video = null;
-
-        PART_Gif.IsVisible = false;
-        PART_Gif.Source = null!;
-        PART_Image.IsVisible = true;
+        _playback?.Dispose();
+        _playback = null;
         PART_Image.Source = null;
     }
 
@@ -152,27 +138,48 @@ public partial class MediaViewerControl : UserControl
             return true;
         }
 
-        Clear();
-        _video = video;
-        PART_VideoControls.SetVideo(video);
-
-        // 最初のフレームが届くまでは何も表示しない
-        video.FrameUpdated += () =>
-        {
-            if (_video != video)
-                return;
-            PART_Image.Source = video.Bitmap;
-            PART_Image.InvalidateVisual();
-        };
-        video.Play();
+        StartPlayback(video);
         return true;
     }
 
-    private void ShowGif(IGifSource source)
+    /// <summary>
+    /// GIF アニメーションを再生する。アニメーションでない場合は false を返す。
+    /// </summary>
+    private async Task<bool> TryShowGifAsync(IFileEntry entry, CancellationToken token)
+    {
+        var data = await entry.ReadAllBytesAsync(token);
+        token.ThrowIfCancellationRequested();
+        if (data == null)
+            return false;
+
+        var gif = await GifPlayback.OpenAsync(data, token);
+        if (gif == null)
+            return false;
+
+        if (token.IsCancellationRequested)
+        {
+            gif.Dispose();
+            return true;
+        }
+
+        StartPlayback(gif);
+        return true;
+    }
+
+    private void StartPlayback(IMediaPlayback playback)
     {
         Clear();
-        PART_Image.IsVisible = false;
-        PART_Gif.Source = source;
-        PART_Gif.IsVisible = true;
+        _playback = playback;
+        PART_VideoControls.SetVideo(playback);
+
+        // 最初のフレームが届くまでは何も表示しない
+        playback.FrameUpdated += () =>
+        {
+            if (_playback != playback)
+                return;
+            PART_Image.Source = playback.Bitmap;
+            PART_Image.InvalidateVisual();
+        };
+        playback.Play();
     }
 }

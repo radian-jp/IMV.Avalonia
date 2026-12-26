@@ -19,7 +19,7 @@
 
     <!--  スライダーの見た目は ImageWindow のテーマに従う  -->
     <Border Padding="6,3" Background="#E62D2D2D">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,70">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
 
             <Button
                 x:Name="PlayPauseButton"
@@ -68,6 +68,7 @@
                 FontSize="12" />
 
             <PathIcon
+                x:Name="VolumeIcon"
                 Grid.Column="4"
                 Width="14"
                 Height="14"
@@ -77,6 +78,7 @@
             <Slider
                 x:Name="VolumeSlider"
                 Grid.Column="5"
+                Width="66"
                 Margin="4,0,0,0"
                 LargeChange="10"
                 Maximum="100"
