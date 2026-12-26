@@ -41,10 +41,12 @@ public static class AddressResolver
         try
         {
             if (Directory.Exists(path))
-                return new AddressTarget(path, null);
+                return new AddressTarget(GetActualPath(path), null);
 
             if (File.Exists(path))
             {
+                path = GetActualPath(path);
+
                 // ZIPファイルはフォルダとして開く
                 return IsZip(path)
                     ? new AddressTarget(path, null)
@@ -71,6 +73,34 @@ public static class AddressResolver
         return Path.IsPathFullyQualified(path)
             ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))
             : null;
+    }
+
+    /// <summary>
+    /// 大文字と小文字を、実際のフォルダ名とファイル名に揃える
+    /// </summary>
+    private static string GetActualPath(string path)
+    {
+        var root = Path.GetPathRoot(path);
+        if (string.IsNullOrEmpty(root))
+            return path;
+
+        var current = root.Length > 1 && root[1] == ':' ? root.ToUpperInvariant() : root;
+        foreach (var name in path[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+            current = FindActualName(current, name) ?? Path.Combine(current, name);
+        return current;
+
+        static string? FindActualName(string folder, string name)
+        {
+            try
+            {
+                return Directory.EnumerateFileSystemEntries(folder, name)
+                    .FirstOrDefault(x => Path.GetFileName(x).Equals(name, StringComparison.OrdinalIgnoreCase));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
     }
 
     private static bool IsZip(string path)

@@ -43,19 +43,14 @@ public class WindowsFolderItem : IFolderItem
         _pidl = pidl;
         Parent = parent;
         TreePath = this.MakeTreePath(parent);
-
-        if (pidl.IsNull)
-            return;
-
-        // アイコンキャッシュから対応するアイコンを取得
-        _icon = _iconFactory.Value.GetIcon(pidl.IconIndex);
+        _hasIcon = !pidl.IsNull;
     }
 
     // <inheritdoc />
     public string FilePath => IsDummy ? "" : _pidl.FilePath;
 
     // <inheritdoc />
-    public string DisplayName => IsDummy ? "" : _pidl.DisplayName;
+    public string DisplayName => IsDummy ? "読み込み中…" : _pidl.DisplayName;
 
     // <inheritdoc />
     public bool IsFolder => IsDummy ? false : _pidl.IsFolder;
@@ -64,8 +59,10 @@ public class WindowsFolderItem : IFolderItem
     public bool HasSubFolder => IsDummy ? false : _pidl.HasSubFolder;
 
     // <inheritdoc />
-    public object? Icon => _icon;
+    /// <remarks>別スレッドでもアイテムを生成できるよう、アイコンは表示するときに UI スレッドで取得する</remarks>
+    public object? Icon => _hasIcon ? _icon ??= _iconFactory.Value.GetIcon(_pidl.IconIndex) : null;
     private object? _icon;
+    private readonly bool _hasIcon;
 
     // <inheritdoc />
     public bool IsDummy { get; }
@@ -73,6 +70,13 @@ public class WindowsFolderItem : IFolderItem
     // <inheritdoc />
     public IEnumerable<IFolderItem> EnumFolders()
         => _pidl.EnumFolders().Select(p => new WindowsFolderItem(this, p));
+
+    // <inheritdoc />
+    public async Task<IReadOnlyList<IFolderItem>> EnumFoldersAsync(CancellationToken token)
+    {
+        var pidls = await _pidl.EnumFoldersAsync(token).ConfigureAwait(false);
+        return pidls.Select(p => new WindowsFolderItem(this, p)).ToArray();
+    }
 
     // <inheritdoc />
     public IEnumerable<IFolderItem> EnumFiles()

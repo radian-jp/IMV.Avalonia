@@ -19,5 +19,10 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private ImageViewState _viewState = ImageViewState.Shared;
 
-    partial void OnSelectedFolderChanged(IFolderItem? value) => CurrentFolder = value?.FilePath;
+    partial void OnSelectedFolderChanged(IFolderItem? value)
+    {
+        // ツリーの選択が外れても、一覧は開いたままにする
+        if (value != null)
+            CurrentFolder = value.FilePath;
+    }
 }

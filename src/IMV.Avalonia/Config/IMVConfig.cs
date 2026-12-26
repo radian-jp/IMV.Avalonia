@@ -11,6 +11,9 @@ public class IMVConfig
     public double TreeColumnWidth { get; set; } = 250;
     public string SelectedTreePath { get; set; } = "";
 
+    /// <summary>終了時に開いていたフォルダ。「PC」などの仮想フォルダの場合は空</summary>
+    public string LastFolder { get; set; } = "";
+
     /// <summary>アドレス欄のフォルダ履歴の最大件数</summary>
     public int MaxHistory { get; set; } = 20;
 

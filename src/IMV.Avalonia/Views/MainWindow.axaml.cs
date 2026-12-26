@@ -9,6 +9,7 @@ using IMV.IO;
 using IMV.State;
 using IMV.ViewModels;
 using RadianTools.UI.Controls;
+using RadianTools.UI.ViewModels;
 
 namespace IMV.Views;
 
@@ -80,7 +81,9 @@ public partial class MainWindow : Window
         // ウィンドウ状態を復元
         config.MainWindowInfo.Restore(this);
 
-        if (!string.IsNullOrEmpty(config.SelectedTreePath))
+        if (!string.IsNullOrEmpty(config.LastFolder))
+            Opened += async (_, _) => await RestoreFolderAsync(config.LastFolder, config.SelectedTreePath);
+        else if (!string.IsNullOrEmpty(config.SelectedTreePath))
             _vm.SelectedTreePath = config.SelectedTreePath;
 
         FolderTreeColumn.Width = new GridLength(config.TreeColumnWidth);
@@ -98,7 +101,18 @@ public partial class MainWindow : Window
         var config = IMVConfig.Shared.Load();
         config.MainWindowInfo = WindowInfo.FromWindow(this);
         config.TreeColumnWidth = FolderTreeColumn.ActualWidth;
-        config.SelectedTreePath = _vm.SelectedTreePath ?? "";
+        if (_restoring is { } restoring && restoring.Version == _navigateVersion)
+        {
+            // 復元が終わる前に閉じた場合は、次回も同じ場所を復元する
+            config.LastFolder = restoring.Folder;
+            config.SelectedTreePath = restoring.TreePath;
+        }
+        else
+        {
+            var folder = _vm.CurrentFolder ?? "";
+            config.LastFolder = IsVirtualFolder(folder) ? "" : folder;
+            config.SelectedTreePath = _vm.SelectedTreePath ?? "";
+        }
         IMVConfig.Shared.Save(config);
 
         // ユーザーコントロール開放
@@ -144,6 +158,38 @@ public partial class MainWindow : Window
         _vm.ViewState.SelectedThumbnailIndex = 0;
 
         await _imageWindow.ShowImagesAsync(thumbnailList.Items, _vm.ViewState);
+    }
+
+    /// <summary>復元中のフォルダ。復元していないときは null</summary>
+    private (string Folder, string TreePath, int Version)? _restoring;
+
+    /// <summary>
+    /// 前回終了時のフォルダを開く。ツリーの読み込みを待たずに、一覧を先に表示する。
+    /// </summary>
+    private async Task RestoreFolderAsync(string folder, string treePath)
+    {
+        var version = ++_navigateVersion;
+        _restoring = (folder, treePath, version);
+        try
+        {
+            var target = await Task.Run(() => AddressResolver.ResolvePath(folder));
+            if (version != _navigateVersion || !IsVisible)
+                return;
+
+            if (target is { FileName: null })
+                await OpenTargetAsync(target, treePath: treePath);
+            else if (await folderTree.FindItemFromTreePathAsync(treePath) is { } item)
+                // フォルダがなくなっている場合は、残っている階層までをツリーで開く
+                folderTree.SelectItem(item);
+        }
+        catch (OperationCanceledException)
+        {
+            // 復元中に別のフォルダが開かれた場合は、そちらを優先する
+        }
+        finally
+        {
+            _restoring = null;
+        }
     }
 
     #region アドレス欄
@@ -253,9 +299,20 @@ public partial class MainWindow : Window
         await OpenTargetAsync(new AddressTarget(e.FolderPath, null));
     }
 
-    private async Task OpenTargetAsync(AddressTarget target, FolderHistoryEntry? entry = null)
+    /// <param name="target">開くフォルダと選択するファイル</param>
+    /// <param name="entry">「戻る」「進む」の場合は、移動先の履歴</param>
+    /// <param name="treePath">ツリーでの場所が分かっている場合は、そのツリーパス</param>
+    private async Task OpenTargetAsync(AddressTarget target, FolderHistoryEntry? entry = null, string? treePath = null)
     {
-        var selected = OpenFolder(target, entry?.TreePath);
+        var version = _navigateVersion;
+        var previous = _vm.CurrentFolder;
+
+        // 仮想フォルダは、ツリーで見つけてから開く
+        if (entry?.TreePath is { } virtualPath &&
+            !await SelectInTreeAsync(folderTree.FindItemFromTreePathAsync(virtualPath), version))
+            return;
+
+        var selected = OpenFolder(target, previous);
 
         if (entry != null)
         {
@@ -272,29 +329,87 @@ public partial class MainWindow : Window
         if (!selected)
             ShowAddressError("一覧に表示できないファイルです");
 
+        // ツリーの読み込みには時間がかかることがあるため、一覧を開いた後に選択を合わせる
+        var treeTask = entry?.TreePath == null
+            ? SelectInTreeAsync(FindInTreeAsync(target.Folder, treePath), version)
+            : Task.CompletedTask;
+
         if (_imageWindow != null)
             await _imageWindow.ShowImagesAsync(thumbnailList.Items, _vm.ViewState);
+
+        await treeTask;
     }
 
+    /// <summary>
+    /// ツリーでフォルダを探す。「ドキュメント」の下など、同じフォルダが複数の場所にある場合は、ツリーパスの場所を優先する。
+    /// </summary>
+    private async Task<FolderTreeItemViewModel?> FindInTreeAsync(string folder, string? treePath)
+    {
+        if (!string.IsNullOrEmpty(treePath) &&
+            await folderTree.FindItemFromTreePathAsync(treePath) is { } item &&
+            item.FilePath.Equals(folder, StringComparison.OrdinalIgnoreCase))
+            return item;
+
+        return await folderTree.FindItemFromFilePathAsync(folder);
+    }
+
+    /// <summary>
+    /// ツリーで見つかったフォルダを選択する。ツリーにないフォルダ（ネットワーク共有など）の場合は、選択を外す。
+    /// </summary>
+    /// <param name="find">ツリーの検索</param>
+    /// <param name="version">検索を始めたときの <see cref="_navigateVersion"/></param>
+    /// <returns>待っている間に、別のフォルダが開かれた場合は false</returns>
+    private async Task<bool> SelectInTreeAsync(Task<FolderTreeItemViewModel?> find, int version)
+    {
+        // 検索中は、前のフォルダが選択されたままにしない
+        if (!find.IsCompleted)
+            Select(null);
+
+        FolderTreeItemViewModel? item;
+        try
+        {
+            item = await find;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+
+        if (version != _navigateVersion || !IsVisible)
+            return false;
+
+        Select(item);
+        return true;
+
+        void Select(FolderTreeItemViewModel? item)
+        {
+            _navigating = true;
+            try
+            {
+                if (item != null)
+                    folderTree.SelectItem(item);
+                else
+                    folderTree.ClearSelection();
+            }
+            finally
+            {
+                _navigating = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 一覧にフォルダを表示する
+    /// </summary>
     /// <param name="target">開くフォルダと選択するファイル</param>
-    /// <param name="treePath">仮想フォルダの場合はツリーパス</param>
+    /// <param name="previous">移動前に開いていたフォルダ</param>
     /// <returns>ファイルが指定されていて、一覧で選択できなかった場合は false</returns>
-    private bool OpenFolder(AddressTarget target, string? treePath)
+    private bool OpenFolder(AddressTarget target, string? previous)
     {
         _navigating = true;
         try
         {
-            var previous = _vm.CurrentFolder;
-
-            // ツリーにないフォルダ（ネットワーク共有など）は、一覧だけで開く
-            var found = treePath != null
-                ? folderTree.SelectItemFromTreePath(treePath)
-                : folderTree.SelectItemFromFilePath(target.Folder);
-            if (!found)
-            {
-                folderTree.ClearSelection();
-                _vm.CurrentFolder = target.Folder;
-            }
+            _vm.CurrentFolder = target.Folder;
 
             // 開いていたフォルダの場合は、後から追加されたファイルも表示する
             if (string.Equals(previous, _vm.CurrentFolder, StringComparison.OrdinalIgnoreCase))

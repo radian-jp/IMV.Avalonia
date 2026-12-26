@@ -113,15 +113,25 @@ public partial class FolderTreeView : UserControl, IDisposable
     /// </summary>
     /// <param name="sender">送信元</param>
     /// <param name="e">イベント引数</param>
-    private void OnLoaded(object? sender, RoutedEventArgs e)
+    private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
         if (_initialized)
             return;
 
         _initialized = true;
 
-        if (!string.IsNullOrEmpty(SelectedTreePath))
-            SelectItemFromTreePath(SelectedTreePath);
+        if (string.IsNullOrEmpty(SelectedTreePath))
+            return;
+
+        try
+        {
+            if (await FindItemFromTreePathAsync(SelectedTreePath) is { } item)
+                SelectItem(item);
+        }
+        catch (OperationCanceledException)
+        {
+            // 読み込み中に別のフォルダが開かれた場合は、そちらを優先する
+        }
     }
 
     /// <inheritdoc/>
@@ -144,14 +154,16 @@ public partial class FolderTreeView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// 指定されたファイルパスに基づいて、ツリー内の対応するアイテムを選択・展開します。
+    /// 指定されたファイルパスに対応するアイテムを、ツリーを展開しながら探します。
+    /// 別の検索を始めるか、アイテムが選択された場合は <see cref="OperationCanceledException"/> が発生します。
     /// </summary>
-    /// <param name="filePath">選択するターゲットのファイルパス。</param>
-    /// <returns>アイテムが見つかり、選択した場合は true。</returns>
-    public bool SelectItemFromFilePath(string filePath)
+    /// <param name="filePath">ターゲットのファイルパス。</param>
+    /// <returns>見つからない場合は null。</returns>
+    public async Task<FolderTreeItemViewModel?> FindItemFromFilePathAsync(string filePath)
     {
+        var token = BeginFind();
         if (string.IsNullOrEmpty(filePath))
-            return false;
+            return null;
 
         IEnumerable<FolderTreeItemViewModel> drives = Array.Empty<FolderTreeItemViewModel>();
 
@@ -160,8 +172,10 @@ public partial class FolderTreeView : UserControl, IDisposable
         {
             case FolderRootMode.DesktopVirtualFolders:
                 var pcNode = _rootItems.FirstOrDefault(item => item.Item.DisplayName == "PC");
-                if (pcNode == null) return false;
-                if (!pcNode.IsExpanded) pcNode.IsExpanded = true;
+                if (pcNode == null) return null;
+                pcNode.IsExpanded = true;
+                await pcNode.LoadChildrenAsync();
+                token.ThrowIfCancellationRequested();
                 drives = pcNode.Children;
                 break;
             default:
@@ -170,12 +184,22 @@ public partial class FolderTreeView : UserControl, IDisposable
         }
 
         // 再帰的にパスを探索
-        var current = SearchChildFromFilePath(filePath, drives);
-        if (current == null) return false;
-
-        SelectTreeItem(current);
-        return true;
+        return await SearchChildFromFilePathAsync(filePath, drives, token);
     }
+
+    /// <summary>
+    /// 前の検索を中止し、新しい検索を始めます。
+    /// </summary>
+    private CancellationToken BeginFind()
+    {
+        _findCts?.Cancel();
+        _findCts = new CancellationTokenSource();
+        if (_disposed)
+            _findCts.Cancel();
+        return _findCts.Token;
+    }
+
+    private CancellationTokenSource? _findCts;
 
     /// <summary>
     /// 選択を解除します。
@@ -199,7 +223,8 @@ public partial class FolderTreeView : UserControl, IDisposable
     /// <summary>
     /// 指定されたアイテムリストからパスに一致するノードを再帰的に検索します。
     /// </summary>
-    private FolderTreeItemViewModel? SearchChildFromFilePath(string filePath, IEnumerable<FolderTreeItemViewModel> items)
+    private static async Task<FolderTreeItemViewModel?> SearchChildFromFilePathAsync(
+        string filePath, IEnumerable<FolderTreeItemViewModel> items, CancellationToken token)
     {
         foreach (var child in items)
         {
@@ -214,7 +239,9 @@ public partial class FolderTreeView : UserControl, IDisposable
             if (IsUnder(filePath, childPath))
             {
                 child.IsExpanded = true;
-                var result = SearchChildFromFilePath(filePath, child.Children);
+                await child.LoadChildrenAsync();
+                token.ThrowIfCancellationRequested();
+                var result = await SearchChildFromFilePathAsync(filePath, child.Children, token);
                 if (result != null) return result;
             }
         }
@@ -225,7 +252,7 @@ public partial class FolderTreeView : UserControl, IDisposable
     /// アイテムを選択し、表示範囲までスクロールします。
     /// </summary>
     /// <param name="vmItem">選択するアイテム</param>
-    private void SelectTreeItem(FolderTreeItemViewModel vmItem)
+    public void SelectItem(FolderTreeItemViewModel vmItem)
     {
         // SelectedItem / SelectedTreePath は TreeView_SelectionChanged で更新される
         treeView.SelectedItem = vmItem;
@@ -249,24 +276,14 @@ public partial class FolderTreeView : UserControl, IDisposable
             return;
 
         Loaded -= OnLoaded;
+        _findCts?.Cancel();
 
         // ViewModelリソース破棄
         foreach (var item in _rootItems)
-            DisposeRecursive(item);
+            item.Dispose();
 
         treeView.DataContext = null;
         _loadingTreeItemVm = null;
-    }
-
-    /// <summary>
-    /// 再帰的にフォルダツリーのアイテムViewModelを解放する。
-    /// </summary>
-    /// <param name="vmItem">フォルダツリーアイテムのViewModel</param>
-    private void DisposeRecursive(FolderTreeItemViewModel vmItem)
-    {
-        vmItem.Item.Dispose();
-        foreach (var child in vmItem.Children)
-            DisposeRecursive(child);
     }
 
     #endregion
@@ -284,7 +301,12 @@ public partial class FolderTreeView : UserControl, IDisposable
         foreach (var removed in e.RemovedItems.OfType<FolderTreeItemViewModel>())
             removed.IsSelected = false;
         if (vmItem != null)
+        {
             vmItem.IsSelected = true;
+
+            // 検索中に別のアイテムが選ばれた場合は、そちらを優先する
+            _findCts?.Cancel();
+        }
 
         SetCurrentValue(SelectedItemProperty, vmItem?.Item);
         SetCurrentValue(SelectedTreePathProperty, vmItem?.Item.TreePath ?? "");
@@ -323,24 +345,31 @@ public partial class FolderTreeView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// 指定されたツリーパスに基づいて、該当するアイテムを再帰的に探索し選択状態にします。
+    /// 指定されたツリーパスに対応するアイテムを、ツリーを展開しながら探します。
+    /// 別の検索を始めるか、アイテムが選択された場合は <see cref="OperationCanceledException"/> が発生します。
     /// </summary>
     /// <param name="treePath">対象のツリーパス（ディレクトリ区切り文字で連結された文字列）。</param>
-    /// <returns>アイテムが見つかり、選択が完了した場合は true。</returns>
-    public bool SelectItemFromTreePath(string treePath)
+    /// <returns>途中の階層までしか見つからない場合は、その階層のアイテム。最上位も見つからない場合は null。</returns>
+    public async Task<FolderTreeItemViewModel?> FindItemFromTreePathAsync(string treePath)
     {
+        var token = BeginFind();
         if (string.IsNullOrEmpty(treePath))
-            return false;
+            return null;
 
         // パスを分解してルートから順に辿る
         var parts = treePath.Split(Path.DirectorySeparatorChar);
-        var currentItems = _rootItems;
         FolderTreeItemViewModel? current = null;
 
         foreach (var part in parts)
         {
+            if (current != null)
+            {
+                await current.LoadChildrenAsync();
+                token.ThrowIfCancellationRequested();
+            }
+
             // 現在の階層から該当する名前のアイテムを探す
-            var next = currentItems.FirstOrDefault(x => x.Name == part);
+            var next = (current?.Children ?? _rootItems).FirstOrDefault(x => x.Name == part);
             if (next == null)
                 break; // 途中の階層が見つからない場合は探索終了
 
@@ -348,19 +377,9 @@ public partial class FolderTreeView : UserControl, IDisposable
 
             // 探索経路を自動的に展開する
             current.IsExpanded = true;
-
-            // 次の階層へ移動（子アイテムコレクションを参照）
-            currentItems = current.Children;
         }
 
-        // 最終到達地点を選択状態にする
-        if (current != null)
-        {
-            SelectTreeItem(current);
-            return true;
-        }
-
-        return false;
+        return current;
     }
 }
 

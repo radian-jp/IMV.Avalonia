@@ -12,6 +12,7 @@
                 <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                 <!--  IsSelected をバインドすると、コンテナ生成時に TreeView.SelectedItem の選択が解除されるためバインドしない  -->
                 <Setter Property="MinHeight" Value="0" />
+                <Setter Property="IsEnabled" Value="{Binding IsSelectable}" />
             </Style>
         </TreeView.Styles>
 

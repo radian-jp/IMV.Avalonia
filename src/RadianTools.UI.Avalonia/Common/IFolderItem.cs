@@ -35,6 +35,9 @@ public interface IFolderItem : IDisposable
     /// <summary>直下のサブフォルダ一覧を取得します。</summary>
     IEnumerable<IFolderItem> EnumFolders();
 
+    /// <summary>直下のサブフォルダ一覧を別スレッドで取得します。</summary>
+    Task<IReadOnlyList<IFolderItem>> EnumFoldersAsync(CancellationToken token);
+
     /// <summary>直下のファイル一覧を取得します。</summary>
     IEnumerable<IFolderItem> EnumFiles();
 

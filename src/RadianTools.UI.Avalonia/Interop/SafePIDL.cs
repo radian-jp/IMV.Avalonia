@@ -158,13 +158,13 @@ public class SafePIDL : IDisposable, IEquatable<SafePIDL>
         => InternalEnumChildsAsync(SHCONTF.SHCONTF_FOLDERS | SHCONTF.SHCONTF_NONFOLDERS, token);
 
     public Task<IEnumerable<SafePIDL>> EnumFoldersAsync(CancellationToken token)
-        => RunSTA(ct => EnumFolders(ct), token);
+        => RunSTA<IEnumerable<SafePIDL>>(ct => EnumFolders(ct).ToArray(), token);
 
     public Task<IEnumerable<SafePIDL>> EnumFilesAsync(CancellationToken token)
-        => RunSTA(ct => EnumFiles(ct), token);
+        => RunSTA<IEnumerable<SafePIDL>>(ct => EnumFiles(ct).ToArray(), token);
 
     public Task<IEnumerable<SafePIDL>> EnumAllChildsAsync(CancellationToken token)
-        => RunSTA(ct => EnumAllChilds(ct), token);
+        => RunSTA<IEnumerable<SafePIDL>>(ct => EnumAllChilds(ct).ToArray(), token);
 
     private IEnumerable<SafePIDL> InternalEnumChildsAsync(SHCONTF flags, CancellationToken? token)
     {

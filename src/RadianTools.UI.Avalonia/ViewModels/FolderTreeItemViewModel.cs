@@ -1,5 +1,6 @@
 ﻿namespace RadianTools.UI.ViewModels;
 
+using Avalonia.Threading;
 using RadianTools.UI.Common;
 using RadianTools.UI.Interop;
 using System.Collections.ObjectModel;
@@ -8,7 +9,7 @@ using System.IO;
 /// <summary>
 /// ツリービューの各階層におけるフォルダアイテムのビューモデル。
 /// </summary>
-public class FolderTreeItemViewModel : ViewModelBase
+public class FolderTreeItemViewModel : ViewModelBase, IDisposable
 {
     /// <summary>親階層のアイテム。ルートの場合はnull。</summary>
     public FolderTreeItemViewModel? Parent { get; }
@@ -37,7 +38,7 @@ public class FolderTreeItemViewModel : ViewModelBase
         set
         {
             if (SetProperty(ref _isExpanded, value) && _isExpanded)
-                LoadChildren();
+                _ = LoadChildrenAsync();
         }
     }
     private bool _isExpanded;
@@ -52,7 +53,14 @@ public class FolderTreeItemViewModel : ViewModelBase
     }
     private bool _isSelected;
 
-    private bool _isLoaded;
+    /// <summary>選択できるかどうか（「読み込み中」の表示は選択できない）</summary>
+    public bool IsSelectable => !Item.IsDummy;
+
+    /// <summary>一度に追加する子アイテムの数</summary>
+    private const int AddBatchSize = 50;
+
+    private readonly CancellationTokenSource _loadCts = new();
+    private Task? _loadTask;
 
     /// <summary>
     /// <see cref="FolderTreeItemViewModel"/> のインスタンスを初期化します。
@@ -72,37 +80,59 @@ public class FolderTreeItemViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// 子階層のアイテムを読み込みます（遅延読み込み）。
+    /// 子階層のアイテムを読み込みます（遅延読み込み）。読み込み済みの場合は何もしません。
     /// </summary>
-    private void LoadChildren()
+    public Task LoadChildrenAsync() => _loadTask ??= LoadChildrenCoreAsync();
+
+    private async Task LoadChildrenCoreAsync()
     {
-        if (_isLoaded)
-            return;
-
-        _isLoaded = true;
-
-        // 読み込み開始前にダミーアイテムを削除
-        if (_children.Count == 1 && _children[0].Item.IsDummy)
-            _children.Clear();
-
+        IFolderItem[] folders = [];
         try
         {
-            // 実データ取得とソート処理
+            // フォルダが多いと時間がかかるため、取得とソートは別スレッドで行う
+            var items = await Item.EnumFoldersAsync(_loadCts.Token);
+
             // フォルダ優先で名前順に並び替え
-            var folders = Item.EnumFolders();
-            folders = folders
+            folders = await Task.Run(() => items
                 .OrderBy(x => string.IsNullOrEmpty(x.FilePath))
                 .ThenBy(x => !Directory.Exists(x.FilePath))
                 .ThenBy(x => x.FilePath, NaturalStringComparer.Shared)
-                .ThenBy(x => x.DisplayName, NaturalStringComparer.Shared);
-
-            // 取得したデータを子リストに追加
-            foreach (var folder in folders)
-                _children.Add(new FolderTreeItemViewModel(ItemFactory, folder, this));
+                .ThenBy(x => x.DisplayName, NaturalStringComparer.Shared)
+                .ToArray(), _loadCts.Token);
         }
         catch
         {
             // アクセス権限エラー等を想定、特に処理はしない
         }
+
+        // 「読み込み中」のダミーアイテムを削除
+        _children.Clear();
+
+        // TreeView は画面外の項目も生成するため、まとめて追加すると固まる。少しずつ追加し、合間に操作や描画を処理する
+        for (int i = 0; i < folders.Length; i++)
+        {
+            if (i > 0 && i % AddBatchSize == 0)
+                await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+
+            if (_loadCts.IsCancellationRequested)
+                return;
+
+            _children.Add(new FolderTreeItemViewModel(ItemFactory, folders[i], this));
+        }
+    }
+
+    /// <summary>
+    /// 読み込みを中止し、子階層も含めてアイテムを解放します。
+    /// </summary>
+    public void Dispose()
+    {
+        _loadCts.Cancel();
+
+        // 別スレッドで使用中の場合は、使い終わった後にファイナライザーで解放される
+        if (_loadTask is null or { IsCompleted: true })
+            Item.Dispose();
+
+        foreach (var child in _children)
+            child.Dispose();
     }
 }
