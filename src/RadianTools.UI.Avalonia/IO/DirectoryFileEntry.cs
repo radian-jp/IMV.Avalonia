@@ -9,6 +9,7 @@ public sealed class DirectoryFileEntry : IFileEntry
     public string DisplayName { get; }
     public string LogicalPath => _filePath;
     public long Length => new FileInfo(_filePath).Length;
+    public DateTime LastWriteTimeUtc => File.GetLastWriteTimeUtc(_filePath);
 
 
     public DirectoryFileEntry(string filePath)

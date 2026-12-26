@@ -15,6 +15,7 @@ public sealed class ZipFileEntry : IFileEntry
     public string DisplayName { get; }
     public string LogicalPath => $"{_zipPath}/{_entryFullName}";
     public long Length { get; }
+    public DateTime LastWriteTimeUtc => File.GetLastWriteTimeUtc(_zipPath);
 
     public ZipFileEntry(string zipPath, long length, string entryFullName, Encoding encoding)
     {

@@ -13,6 +13,7 @@ using RadianTools.UI.ViewModels;
 using RadianTools.UI.Interop;
 using RadianTools.UI.IO;
 using RadianTools.UI.Logging;
+using System.Diagnostics;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 
@@ -41,6 +42,19 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
     public static readonly StyledProperty<int> LoadThreadsProperty =
         AvaloniaProperty.Register<ThumbnailListView, int>(nameof(LoadThreads), Math.Max(1, Environment.ProcessorCount / 2));
+
+    public static readonly StyledProperty<ThumbnailCacheInfo?> CacheInfoProperty =
+        AvaloniaProperty.Register<ThumbnailListView, ThumbnailCacheInfo?>(nameof(CacheInfo));
+
+    /// <summary>
+    /// サムネイルのキャッシュ設定。null の場合、キャッシュは使われない。
+    /// 変更する場合は、新しいインスタンスを設定する（値の書き換えは反映されない）。
+    /// </summary>
+    public ThumbnailCacheInfo? CacheInfo
+    {
+        get => GetValue(CacheInfoProperty);
+        set => SetValue(CacheInfoProperty, value);
+    }
 
     /// <summary>サムネイルの幅。</summary>
     public double ThumbnailWidth
@@ -134,6 +148,9 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// <summary>画像生成ファクトリ。</summary>
     public IImageFactory ImageFactory { get; set; } = new RsImageFactory();
 
+    /// <summary>サムネイルの保存と取り出しを行うファクトリ。キャッシュを使わない場合と、まだ一度も読み込んでいない場合は null。</summary>
+    public ThumbnailFactory? ThumbnailFactory { get; private set; }
+
     /// <summary>
     /// フォルダのサムネイルに使う画像を探す階層数。1 はフォルダの直下だけ、2 はその中のフォルダの直下まで探す。
     /// </summary>
@@ -165,6 +182,25 @@ public partial class ThumbnailListView : UserControl, IDisposable
             OnFolderChanged(change.GetOldValue<string?>(), change.GetNewValue<string?>());
         else if (change.Property == LoadThreadsProperty)
             UpdateSemaphore();
+        else if (change.Property == CacheInfoProperty)
+            ResetThumbnailFactory();
+    }
+
+    /// <summary>
+    /// 次の読み込みから新しい設定のキャッシュを使うようにします。登録済みのサムネイルは、前の設定のまま書き込みます。
+    /// </summary>
+    private void ResetThumbnailFactory()
+    {
+        ThumbnailFactory?.CompleteAsync();
+        ThumbnailFactory = null;
+    }
+
+    private ThumbnailFactory? GetThumbnailFactory()
+    {
+        if (CacheInfo is not { Enabled: true } info || string.IsNullOrEmpty(info.Folder))
+            return null;
+
+        return ThumbnailFactory ??= new ThumbnailFactory(info);
     }
 
     /// <summary>
@@ -360,6 +396,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
             _scrollViewer.ScrollChanged -= ScrollViewer_ScrollChanged;
 
         CancelLoading(null);
+        ThumbnailFactory?.CompleteAsync();
     }
 
     #endregion
@@ -626,8 +663,10 @@ public partial class ThumbnailListView : UserControl, IDisposable
         // サムネイルサイズを構成
         var size = new Size(ThumbnailWidth, ThumbnailHeight);
 
+        var cache = GetThumbnailFactory();
+
         // 各アイテムに対してサムネイルロードタスクを生成し、並列実行
-        var tasks = targets.Select(item => LoadThumbnailAsync(item, size, linkedToken, version));
+        var tasks = targets.Select(item => LoadThumbnailAsync(item, size, cache, linkedToken, version));
         await Task.WhenAll(tasks).ConfigureAwait(false);
     }
 
@@ -637,11 +676,13 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// </summary>
     /// <param name="item">サムネイルを生成するアイテム。</param>
     /// <param name="size">サムネイルサイズ。</param>
+    /// <param name="cache">キャッシュ。使わない場合は null。</param>
     /// <param name="token">キャンセル用の <see cref="CancellationToken"/>.</param>
     /// <param name="version">当前ロードバージョン。</param>
     private async Task LoadThumbnailAsync(
         ThumbnailItemViewModel item,
         Size size,
+        ThumbnailFactory? cache,
         CancellationToken token,
         int version)
     {
@@ -670,36 +711,20 @@ public partial class ThumbnailListView : UserControl, IDisposable
                     return;
                 }
 
-                // サムネイルを生成
-                Bitmap? thumbnail;
-                using var stream = await entry.OpenReadAsync(token);
-                if( stream.CanSeek )
+                // 更新日時などを確認し、キャッシュがあれば使う
+                var key = cache != null
+                    ? await Task.Run(() => ThumbnailKey.Create(entry, size), token).ConfigureAwait(false)
+                    : null;
+                var cached = key != null
+                    ? await cache!.GetAsync(key, token).ConfigureAwait(false)
+                    : default;
+                var thumbnail = cached.Bitmap;
+                if (thumbnail == null)
                 {
-                    thumbnail = await ImageFactory.CreateThumbnailAsync(
-                        entry.DisplayName,
-                        stream,
-                        size,
-                        token).ConfigureAwait(false);
-                }
-                else
-                {
-                    var isLarge = entry.Length > LargeBufferSize;
-                    if (isLarge)
-                        await _largeBufferSemaphore.WaitAsync(token).ConfigureAwait(false);
-                    try
-                    {
-                        using var bufStream = new SeekableBufferedStream(stream, entry.Length, MaxBufferSize);
-                        thumbnail = await ImageFactory.CreateThumbnailAsync(
-                            entry.DisplayName,
-                            bufStream,
-                            size,
-                            token).ConfigureAwait(false);
-                    }
-                    finally
-                    {
-                        if (isLarge)
-                            _largeBufferSemaphore.Release();
-                    }
+                    var startTime = Stopwatch.GetTimestamp();
+                    thumbnail = await CreateThumbnailAsync(entry, size, token).ConfigureAwait(false);
+                    if (thumbnail != null && key != null)
+                        cache!.Add(key, thumbnail, Stopwatch.GetElapsedTime(startTime), cached.IsSkipped);
                 }
 
                 // 再度キャンセル・バージョンチェック
@@ -738,6 +763,30 @@ public partial class ThumbnailListView : UserControl, IDisposable
             // アクセスできないフォルダや壊れたZIPなど。ほかのアイテムの読み込みは続ける
             Logger.Shared.Error(ex.ToString());
             item.HasNoThumbnail = true;
+        }
+    }
+
+    /// <summary>
+    /// ファイルを読み込んでサムネイルを生成します。
+    /// </summary>
+    private async Task<Bitmap?> CreateThumbnailAsync(IFileEntry entry, Size size, CancellationToken token)
+    {
+        using var stream = await entry.OpenReadAsync(token).ConfigureAwait(false);
+        if (stream.CanSeek)
+            return await ImageFactory.CreateThumbnailAsync(entry.DisplayName, stream, size, token).ConfigureAwait(false);
+
+        var isLarge = entry.Length > LargeBufferSize;
+        if (isLarge)
+            await _largeBufferSemaphore.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            using var bufStream = new SeekableBufferedStream(stream, entry.Length, MaxBufferSize);
+            return await ImageFactory.CreateThumbnailAsync(entry.DisplayName, bufStream, size, token).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (isLarge)
+                _largeBufferSemaphore.Release();
         }
     }
 

@@ -16,6 +16,10 @@ public interface IFileEntry
     string DisplayName { get; }
     string LogicalPath { get; }
     long Length { get; }
+
+    /// <summary>更新日時。ZIP内の場合は、ZIPファイルの更新日時</summary>
+    DateTime LastWriteTimeUtc { get; }
+
     Task<Stream> OpenReadAsync(CancellationToken token = default);
 }
 
