@@ -37,6 +37,8 @@ public partial class WindowConfigs : Window
     public WindowConfigs(IMVConfig config) : this()
     {
         _original = config;
+        loadThreads.Maximum = Environment.ProcessorCount;
+        loadThreadsNote.Text = string.Format(loadThreadsNote.Text!, ThumbnailListView.DefaultLoadThreads, Environment.ProcessorCount);
         cacheFolder.PlaceholderText = IMVConfig.DefaultThumbnailCacheFolder;
         ShowConfig(config);
     }
@@ -47,6 +49,7 @@ public partial class WindowConfigs : Window
 
         maxHistory.Value = config.MaxHistory;
         pageMode.SelectedIndex = Math.Max(0, config.ImageWindowPageMode - ImageWindowPageMode.Single);
+        loadThreads.Value = Math.Clamp(config.ThumbnailLoadThreads, 0, Environment.ProcessorCount);
         searchDepth.Value = config.MaxThumbnailSearchDepth;
         bufferSize.Value = config.MaxThumbnailBufferMB;
         cacheEnabled.IsChecked = cache.Enabled;
@@ -66,6 +69,7 @@ public partial class WindowConfigs : Window
         var cache = _original.ThumbnailCacheInfo;
 
         config.MaxHistory = GetValue(maxHistory, _original.MaxHistory);
+        config.ThumbnailLoadThreads = GetValue(loadThreads, _original.ThumbnailLoadThreads);
         config.MaxThumbnailSearchDepth = GetValue(searchDepth, _original.MaxThumbnailSearchDepth);
         config.MaxThumbnailBufferMB = GetValue(bufferSize, _original.MaxThumbnailBufferMB);
         config.ThumbnailCacheInfo = new ThumbnailCacheInfo

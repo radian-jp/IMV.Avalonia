@@ -40,8 +40,11 @@ public partial class ThumbnailListView : UserControl, IDisposable
     public static readonly StyledProperty<int> SelectedIndexProperty =
         AvaloniaProperty.Register<ThumbnailListView, int>(nameof(SelectedIndex), -1, coerce: static (o, v) => ((ThumbnailListView)o).CoerceSelectedIndex(v));
 
+    /// <summary><see cref="LoadThreads"/> の既定値。論理プロセッサ数の半分</summary>
+    public static int DefaultLoadThreads => Math.Max(1, Environment.ProcessorCount / 2);
+
     public static readonly StyledProperty<int> LoadThreadsProperty =
-        AvaloniaProperty.Register<ThumbnailListView, int>(nameof(LoadThreads), Math.Max(1, Environment.ProcessorCount / 2));
+        AvaloniaProperty.Register<ThumbnailListView, int>(nameof(LoadThreads), DefaultLoadThreads);
 
     public static readonly StyledProperty<ThumbnailCacheInfo?> CacheInfoProperty =
         AvaloniaProperty.Register<ThumbnailListView, ThumbnailCacheInfo?>(nameof(CacheInfo));
@@ -91,7 +94,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
         set => SetValue(SelectedIndexProperty, value);
     }
 
-    /// <summary>サムネイルを並列で読み込むスレッド数。</summary>
+    /// <summary>サムネイルを並列で読み込むスレッド数。1～論理プロセッサ数の範囲で使う。</summary>
     public int LoadThreads
     {
         get => GetValue(LoadThreadsProperty);
@@ -814,6 +817,13 @@ public partial class ThumbnailListView : UserControl, IDisposable
     {
         CancelLoading(null);
         _loadSemaphore = GetCurrentSemaphore();
+
+        // 中断した読み込みを、新しいスレッド数で再開する
+        if (_initialized)
+        {
+            _scrollStopTimer.Stop();
+            _scrollStopTimer.Start();
+        }
     }
 
     /// <summary>
@@ -822,8 +832,9 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// <returns>セマフォオブジェクト</returns>
     private SemaphoreSlim GetCurrentSemaphore()
     {
-        var threads = Math.Min(
+        var threads = Math.Clamp(
             LoadThreads,
+            1,
             Environment.ProcessorCount);
 
         return _semaphoreCache.GetOrAdd(

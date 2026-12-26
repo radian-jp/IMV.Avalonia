@@ -30,6 +30,9 @@ public class IMVConfig
     /// <summary>アドレス欄のフォルダ履歴（新しい順）</summary>
     public string[] AddressHistory { get; set; } = [];
 
+    /// <summary>サムネイルを同時に読み込むスレッド数。0 は自動（論理プロセッサ数の半分）</summary>
+    public int ThumbnailLoadThreads { get; set; } = 0;
+
     /// <summary>フォルダのサムネイルに使う画像を探す最大の階層数（1 はフォルダの直下だけ）</summary>
     public int MaxThumbnailSearchDepth { get; set; } = 3;
 

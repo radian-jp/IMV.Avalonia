@@ -98,6 +98,16 @@
                 <TextBlock Classes="section" Text="サムネイル" />
                 <Grid Classes="item" ColumnDefinitions="*,190">
                     <StackPanel>
+                        <TextBlock Text="同時に読み込む数（スレッド数）" />
+                        <TextBlock
+                            x:Name="loadThreadsNote"
+                            Classes="note"
+                            Text="推奨は 0（自動）です。この PC では {0} になります（論理プロセッサ数 {1} の半分）。&#10;増やすと速くなることがありますが、CPU の負荷も上がります。HDD やネットワーク上のフォルダで遅い場合は、1～2 をお試しください。" />
+                    </StackPanel>
+                    <NumericUpDown x:Name="loadThreads" Minimum="0" />
+                </Grid>
+                <Grid Classes="item" ColumnDefinitions="*,190">
+                    <StackPanel>
                         <TextBlock Text="フォルダの画像を探す階層数" />
                         <TextBlock Classes="note" Text="1 はフォルダの直下だけを探します。" />
                     </StackPanel>

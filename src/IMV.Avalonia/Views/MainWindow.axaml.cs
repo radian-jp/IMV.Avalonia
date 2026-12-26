@@ -94,6 +94,9 @@ public partial class MainWindow : Window
     private void ApplyConfig(IMVConfig config)
     {
         _history.MaxCount = config.MaxHistory;
+        thumbnailList.LoadThreads = config.ThumbnailLoadThreads > 0
+            ? config.ThumbnailLoadThreads
+            : ThumbnailListView.DefaultLoadThreads;
         thumbnailList.MaxSearchDepth = config.MaxThumbnailSearchDepth;
         thumbnailList.MaxBufferSize = config.MaxThumbnailBufferMB * 1024L * 1024;
         thumbnailList.CacheInfo = config.GetResolvedThumbnailCacheInfo();
