@@ -24,7 +24,7 @@
                         Width="{Binding #root.IconSize}"
                         Height="{Binding #root.IconSize}"
                         Margin="{Binding #root.IconMargin}"
-                        Source="{Binding Icon}" />
+                        Source="{Binding Item.Icon}" />
                     <TextBlock
                         Grid.Column="1"
                         Margin="{Binding #root.TextMargin}"

@@ -37,7 +37,7 @@ public class WindowsFolderItem : IFolderItem
     /// </summary>
     /// <param name="parent">親フォルダアイテム。</param>
     /// <param name="pidl">WindowsシェルのPIDL。</param>
-    internal WindowsFolderItem(WindowsFolderItem? parent, SafePIDL pidl)
+    internal WindowsFolderItem(IFolderItem? parent, SafePIDL pidl)
     {
         IsDummy = false;
         _pidl = pidl;

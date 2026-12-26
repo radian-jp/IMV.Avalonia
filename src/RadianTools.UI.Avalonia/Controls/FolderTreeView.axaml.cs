@@ -154,7 +154,7 @@ public partial class FolderTreeView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// 指定されたファイルパスに対応するアイテムを、ツリーを展開しながら探します。
+    /// 指定されたファイルパスに対応するアイテムを、ドライブの配下から、ツリーを展開しながら探します。
     /// 別の検索を始めるか、アイテムが選択された場合は <see cref="OperationCanceledException"/> が発生します。
     /// </summary>
     /// <param name="filePath">ターゲットのファイルパス。</param>
@@ -165,23 +165,8 @@ public partial class FolderTreeView : UserControl, IDisposable
         if (string.IsNullOrEmpty(filePath))
             return null;
 
-        IEnumerable<FolderTreeItemViewModel> drives = Array.Empty<FolderTreeItemViewModel>();
-
-        // ルートモードに応じた探索開始位置の設定
-        switch (RootMode)
-        {
-            case FolderRootMode.DesktopVirtualFolders:
-                var pcNode = _rootItems.FirstOrDefault(item => item.Item.DisplayName == "PC");
-                if (pcNode == null) return null;
-                pcNode.IsExpanded = true;
-                await pcNode.LoadChildrenAsync();
-                token.ThrowIfCancellationRequested();
-                drives = pcNode.Children;
-                break;
-            default:
-                drives = _rootItems;
-                break;
-        }
+        // 「ピクチャ」などの特殊フォルダは対象にしない
+        var drives = _rootItems.Where(x => x.FilePath.Length > 0 && Path.GetPathRoot(x.FilePath) == x.FilePath).ToArray();
 
         // 再帰的にパスを探索
         return await SearchChildFromFilePathAsync(filePath, drives, token);

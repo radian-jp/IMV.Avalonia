@@ -9,7 +9,7 @@ using System.IO;
 /// </summary>
 public class WindowsFolderItemFactory : IFolderItemFactory
 {
-    /// <summary>ルート階層の表示モード（デフォルトは仮想フォルダ表示）。</summary>
+    /// <summary>ルート階層の表示モード（デフォルトはドライブと仮想フォルダの表示）。</summary>
     public FolderRootMode RootMode { get; set; } = FolderRootMode.DesktopVirtualFolders;
 
     // ツリーに表示させない不要なシステムフォルダのIDリスト
@@ -28,7 +28,7 @@ public class WindowsFolderItemFactory : IFolderItemFactory
     {
         return RootMode switch
         {
-            FolderRootMode.DesktopVirtualFolders => GetDesktopChildren(),
+            FolderRootMode.DesktopVirtualFolders => GetLogicalDrives().Concat(GetDesktopChildren()),
             FolderRootMode.LogicalDrives => GetLogicalDrives(),
             _ => new List<IFolderItem>()
         };
@@ -64,13 +64,12 @@ public class WindowsFolderItemFactory : IFolderItemFactory
     }
 
     /// <summary>
-    /// 固定ドライブおよびリムーバブルドライブのリストを取得します。
+    /// ドライブのリストを取得します。
     /// </summary>
     private IEnumerable<IFolderItem> GetLogicalDrives()
     {
         return DriveInfo.GetDrives()
-            .Where(d => d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable)
-            .Select(d => SafePIDL.FromFilePath(d.Name))
-            .Select(pidl => new WindowsFolderItem(null, pidl));
+            .Where(d => d.DriveType is not (DriveType.Unknown or DriveType.NoRootDirectory))
+            .Select(d => new WindowsDriveItem(d));
     }
 }

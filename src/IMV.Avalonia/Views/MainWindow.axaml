@@ -186,8 +186,7 @@
                 x:Name="folderTree"
                 Grid.Column="0"
                 SelectedItem="{Binding SelectedFolder}"
-                SelectedItemChanged="OnSelectedFolderChanged"
-                SelectedTreePath="{Binding SelectedTreePath, Mode=TwoWay}" />
+                SelectedItemChanged="OnSelectedFolderChanged" />
 
             <!--  中央: GridSplitter  -->
             <GridSplitter

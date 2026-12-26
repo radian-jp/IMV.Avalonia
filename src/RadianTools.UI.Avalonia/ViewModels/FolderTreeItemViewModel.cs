@@ -23,7 +23,6 @@ public class FolderTreeItemViewModel : ViewModelBase, IDisposable
     public string Name => Item.DisplayName;
     public string FilePath => Item.FilePath;
     public string TreePath => Item.TreePath;
-    public object? Icon => Item.Icon;
 
     /// <summary>子階層のアイテムリスト。</summary>
     public ObservableCollection<FolderTreeItemViewModel> Children => _children;

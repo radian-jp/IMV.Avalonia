@@ -14,9 +14,6 @@ public partial class MainWindowViewModel : ObservableObject
     private string? _currentFolder;
 
     [ObservableProperty]
-    private string _selectedTreePath = "";
-
-    [ObservableProperty]
     private ImageViewState _viewState = ImageViewState.Shared;
 
     partial void OnSelectedFolderChanged(IFolderItem? value)

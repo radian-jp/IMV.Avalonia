@@ -20,9 +20,8 @@ public class IMVConfig
     // MainWindow設定
     public WindowInfo MainWindowInfo { get; set; } = new WindowInfo();
     public double TreeColumnWidth { get; set; } = 250;
-    public string SelectedTreePath { get; set; } = "";
 
-    /// <summary>終了時に開いていたフォルダ。「PC」などの仮想フォルダの場合は空</summary>
+    /// <summary>終了時に開いていたフォルダ。「PC」など、実際のフォルダがない場合は空</summary>
     public string LastFolder { get; set; } = "";
 
     /// <summary>アドレス欄のフォルダ履歴の最大件数</summary>

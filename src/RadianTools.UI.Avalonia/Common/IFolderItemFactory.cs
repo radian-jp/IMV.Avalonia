@@ -6,7 +6,7 @@
 public enum FolderRootMode
 {
     /// <summary>
-    /// 仮想デスクトップフォルダ
+    /// 論理ドライブと、その下に仮想デスクトップフォルダ（PC など）
     /// </summary>
     DesktopVirtualFolders,
 
