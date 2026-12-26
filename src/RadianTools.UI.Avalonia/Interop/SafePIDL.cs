@@ -82,7 +82,7 @@ public class SafePIDL : IDisposable, IEquatable<SafePIDL>
         }
 
         var fileInfo = GetFileInfo(
-            Constants.SFGAO_FOLDER | Constants.SFGAO_HASSUBFOLDER,
+            Constants.SFGAO_FOLDER | Constants.SFGAO_FILESYSTEM | Constants.SFGAO_STREAM,
             Constants.SHGFI_DISPLAYNAME |
             Constants.SHGFI_SMALLICON |
             Constants.SHGFI_SYSICONINDEX |
@@ -99,7 +99,21 @@ public class SafePIDL : IDisposable, IEquatable<SafePIDL>
         DisplayName = ((ReadOnlySpan<char>)info.szDisplayName).NativeString();
         IconIndex = fileInfo.Value.iIcon;
         IsFolder = (fileInfo.Value.dwAttributes & Constants.SFGAO_FOLDER) != 0;
-        HasSubFolder = (fileInfo.Value.dwAttributes & Constants.SFGAO_HASSUBFOLDER) != 0;
+        HasSubFolder = IsFolder && GetHasSubFolder(fileInfo.Value.dwAttributes);
+    }
+
+    private bool GetHasSubFolder(uint attributes)
+    {
+        // STREAM が付いているのは、ZIP のようにファイルをフォルダとして扱うもの
+        const uint mask = Constants.SFGAO_FILESYSTEM | Constants.SFGAO_STREAM;
+        if ((attributes & mask) == Constants.SFGAO_FILESYSTEM && SubFolderChecker.HasSubFolder(FilePath) is { } result)
+            return result;
+
+        // 仮想フォルダなどは、時間がかかるがシェルで調べる
+        var info = GetFileInfo(
+            Constants.SFGAO_HASSUBFOLDER,
+            Constants.SHGFI_ATTR_SPECIFIED | Constants.SHGFI_ATTRIBUTES | Constants.SHGFI_PIDL);
+        return info is { } x && (x.dwAttributes & Constants.SFGAO_HASSUBFOLDER) != 0;
     }
 
     public static SafePIDL Create(PIDL pidl)
