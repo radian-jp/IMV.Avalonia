@@ -1,4 +1,6 @@
+using IMV.Config;
 using LibVLCSharp.Shared;
+using System.Reflection;
 
 namespace IMV.Media;
 
@@ -10,7 +12,13 @@ internal static class LibVlcHost
     private static readonly Lazy<LibVLC> _libVLC = new(() =>
     {
         Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
-        return new LibVLC("--no-video-title-show");
+        var libVLC = new LibVLC("--no-video-title-show");
+
+        // Windows の音量ミキサーに表示される名前。設定しないと「VLC media player」になる
+        var assembly = Assembly.GetEntryAssembly()!;
+        var name = assembly.Product();
+        libVLC.SetUserAgent(name, $"{name}/{assembly.GetName().Version?.ToString(3)}");
+        return libVLC;
     });
 
     /// <summary>
