@@ -24,8 +24,8 @@ public sealed class ThumbnailFactory
 {
     private const string FileName = "thumbnails.sqlite";
 
-    /// <summary>テーブルの構成を変えたら増やす。異なる版のキャッシュは作り直す</summary>
-    private const int SchemaVersion = 2;
+    /// <summary>テーブルの構成や、サムネイルの作り方を変えたら増やす。異なる版のキャッシュは作り直す</summary>
+    private const int SchemaVersion = 3;
 
     /// <summary>1回のトランザクションで書き込む件数</summary>
     private const int BatchSize = 32;

@@ -12,6 +12,9 @@ internal static partial class RsImage
         public uint height;
         public ulong size;
         public IntPtr image_data;
+
+        /// <summary>コールバック版の関数でだけ使われる</summary>
+        public IntPtr image_object_handle;
     }
 
     public enum RSIDecodeResult : int
@@ -21,6 +24,8 @@ internal static partial class RsImage
         HeaderParseFailure = -2,
         FrameDecodeFailure = -3,
         AllocationFailure = -4,
+        UnsupportedFormat = -5,
+        InternalError = -6,
     }
 
     public enum RSIResizeFilter : int
@@ -70,15 +75,6 @@ internal static partial class RsImage
         uint image_width,
         uint image_height,
         RSIResizeFilter filter,
-        RSIPixelFormat format,
-        IntPtr allocator,
-        ref RSIDecodedImage output
-    );
-
-    [LibraryImport("rsimage.dll")]
-    public static partial RSIDecodeResult rsimage_png_decode_memory(
-        IntPtr png_data,
-        uint png_data_size,
         RSIPixelFormat format,
         IntPtr allocator,
         ref RSIDecodedImage output
