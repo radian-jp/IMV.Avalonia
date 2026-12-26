@@ -4,7 +4,7 @@ using IMV.Views;
 
 public class IMVConfig
 {
-    public static JsonConfigSerializer<IMVConfig> Shared = new();
+    public static JsonConfigSerializer<IMVConfig> Shared = new(IMVConfigJsonContext.ConfigTypeInfo);
 
     // MainWindow設定
     public WindowInfo MainWindowInfo { get; set; } = new WindowInfo();

@@ -24,6 +24,19 @@ Visual Studio では `IMV.Avalonia.slnx` を開き、プラットフォームを
 
 画像デコード用の DLL（`rsimage.dll`、`dav1d.dll`）は、ビルド済みのものを `src/RadianTools.UI.Avalonia` に含めています。アプリをビルドするだけなら、以下の環境は必要ありません。
 
+## 配布用の exe を作る（NativeAOT）
+
+.NET のインストールが不要で、起動の速い `IMV.exe` を作れます。Visual Studio のインストーラーで、「C++ によるデスクトップ開発」ワークロードを入れておきます（リンカーを使用）。
+
+```powershell
+$env:PATH += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+dotnet publish src/IMV.Avalonia/IMV.Avalonia.csproj -c Release -r win-x64 -o publish
+```
+
+1行目は、リンカーを探すツール（`vswhere.exe`）を見つけられるようにする設定で、その PowerShell を閉じるまで有効です。設定しないと、「`vswhere.exe` は、内部コマンドまたは外部コマンド…」と表示されて失敗する場合があります。
+
+`publish` フォルダーの中身をすべて配布します。`IMV.exe` だけでは動きません。
+
 ## 画像デコード用 DLL の更新
 
 `rsimage.dll` は、サブモジュール `external/rsimage` の [rsimage](https://github.com/radian-jp/rsimage)（Rust 製）からビルドします。更新する場合だけ、次の環境を用意します。

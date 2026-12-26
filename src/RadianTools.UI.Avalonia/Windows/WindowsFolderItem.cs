@@ -72,16 +72,7 @@ public class WindowsFolderItem : IFolderItem
 
     // <inheritdoc />
     public IEnumerable<IFolderItem> EnumFolders()
-    {
-        using var cts = new CancellationTokenSource();
-
-        var children = Task.Run(() =>
-        {
-            return _pidl.EnumFoldersAsync(cts.Token);
-        }).GetAwaiter().GetResult();
-
-        return children.Select(p => new WindowsFolderItem(this, p));
-    }
+        => _pidl.EnumFolders().Select(p => new WindowsFolderItem(this, p));
 
     // <inheritdoc />
     public IEnumerable<IFolderItem> EnumFiles()

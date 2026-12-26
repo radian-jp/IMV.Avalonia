@@ -1,8 +1,6 @@
 ﻿using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Unicode;
+using System.Text.Json.Serialization.Metadata;
 using System.IO;
 
 namespace IMV.Config;
@@ -10,34 +8,31 @@ namespace IMV.Config;
 public class JsonConfigSerializer<T> : ConfigSerializer<T>
     where T : new()
 {
-    private readonly static JsonSerializerOptions DefaultOptions = new JsonSerializerOptions()
-    {
-        Converters = {
-                    new JsonStringEnumConverter()
-                },
-        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
-        WriteIndented = true
-    };
+    private readonly JsonTypeInfo<T> _typeInfo;
 
     /// <summary>
     /// コンストラクタ
     /// </summary>
-    public JsonConfigSerializer() : base(GetPrivateDocumentFileName(".config.json"))
+    /// <param name="typeInfo">ソース生成された型情報（NativeAOT ではリフレクションによる変換を使えないため）</param>
+    public JsonConfigSerializer(JsonTypeInfo<T> typeInfo) : base(GetPrivateDocumentFileName(".config.json"))
     {
+        _typeInfo = typeInfo;
     }
 
     /// <summary>
     /// <inheritdoc/>
     /// </summary>
-    public JsonConfigSerializer(string filePath) : base(filePath)
+    public JsonConfigSerializer(JsonTypeInfo<T> typeInfo, string filePath) : base(filePath)
     {
+        _typeInfo = typeInfo;
     }
 
     /// <summary>
     /// <inheritdoc/>
     /// </summary>
-    public JsonConfigSerializer(string filePath, Encoding encoding) : base(filePath, encoding)
+    public JsonConfigSerializer(JsonTypeInfo<T> typeInfo, string filePath, Encoding encoding) : base(filePath, encoding)
     {
+        _typeInfo = typeInfo;
     }
 
     /// <summary>
@@ -53,7 +48,7 @@ public class JsonConfigSerializer<T> : ConfigSerializer<T>
 
         using (var stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read))
         {
-            var result = JsonSerializer.Deserialize<T>(stream, DefaultOptions);
+            var result = JsonSerializer.Deserialize(stream, _typeInfo);
             return  result ?? new T();
         }
     }
@@ -72,7 +67,7 @@ public class JsonConfigSerializer<T> : ConfigSerializer<T>
 
         using (var stream = new FileStream(FilePath, FileMode.Create, FileAccess.Write))
         {
-            JsonSerializer.Serialize(stream, config, DefaultOptions);
+            JsonSerializer.Serialize(stream, config, _typeInfo);
         }
     }
 }

@@ -3,6 +3,7 @@
 | 名称 | バージョン | ライセンス | 文書 |
 |---|---|---|---|
 | Avalonia | 12.2.2 | MIT | Avalonia_license.txt, Avalonia_NOTICE.md |
+| .NET ランタイム | 10.0 | MIT | dotnet_license.txt, dotnet_THIRD-PARTY-NOTICES.txt |
 | ANGLE (Avalonia.Angle.Windows.Natives) | 2.1.27548.20260419 | BSD 系 | ANGLE_license.txt |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | CommunityToolkit.Mvvm_license.txt |
 | HarfBuzzSharp | 8.3.1.3 | MIT | HarfBuzzSharp_license.txt, SkiaSharp_THIRD-PARTY-NOTICES.txt |
@@ -17,8 +18,12 @@
 
 ## LibVLC / LibVLCSharp（LGPL）について
 
-このアプリは、LibVLC と LibVLCSharp を改変せずに、独立した DLL として動的に読み込んで使用しています。
-`libvlc` フォルダーの DLL と `LibVLCSharp.dll` は、互換性のある別のビルドに差し替えられます。
+このアプリは、LibVLC と LibVLCSharp を改変せずに使用しています。
+
+- LibVLC は独立した DLL として動的に読み込みます。`libvlc` フォルダーの DLL は、互換性のある別のビルドに差し替えられます。
+- LibVLCSharp は、`dotnet build` の出力では独立した `LibVLCSharp.dll` で、互換性のある別のビルドに差し替えられます。
+  `dotnet publish` で作る NativeAOT 版では `IMV.exe` に組み込まれます。差し替える場合は、https://github.com/radian-jp/IMV.Avalonia のソースコードで LibVLCSharp の参照を変更し、発行し直してください。
+
 再生に使わないプラグイン（書き出し、配信、視覚効果など）は同梱していません。
 
 ソースコードの入手先:
