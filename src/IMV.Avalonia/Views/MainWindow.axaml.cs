@@ -74,6 +74,7 @@ public partial class MainWindow : Window
         var config = IMVConfig.Shared.Load();
 
         _history.MaxCount = config.MaxHistory;
+        thumbnailList.MaxSearchDepth = config.MaxThumbnailSearchDepth;
 
         // ウィンドウ状態を復元
         config.MainWindowInfo.Restore(this);

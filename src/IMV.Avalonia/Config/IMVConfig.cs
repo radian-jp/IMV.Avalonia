@@ -14,6 +14,9 @@ public class IMVConfig
     /// <summary>アドレス欄のフォルダ履歴の最大件数</summary>
     public int MaxHistory { get; set; } = 20;
 
+    /// <summary>フォルダのサムネイルに使う画像を探す最大の階層数（1 はフォルダの直下だけ）</summary>
+    public int MaxThumbnailSearchDepth { get; set; } = 3;
+
     // ImageWindow設定
     public WindowInfo ImageWindowInfo { get; set; } = new WindowInfo();
     public ImageWindowPageMode ImageWindowPageMode { get; set; } = ImageWindowPageMode.DoubleRL;

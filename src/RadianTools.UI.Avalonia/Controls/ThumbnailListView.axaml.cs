@@ -135,6 +135,12 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// <summary>画像生成ファクトリ。</summary>
     public IImageFactory ImageFactory { get; set; } = new RsImageFactory();
 
+    /// <summary>
+    /// フォルダのサムネイルに使う画像を探す階層数。1 はフォルダの直下だけ、2 はその中のフォルダの直下まで探す。
+    /// </summary>
+    /// <remarks>別スレッドから参照するため、StyledProperty にはしない</remarks>
+    public int MaxSearchDepth { get; set; } = 3;
+
     /// <summary>スクロール停止後タイマー</summary>
     private readonly DispatcherTimer _scrollStopTimer =
         new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -518,13 +524,61 @@ public partial class ThumbnailListView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// フォルダのサムネイルに使う、直下の最初の画像を取得します。
+    /// フォルダのサムネイルに使う画像を取得します。
+    /// 直下にない場合は、浅い階層から順に <see cref="MaxSearchDepth"/> 階層まで探します。
     /// </summary>
-    private IFileEntry? FindFirstImage(string folder)
-        => FileEnumeratorFactory.Create(folder)
-            .Enumerate()
+    private IFileEntry? FindFirstImage(string folder, CancellationToken token)
+    {
+        var maxDepth = Math.Max(1, MaxSearchDepth);
+        List<string> folders = [folder];
+
+        for (int depth = 1; folders.Count > 0; depth++)
+        {
+            foreach (var path in folders)
+            {
+                token.ThrowIfCancellationRequested();
+
+                if (TryRead(path, FindImageDirectlyUnder) is { } image)
+                    return image;
+            }
+
+            if (depth >= maxDepth)
+                break;
+
+            var children = new List<string>();
+            foreach (var path in folders)
+            {
+                token.ThrowIfCancellationRequested();
+
+                if (TryRead(path, x => x.EnumerateFolders().ToArray()) is { } found)
+                    children.AddRange(found.OrderBy(x => Path.GetFileName(x), NaturalStringComparer.Shared));
+            }
+            folders = children;
+        }
+
+        return null;
+    }
+
+    private IFileEntry? FindImageDirectlyUnder(IFileEnumerator enumerator)
+        => enumerator.Enumerate()
             .Where(x => ImageFactory.CanCreate(x.DisplayName, out _))
             .MinBy(x => x.DisplayName, NaturalStringComparer.Shared);
+
+    /// <summary>
+    /// フォルダを読み取ります。アクセスできないフォルダや壊れたZIPの場合は、ほかのフォルダを探せるよう null を返します。
+    /// </summary>
+    private static T? TryRead<T>(string folder, Func<IFileEnumerator, T?> read) where T : class
+    {
+        try
+        {
+            return read(FileEnumeratorFactory.Create(folder));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Logger.Shared.Debug($"{folder}: {ex.Message}");
+            return null;
+        }
+    }
 
     /// <summary>
     /// 指定インデックス範囲（可視範囲）内のサムネイルをロードします。
@@ -599,7 +653,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
                     return;
 
                 var entry = item.FolderPath is { } folder
-                    ? await Task.Run(() => FindFirstImage(folder), token).ConfigureAwait(false)
+                    ? await Task.Run(() => FindFirstImage(folder, token), token).ConfigureAwait(false)
                     : item.FileEntry;
 
                 if (entry == null)
