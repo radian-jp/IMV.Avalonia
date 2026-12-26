@@ -141,6 +141,16 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// <remarks>別スレッドから参照するため、StyledProperty にはしない</remarks>
     public int MaxSearchDepth { get; set; } = 3;
 
+    /// <summary>
+    /// ZIP内の圧縮されたファイルを、サムネイル作成のためにメモリへ読み込むサイズの上限（バイト単位）。
+    /// </summary>
+    public long MaxBufferSize { get; set; } = 256L * 1024 * 1024;
+
+    /// <summary>これより大きいファイルは、メモリを使いすぎないよう1つずつ読み込む。</summary>
+    private const long LargeBufferSize = 32L * 1024 * 1024;
+
+    private static readonly SemaphoreSlim _largeBufferSemaphore = new(1, 1);
+
     /// <summary>スクロール停止後タイマー</summary>
     private readonly DispatcherTimer _scrollStopTimer =
         new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -675,12 +685,23 @@ public partial class ThumbnailListView : UserControl, IDisposable
                 }
                 else
                 {
-                    using var bufStream = new SeekableBufferedStream(stream, entry.Length);
-                    thumbnail = await ImageFactory.CreateThumbnailAsync(
-                        entry.DisplayName,
-                        bufStream,
-                        size,
-                        token).ConfigureAwait(false);
+                    var isLarge = entry.Length > LargeBufferSize;
+                    if (isLarge)
+                        await _largeBufferSemaphore.WaitAsync(token).ConfigureAwait(false);
+                    try
+                    {
+                        using var bufStream = new SeekableBufferedStream(stream, entry.Length, MaxBufferSize);
+                        thumbnail = await ImageFactory.CreateThumbnailAsync(
+                            entry.DisplayName,
+                            bufStream,
+                            size,
+                            token).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        if (isLarge)
+                            _largeBufferSemaphore.Release();
+                    }
                 }
 
                 // 再度キャンセル・バージョンチェック

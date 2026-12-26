@@ -17,6 +17,9 @@ public class IMVConfig
     /// <summary>フォルダのサムネイルに使う画像を探す最大の階層数（1 はフォルダの直下だけ）</summary>
     public int MaxThumbnailSearchDepth { get; set; } = 3;
 
+    /// <summary>ZIP内の圧縮された動画などを、サムネイル作成のためにメモリへ読み込む上限（MB）</summary>
+    public int MaxThumbnailBufferMB { get; set; } = 256;
+
     // ImageWindow設定
     public WindowInfo ImageWindowInfo { get; set; } = new WindowInfo();
     public ImageWindowPageMode ImageWindowPageMode { get; set; } = ImageWindowPageMode.DoubleRL;

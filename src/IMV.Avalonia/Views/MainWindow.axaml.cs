@@ -75,6 +75,7 @@ public partial class MainWindow : Window
 
         _history.MaxCount = config.MaxHistory;
         thumbnailList.MaxSearchDepth = config.MaxThumbnailSearchDepth;
+        thumbnailList.MaxBufferSize = config.MaxThumbnailBufferMB * 1024L * 1024;
 
         // ウィンドウ状態を復元
         config.MainWindowInfo.Restore(this);

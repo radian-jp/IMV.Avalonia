@@ -13,11 +13,6 @@ namespace IMV.Views;
 
 public partial class MediaViewerControl : UserControl
 {
-    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".mp4", ".avi", ".wmv", ".mov", ".mpeg", ".mpg"
-    };
-
     private readonly IImageFactory _imageFactory = IMVImageFactory.Shared;
     private IMediaPlayback? _playback;
 
@@ -48,22 +43,8 @@ public partial class MediaViewerControl : UserControl
 
         try
         {
-            if (VideoExtensions.Contains(Path.GetExtension(item.DisplayName)))
+            if (VideoImageFactory.IsVideo(item.DisplayName))
             {
-                // 初回は再生の準備に数秒かかることがあるため、その間は静止画を表示しておく
-                if (!VideoPlayback.IsReady)
-                {
-                    try
-                    {
-                        await ShowImageAsync(item, token);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        // 静止画を取り出せない形式でも、再生はできることがある
-                        Logger.Shared.Debug(ex.ToString());
-                    }
-                }
-
                 if (await TryShowVideoAsync(item.FileEntry, token))
                     return;
             }

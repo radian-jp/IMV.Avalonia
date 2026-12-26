@@ -32,17 +32,6 @@ public sealed class VideoPlayback : IMediaPlayback
         }
     }
 
-    private static readonly Lazy<LibVLC> _libVLC = new(() =>
-    {
-        Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
-        return new LibVLC("--no-video-title-show");
-    });
-
-    /// <summary>
-    /// LibVLC の準備が済んでいるか。アプリの更新直後などは、初回の準備に数秒かかることがある。
-    /// </summary>
-    public static bool IsReady => _libVLC.IsValueCreated;
-
     private readonly LibVLCSharp.Shared.Media _media;
     private readonly MediaPlayer _player;
     private readonly PixelSize _size;
@@ -76,21 +65,24 @@ public sealed class VideoPlayback : IMediaPlayback
     /// <param name="maxSize">映像の最大サイズ（これより大きい動画は縮小して受け取る）</param>
     public static async Task<VideoPlayback?> OpenAsync(string path, PixelSize maxSize, CancellationToken token)
     {
-        // 初回はプラグインの読み込みに時間がかかるため、UI スレッドを止めない
-        var libVLC = await Task.Run(() => _libVLC.Value, token);
+        var libVLC = await LibVlcHost.GetAsync(token);
 
         // input-repeat: 末尾から先頭へ途切れずに繰り返す
         var media = new LibVLCSharp.Shared.Media(libVLC, path, FromType.FromPath, ":input-repeat=65535");
         try
         {
-            await media.Parse(MediaParseOptions.ParseLocal, timeout: 10_000, cancellationToken: token);
-            token.ThrowIfCancellationRequested();
+            await LibVlcHost.ParseAsync(media, token);
 
-            foreach (var track in media.Tracks)
+            var size = FindVideoSize(media, maxSize);
+            if (size == null && media.Tracks.Length == 0)
             {
-                if (track.TrackType == TrackType.Video && track.Data.Video is { Width: > 0, Height: > 0 } video)
-                    return new VideoPlayback(libVLC, media, GetDisplaySize(video, maxSize));
+                // MPEG-PS のように再生するまでトラックが分からない形式は、1フレーム取り出して調べる
+                using var frame = await VideoFrameGrabber.GrabAsync(path, maxSize, token);
+                size = frame?.PixelSize;
             }
+
+            if (size != null)
+                return new VideoPlayback(libVLC, media, size.Value);
         }
         catch
         {
@@ -203,6 +195,19 @@ public sealed class VideoPlayback : IMediaPlayback
     }
 
     /// <summary>
+    /// 映像の表示サイズを求める。映像の情報がない場合は null を返す。
+    /// </summary>
+    internal static PixelSize? FindVideoSize(LibVLCSharp.Shared.Media media, PixelSize maxSize)
+    {
+        foreach (var track in media.Tracks)
+        {
+            if (track.TrackType == TrackType.Video && track.Data.Video is { Width: > 0, Height: > 0 } video)
+                return GetDisplaySize(video, maxSize);
+        }
+        return null;
+    }
+
+    /// <summary>
     /// 回転と画素の縦横比を反映した表示サイズを求める。
     /// </summary>
     private static PixelSize GetDisplaySize(VideoTrack video, PixelSize maxSize)
@@ -215,6 +220,11 @@ public sealed class VideoPlayback : IMediaPlayback
         if (video.Orientation >= VideoOrientation.LeftTop)
             (width, height) = (height, width);
 
+        return FitSize(width, height, maxSize);
+    }
+
+    internal static PixelSize FitSize(double width, double height, PixelSize maxSize)
+    {
         var scale = Math.Min(1.0, Math.Min(maxSize.Width / width, maxSize.Height / height));
         return new PixelSize(
             Math.Max(1, (int)Math.Round(width * scale)),

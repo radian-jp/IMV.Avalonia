@@ -29,6 +29,9 @@ public class SeekableBufferedStream : Stream
     // Dispose済みフラグ
     private bool _disposed;
 
+    // キャッシュするサイズの上限
+    private readonly long _maxBufferSize;
+
     // チャンクサイズ（32KB）
     private const int ChunkSize = 32 * 1024;
 
@@ -37,13 +40,15 @@ public class SeekableBufferedStream : Stream
     /// </summary>
     /// <param name="baseStream">元のストリーム</param>
     /// <param name="length">データの合計サイズ（バイト単位）。不明な場合は 0 を指定します。</param>
-    public SeekableBufferedStream(Stream baseStream, long length = 0)
+    /// <param name="maxBufferSize">メモリに保持するサイズの上限（バイト単位）。超える位置を読み取ると <see cref="IOException"/> が発生します。</param>
+    public SeekableBufferedStream(Stream baseStream, long length = 0, long maxBufferSize = long.MaxValue)
     {
         _baseStream = baseStream ?? throw new ArgumentNullException(nameof(baseStream));
         if (length < 0)
             throw new ArgumentOutOfRangeException(nameof(length));
 
         Length = length;
+        _maxBufferSize = maxBufferSize;
         _baseStream = baseStream ?? throw new ArgumentNullException(nameof(baseStream));
         _cache = new List<ChunkInfo>(
             length > 0
@@ -211,6 +216,9 @@ public class SeekableBufferedStream : Stream
     /// <returns>データを読み込めた場合は true、終端に達した場合は false。</returns>
     private bool ReadNextChunk()
     {
+        if ((long)_cache.Count * ChunkSize >= _maxBufferSize)
+            throw new IOException("メモリに保持できるサイズの上限を超えました。");
+
         byte[] rental = ArrayPool<byte>.Shared.Rent(ChunkSize);
 
         int totalRead = 0;

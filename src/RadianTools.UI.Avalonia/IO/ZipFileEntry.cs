@@ -25,11 +25,20 @@ public sealed class ZipFileEntry : IFileEntry
         DisplayName = Path.GetFileName(entryFullName);
     }
 
+    /// <summary>
+    /// エントリを開く。無圧縮で格納されている場合は、ZIPファイルから直接読み取るシーク可能な Stream を返す。
+    /// </summary>
     public Task<Stream> OpenReadAsync(CancellationToken token = default)
     {
         var archive = new ZipArchive(File.OpenRead(_zipPath), ZipArchiveMode.Read, leaveOpen: false, _encoding);
         var entry = archive.GetEntry(_entryFullName)
             ?? throw new FileNotFoundException(_entryFullName);
+
+        if (ZipStoredEntryStream.TryOpen(_zipPath, archive, entry) is { } stored)
+        {
+            archive.Dispose();
+            return Task.FromResult<Stream>(stored);
+        }
 
         Stream baseStream = entry.Open();
         return Task.FromResult<Stream>(new ZipEntryStreamWrapper(baseStream, archive));
