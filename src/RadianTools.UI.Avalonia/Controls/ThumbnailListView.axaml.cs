@@ -93,7 +93,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
     public event EventHandler<ThumbnailItemEventArgs>? ItemDoubleClick;
 
     /// <summary>
-    /// フォルダがクリックまたは Enter で開かれたときのイベントハンドラ。
+    /// フォルダがダブルクリックまたは Enter で開かれたときのイベントハンドラ。
     /// </summary>
     public event EventHandler<FolderInvokedEventArgs>? FolderInvoked;
 
@@ -109,9 +109,6 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
     /// <summary>フォルダの内容を入れ替えている間かどうか。</summary>
     private bool _isLoadingFolder;
-
-    /// <summary>直前のクリックでフォルダを開いたかどうか（続く2回目のクリックを無視するため）。</summary>
-    private bool _openedByClick;
 
     /// <summary>選択中の画像。フォルダを選択している場合は null。</summary>
     public ThumbnailItemViewModel? SelectedImage
@@ -198,7 +195,6 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
         PART_ListBox.ItemsSource = _entries;
         PART_ListBox.AddHandler(KeyDownEvent, PART_ListBox_PreviewKeyDown, RoutingStrategies.Tunnel);
-        PART_ListBox.AddHandler(PointerPressedEvent, PART_ListBox_PreviewPointerPressed, RoutingStrategies.Tunnel);
 
         _scrollStopTimer.Tick += OnScrollStopped;
 
@@ -785,33 +781,6 @@ public partial class ThumbnailListView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// フォルダをダブルクリックした場合に、2回目のクリックが移動先のアイテムに効かないようにする。
-    /// </summary>
-    private void PART_ListBox_PreviewPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.ClickCount <= 1)
-            _openedByClick = false;
-        else if (_openedByClick)
-            e.Handled = true;
-    }
-
-    /// <summary>
-    /// クリックでフォルダを開く。
-    /// </summary>
-    private void PART_ListBox_Tapped(object? sender, TappedEventArgs e)
-    {
-        if (_openedByClick || e.KeyModifiers != KeyModifiers.None)
-            return;
-
-        var container = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
-        if (container?.DataContext is not ThumbnailItemViewModel { FolderPath: { } folder })
-            return;
-
-        _openedByClick = true;
-        InvokeFolder(folder);
-    }
-
-    /// <summary>
     /// 入力イベントの処理中に一覧を入れ替えないよう、処理後にフォルダを開く。
     /// </summary>
     private void InvokeFolder(string folder)
@@ -840,18 +809,24 @@ public partial class ThumbnailListView : UserControl, IDisposable
         return layout.Height > text.Bounds.Height + 4;
     }
 
+    /// <summary>
+    /// ダブルクリックでフォルダまたは画像を開く。
+    /// </summary>
     private void PART_ListBox_DoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (_openedByClick)
-            return;
-
         // 余白やスクロールバー上のダブルクリックは無視する
         if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) == null)
             return;
 
         var item = PART_ListBox.SelectedItem as ThumbnailItemViewModel;
-        if (item == null || item.IsFolder)
+        if (item == null)
             return;
+
+        if (item.FolderPath is { } folder)
+        {
+            InvokeFolder(folder);
+            return;
+        }
 
         ItemDoubleClick?.Invoke(this, CreateThumbnailItemEventArgs(item));
     }

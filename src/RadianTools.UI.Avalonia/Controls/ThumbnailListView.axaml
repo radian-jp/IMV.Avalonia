@@ -14,8 +14,7 @@
         DoubleTapped="PART_ListBox_DoubleTapped"
         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
         ScrollViewer.VerticalScrollBarVisibility="Auto"
-        SelectionChanged="PART_ListBox_SelectionChanged"
-        Tapped="PART_ListBox_Tapped">
+        SelectionChanged="PART_ListBox_SelectionChanged">
 
         <ListBox.ItemsPanel>
             <ItemsPanelTemplate>
