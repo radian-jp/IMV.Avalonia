@@ -5,7 +5,7 @@ using RadianTools.UI.Imaging;
 namespace RadianTools.UI.IO;
 
 /// <summary>
-/// PDF のページのように、画像ファイルではなく、描画して画像にする項目
+/// PDF や複数ページの TIFF のページのように、画像ファイルそのものではなく、ファイルの一部から画像を作成する項目
 /// </summary>
 public interface IRenderableFileEntry : IFileEntry
 {
@@ -13,10 +13,10 @@ public interface IRenderableFileEntry : IFileEntry
     string SourcePath { get; }
 
     /// <summary>
-    /// 別スレッドで描画する。
+    /// 別スレッドで画像を作成する。
     /// </summary>
-    /// <param name="maxSize">この範囲に収まる大きさで描画する。null の場合は、画面での表示に適した大きさ</param>
-    /// <returns>描画できない場合と、キャンセルされた場合は null</returns>
+    /// <param name="maxSize">この範囲に収まる大きさにする。null の場合は、元の大きさか、画面での表示に適した大きさ</param>
+    /// <returns>作成できない場合と、キャンセルされた場合は null</returns>
     Task<Bitmap?> RenderAsync(Size? maxSize, CancellationToken token = default);
 }
 

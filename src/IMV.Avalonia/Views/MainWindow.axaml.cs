@@ -494,8 +494,8 @@ public partial class MainWindow : Window
     /// </summary>
     private async void OnFolderInvoked(object? sender, FolderInvokedEventArgs e)
     {
-        // PDF は読み込みに時間がかかることがあるため、別スレッドで読み込んでから開く
-        if (FileSourceFactory.IsPdf(e.FolderPath))
+        // PDF などは読み込みに時間がかかることがあるため、別スレッドで読み込んでから開く
+        if (FileSourceFactory.IsDocument(e.FolderPath))
         {
             await NavigateAsync(() => AddressResolver.ResolvePath(e.FolderPath));
             return;
@@ -534,8 +534,10 @@ public partial class MainWindow : Window
         ResetAddress();
         if (!selected)
             ShowAddressError("一覧に表示できないファイルです");
-        else if (thumbnailList.Items.Count == 0 && FileSourceFactory.IsPdf(target.Folder))
-            ShowAddressError("開けない PDF です（破損しているか、パスワード付きなど）");
+        else if (thumbnailList.Items.Count == 0 && FileSourceFactory.IsDocument(target.Folder))
+            ShowAddressError(FileSourceFactory.IsPdf(target.Folder)
+                ? "開けない PDF です（破損しているか、パスワード付きなど）"
+                : "開けない画像です（破損しているなど）");
 
         // ツリーの読み込みには時間がかかることがあるため、一覧を開いた後に選択を合わせる
         var treeTask = entry?.TreePath == null

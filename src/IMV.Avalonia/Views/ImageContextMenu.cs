@@ -54,7 +54,7 @@ public class ImageContextMenu : ContextMenu
 
         try
         {
-            // PDF のページは元の PDF を、実ファイルはそのまま、ZIP内部などはテンポラリに展開して開く
+            // PDF などのページは元のファイルを、実ファイルはそのまま、ZIP内部などはテンポラリに展開して開く
             var path = entry switch
             {
                 IRenderableFileEntry page => page.SourcePath,

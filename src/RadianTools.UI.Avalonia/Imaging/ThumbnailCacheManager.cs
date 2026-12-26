@@ -5,7 +5,7 @@ namespace RadianTools.UI.Imaging;
 /// <summary>
 /// キャッシュされているサムネイルの、フォルダごとの集計
 /// </summary>
-/// <param name="Path">元の画像があるフォルダ（ZIPファイルや、その中のフォルダ、PDFファイルの場合もある）</param>
+/// <param name="Path">元の画像があるフォルダ（ZIPファイルや、その中のフォルダ、PDFや複数ページのTIFFの場合もある）</param>
 /// <param name="ImageCount">保存されている画像の数（保存が不要なことだけが記録されているものは含まない）</param>
 /// <param name="Size">保存されている画像の合計サイズ（バイト）</param>
 /// <param name="LastAccessUtc">最後に使った日時</param>
@@ -98,7 +98,7 @@ public static class ThumbnailCacheManager
     }
 
     /// <summary>
-    /// 元のファイルのパスから、フォルダのパスを求める。ZIP内やPDFの区切り文字（/）も \ に揃える。
+    /// 元のファイルのパスから、フォルダのパスを求める。ZIP内やPDFなどの区切り文字（/）も \ に揃える。
     /// </summary>
     private static string GetFolder(string path)
     {

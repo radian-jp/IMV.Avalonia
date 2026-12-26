@@ -5,10 +5,10 @@ namespace IMV.IO;
 /// <summary>
 /// アドレス入力の解決結果
 /// </summary>
-/// <param name="Folder">開くフォルダ（ZIPファイルとPDFファイルも可）</param>
+/// <param name="Folder">開くフォルダ（ZIP、PDF、複数ページのTIFFも可）</param>
 /// <param name="FileName">選択するファイルの名前。フォルダが入力された場合は null</param>
-/// <param name="Pdf">PDFの場合に、先に読み込んだもの。一覧に表示するときに再利用されるよう、参照を保持しておく</param>
-public record AddressTarget(string Folder, string? FileName, PdfDocument? Pdf = null);
+/// <param name="Document">PDFなどの場合に、先に読み込んだもの。一覧に表示するときに再利用されるよう、参照を保持しておく</param>
+public record AddressTarget(string Folder, string? FileName, PagedDocument? Document = null);
 
 /// <summary>
 /// 入力されたアドレスから、開くフォルダと選択するファイルを求める
@@ -48,16 +48,16 @@ public static class AddressResolver
             {
                 path = GetActualPath(path);
 
-                // PDFとZIPファイルはフォルダとして開く
-                if (FileSourceFactory.IsPdf(path))
-                    return new AddressTarget(path, null, TryOpenPdf(path));
+                // ZIP、PDF、複数ページのTIFFは、フォルダとして開く
+                if (FileSourceFactory.IsPdf(path) || (TiffFile.IsTiff(path) && TiffFile.HasMultiplePages(path)))
+                    return new AddressTarget(path, null, TryOpenDocument(path));
 
                 return IsZip(path)
                     ? new AddressTarget(path, null)
                     : new AddressTarget(Path.GetDirectoryName(path)!, Path.GetFileName(path));
             }
 
-            return ResolvePdfPage(path) ?? ResolveInsideZip(path);
+            return ResolveDocumentPage(path) ?? ResolveInsideZip(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
             or NotSupportedException or InvalidDataException)
@@ -111,11 +111,11 @@ public static class AddressResolver
         => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
     /// <returns>開けない場合は null。一覧は空で表示される</returns>
-    private static PdfDocument? TryOpenPdf(string path)
+    private static PagedDocument? TryOpenDocument(string path)
     {
         try
         {
-            return PdfDocument.OpenShared(path);
+            return PagedDocument.OpenShared(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -123,18 +123,18 @@ public static class AddressResolver
         }
     }
 
-    private static AddressTarget? ResolvePdfPage(string path)
+    private static AddressTarget? ResolveDocumentPage(string path)
     {
-        if (Path.GetDirectoryName(path) is not { } parent || !FileSourceFactory.IsPdf(parent) || !File.Exists(parent))
+        if (Path.GetDirectoryName(path) is not { } parent || !FileSourceFactory.IsDocument(parent) || !File.Exists(parent))
             return null;
 
         parent = GetActualPath(parent);
-        var pdf = TryOpenPdf(parent);
+        var document = TryOpenDocument(parent);
         var name = Path.GetFileName(path);
         var exists = FileEnumeratorFactory.Create(parent).Enumerate()
             .Any(x => x.DisplayName.Equals(name, StringComparison.OrdinalIgnoreCase));
 
-        return exists ? new AddressTarget(parent, name, pdf) : null;
+        return exists ? new AddressTarget(parent, name, document) : null;
     }
 
     private static AddressTarget? ResolveInsideZip(string path)

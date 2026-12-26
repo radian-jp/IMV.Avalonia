@@ -80,7 +80,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
         set => SetValue(TextHeightProperty, value);
     }
 
-    /// <summary>表示するフォルダ（ZIPファイルとPDFファイルも可）。</summary>
+    /// <summary>表示するフォルダ（ZIP、PDF、複数ページのTIFFも可）。</summary>
     public string? Folder
     {
         get => GetValue(FolderProperty);
@@ -534,6 +534,30 @@ public partial class ThumbnailListView : UserControl, IDisposable
         PART_ListBox.UpdateLayout();
     }
 
+    private static ThumbnailItemKind GetFolderKind(string folder) => FileSourceFactory.Create(folder).Kind switch
+    {
+        FileSourceKind.ZipArchive => ThumbnailItemKind.Zip,
+        FileSourceKind.Document => ThumbnailItemKind.Pdf,
+        _ => ThumbnailItemKind.Folder
+    };
+
+    /// <summary>
+    /// 複数ページの TIFF かどうかを調べます。調べた結果は <see cref="ThumbnailItemViewModel.Kind"/> に反映します。
+    /// </summary>
+    /// <remarks>一覧を作るときにすべてのファイルを調べると表示が遅くなるため、必要になったときに調べます</remarks>
+    private static async Task<bool> CheckMultiPageAsync(ThumbnailItemViewModel item)
+    {
+        // ZIP 内のものは、ページごとには開けないため対象外
+        if (item.Kind != ThumbnailItemKind.File || item.FileEntry is not DirectoryFileEntry file || !TiffFile.IsTiff(file.DisplayName))
+            return item.Kind == ThumbnailItemKind.MultiPageImage;
+
+        if (!await Task.Run(() => TiffFile.HasMultiplePages(file.LogicalPath)).ConfigureAwait(false))
+            return false;
+
+        await SafeDispatcher.InvokeAsync(() => item.Kind = ThumbnailItemKind.MultiPageImage);
+        return true;
+    }
+
     private void LoadEntries()
     {
         _items.Clear();
@@ -548,7 +572,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
             .OrderBy(x => Path.GetFileName(x), NaturalStringComparer.Shared);
 
         foreach (var folder in folders)
-            _entries.Add(new ThumbnailItemViewModel { FolderPath = folder });
+            _entries.Add(new ThumbnailItemViewModel { FolderPath = folder, Kind = GetFolderKind(folder) });
         _folderCount = _entries.Count;
 
         var files = enumerator
@@ -606,8 +630,8 @@ public partial class ThumbnailListView : UserControl, IDisposable
     private IFileEntry? FindImageDirectlyUnder(IFileEnumerator enumerator)
     {
         // サムネイルがキャッシュにある場合もあるため、PDF はまだ開かない
-        if (enumerator is PdfFileEnumerator pdf)
-            return pdf.GetFirstPage();
+        if (enumerator is DocumentFileEnumerator document)
+            return document.GetFirstPage();
 
         return enumerator.Enumerate()
             .Where(ImageFactory.CanCreate)
@@ -706,6 +730,8 @@ public partial class ThumbnailListView : UserControl, IDisposable
                 if (_disposed || token.IsCancellationRequested || version != _loadVersion)
                     return;
 
+                await CheckMultiPageAsync(item).ConfigureAwait(false);
+
                 var entry = item.FolderPath is { } folder
                     ? await Task.Run(() => FindFirstImage(folder, token), token).ConfigureAwait(false)
                     : item.FileEntry;
@@ -736,7 +762,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
                 if (_disposed || token.IsCancellationRequested || version != _loadVersion)
                     return;
 
-                // 開けない PDF は、表示するたびに読み込み直さない
+                // 開けない PDF などは、表示するたびに読み込み直さない
                 if (thumbnail == null && entry is IRenderableFileEntry)
                     item.HasNoThumbnail = true;
 
@@ -891,6 +917,14 @@ public partial class ThumbnailListView : UserControl, IDisposable
             return;
         }
 
+        if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.Enter &&
+            PART_ListBox.SelectedItem is ThumbnailItemViewModel { Kind: ThumbnailItemKind.MultiPageImage, FileEntry: { } file })
+        {
+            e.Handled = true;
+            InvokeFolder(file.LogicalPath);
+            return;
+        }
+
         if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.PageUp or Key.PageDown))
             return;
 
@@ -941,9 +975,9 @@ public partial class ThumbnailListView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// ダブルクリックでフォルダまたは画像を開く。
+    /// ダブルクリックでフォルダまたは画像を開く。複数ページの TIFF は、フォルダとして開く。
     /// </summary>
-    private void PART_ListBox_DoubleTapped(object? sender, TappedEventArgs e)
+    private async void PART_ListBox_DoubleTapped(object? sender, TappedEventArgs e)
     {
         // 余白やスクロールバー上のダブルクリックは無視する
         if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) == null)
@@ -959,6 +993,16 @@ public partial class ThumbnailListView : UserControl, IDisposable
             return;
         }
 
+        if (await CheckMultiPageAsync(item))
+        {
+            InvokeFolder(item.FileEntry!.LogicalPath);
+            return;
+        }
+
+        // 調べている間に、別のフォルダに移動した場合
+        if (_disposed || !_items.Contains(item))
+            return;
+
         ItemDoubleClick?.Invoke(this, CreateThumbnailItemEventArgs(item));
     }
 }
@@ -968,7 +1012,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
 /// </summary>
 public class FolderInvokedEventArgs(string folderPath) : EventArgs
 {
-    /// <summary>開くフォルダ（ZIPファイルとPDFファイルも可）のフルパス。</summary>
+    /// <summary>開くフォルダ（ZIP、PDF、複数ページのTIFFも可）のフルパス。</summary>
     public string FolderPath { get; } = folderPath;
 }
 

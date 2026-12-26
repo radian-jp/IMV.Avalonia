@@ -9,7 +9,9 @@ public enum FileSourceKind
     Directory,
     ZipArchive,
     ZipArchiveDirectory,
-    PdfDocument
+
+    /// <summary>PDF や、複数ページの TIFF</summary>
+    Document
 }
 
 public interface IFileEntry
@@ -18,7 +20,7 @@ public interface IFileEntry
     string LogicalPath { get; }
     long Length { get; }
 
-    /// <summary>更新日時。ZIP内やPDFのページの場合は、ZIPやPDFのファイルの更新日時</summary>
+    /// <summary>更新日時。ZIP内や、PDFなどのページの場合は、元のファイルの更新日時</summary>
     DateTime LastWriteTimeUtc { get; }
 
     Task<Stream> OpenReadAsync(CancellationToken token = default);

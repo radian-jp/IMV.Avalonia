@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace RadianTools.UI.Imaging;
 
-internal static partial class RsImage
+internal static unsafe partial class RsImage
 {
     [StructLayout(LayoutKind.Sequential)]
     public struct RSIDecodedImage
@@ -26,8 +26,7 @@ internal static partial class RsImage
         AllocationFailure = -4,
         UnsupportedFormat = -5,
         InternalError = -6,
-        FileReadFailure = -7,
-        PasswordRequired = -8,
+        PasswordRequired = -7,
     }
 
     public enum RSIResizeFilter : int
@@ -52,6 +51,38 @@ internal static partial class RsImage
     {
         RGBA = 0,
         BGRA = 1,
+    }
+
+    public enum RSIDocumentFormat : int
+    {
+        /// <summary>1枚の画像（TIFF 以外）</summary>
+        Image = 0,
+        Tiff = 1,
+        Pdf = 2,
+    }
+
+    public enum RSIPageKind : int
+    {
+        /// <summary>画像。大きさの単位はピクセル</summary>
+        Raster = 0,
+
+        /// <summary>任意の大きさで描画できるページ。大きさの単位はポイント（1/72 インチ）</summary>
+        Vector = 1,
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RSIDocumentInfo
+    {
+        public RSIDocumentFormat format;
+        public uint page_count;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RSIPageInfo
+    {
+        public RSIPageKind kind;
+        public float width;
+        public float height;
     }
 
     [LibraryImport("rsimage.dll")]
@@ -82,28 +113,34 @@ internal static partial class RsImage
         ref RSIDecodedImage output
     );
 
-    [LibraryImport("rsimage.dll", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial RSIDecodeResult rsimage_pdf_open(string path, out IntPtr document, out uint page_count);
-
+    /// <param name="data">ファイルの内容。文書を閉じるまで、解放や書き換えをしないこと</param>
     [LibraryImport("rsimage.dll")]
-    public static partial RSIDecodeResult rsimage_pdf_page_size(
-        PdfDocument.PdfHandle document,
-        uint page_index,
-        out float width,
-        out float height
+    public static partial RSIDecodeResult rsimage_document_open(
+        byte* data,
+        nuint size,
+        out IntPtr document,
+        out RSIDocumentInfo info
     );
 
     [LibraryImport("rsimage.dll")]
-    public static partial RSIDecodeResult rsimage_pdf_render_page(
-        PdfDocument.PdfHandle document,
+    public static partial RSIDecodeResult rsimage_document_page_info(
+        PagedDocument.DocumentHandle document,
+        uint page_index,
+        out RSIPageInfo info
+    );
+
+    [LibraryImport("rsimage.dll")]
+    public static partial RSIDecodeResult rsimage_document_decode_page(
+        PagedDocument.DocumentHandle document,
         uint page_index,
         uint max_width,
         uint max_height,
+        RSIResizeFilter filter,
         RSIPixelFormat format,
         IntPtr allocator,
         ref RSIDecodedImage output
     );
 
     [LibraryImport("rsimage.dll")]
-    public static partial void rsimage_pdf_close(IntPtr document);
+    public static partial void rsimage_document_close(IntPtr document);
 }

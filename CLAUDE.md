@@ -11,13 +11,16 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 - `docs`: Web マニュアル（VitePress）。GitHub Actions の「マニュアルの公開」を手動で実行すると公開される。`npm --prefix docs run dev` で表示を確認する。
   画面の説明の枠と番号は `UiImage` で画像に重ねる（書き方は `docs/.vitepress/theme/UiImage.vue` のコメント）
 
-### PDF の扱い
+### PDF と複数ページの TIFF の扱い
 
-- ZIP と同じくフォルダとして開き、各ページを画像の項目（`PdfPageEntry`）として並べる。
-  ページは画像ファイルではないため、`IRenderableFileEntry` として描画する。項目から画像を作る処理では、この場合を分ける
-- 描画は `rsimage.dll`（Rust の hayro）で行う。`PdfDocument` がファイル全体をメモリに読み込む
-- ライセンス文書を作り直すときは、hayro に同梱のフォントなどの分（`hayro-assets-licenses.txt`）も確認する
-- パスワード付きの PDF と、ZIP の中の PDF は対象外
+- ZIP と同じくフォルダとして開き、各ページを画像の項目（`DocumentPageEntry`）として並べる。
+  ページは画像ファイルではないため、`IRenderableFileEntry` として扱う。項目から画像を作る処理では、この場合を分ける
+- TIFF は中身を調べないと複数ページか分からない。一覧の表示を遅らせないよう、サムネイルの読み込み時とダブルクリック時に
+  `TiffFile` で調べる。そのため、一覧では画像の並びのままにし、フォルダツリーには表示しない
+- 展開は rsimage の `rsimage_document_*` で行う。rsimage は、ファイルの読み込みをせず、メモリ上のデータだけを扱う方針。
+  文書を閉じるまで元のデータを参照するため、`PagedDocument` がファイル全体を読み込んで保持する
+- ライセンス文書を作り直すときは、hayro（PDF の描画に使用）に同梱のフォントなどの分（`hayro-assets-licenses.txt`）も確認する
+- パスワード付きの PDF と、ZIP の中の PDF は対象外。ZIP の中の TIFF は最初のページだけを表示する
 
 ### 実行時に作られるファイル
 

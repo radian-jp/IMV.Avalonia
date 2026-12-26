@@ -17,6 +17,14 @@ public class ThumbnailItemViewModel : ViewModelBase
 
     public bool IsFolder => FolderPath != null;
 
+    /// <summary>種類。TIFF が複数ページかどうかは、サムネイルを読み込むときに分かる。</summary>
+    public ThumbnailItemKind Kind
+    {
+        get => _kind;
+        set => SetProperty(ref _kind, value);
+    }
+    private ThumbnailItemKind _kind;
+
     /// <summary>画像のないフォルダなど、サムネイルを作れないことが分かっているかどうか。</summary>
     public bool HasNoThumbnail { get; set; }
 
