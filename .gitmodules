@@ -1,0 +1,3 @@
+[submodule "external/rsimage"]
+	path = external/rsimage
+	url = https://github.com/radian-jp/rsimage.git

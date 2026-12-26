@@ -1,2 +1,109 @@
 # IMV.Avalonia
 Simple Explorer-like image viewer
+
+エクスプローラー風の画像ビューアです。WPF 版の [IMV](https://github.com/radian-jp/IMV) を Avalonia に移植したもので、Windows（x64）専用です。
+
+## ビルド
+
+Visual Studio（「.NET デスクトップ開発」ワークロード）、または .NET 10 SDK 以降が必要です。
+
+```powershell
+winget install --id Microsoft.DotNet.SDK.10 -e
+winget install --id Git.Git -e
+```
+
+ソースを取得してビルドします。コマンドはすべて PowerShell で実行します。
+
+```powershell
+git clone https://github.com/radian-jp/IMV.Avalonia.git
+cd IMV.Avalonia
+dotnet build IMV.Avalonia.slnx -p:Platform=x64
+```
+
+Visual Studio では `IMV.Avalonia.slnx` を開き、プラットフォームを `x64` にしてビルドします。
+
+画像デコード用の DLL（`rsimage.dll`、`dav1d.dll`）は、ビルド済みのものを `src/RadianTools.UI.Avalonia` に含めています。アプリをビルドするだけなら、以下の環境は必要ありません。
+
+## 画像デコード用 DLL の更新
+
+`rsimage.dll` は、サブモジュール `external/rsimage` の [rsimage](https://github.com/radian-jp/rsimage)（Rust 製）からビルドします。更新する場合だけ、次の環境を用意します。
+
+### 1. Visual Studio
+
+Visual Studio のインストーラーで、「C++ によるデスクトップ開発」ワークロードを入れます（Rust と libjpeg-turbo のビルドに使用）。
+
+### 2. コマンドラインツール
+
+| ツール | 用途 |
+|---|---|
+| Rust（1.88 以降） | rsimage のビルド |
+| CMake、NASM | libjpeg-turbo のビルド |
+| pkg-config | dav1d の検出 |
+
+```powershell
+winget install --id Rustlang.Rustup -e
+winget install --id Kitware.CMake -e
+winget install --id NASM.NASM -e
+winget install --id bloodrock.pkg-config-lite -e
+```
+
+インストール後、PowerShell を開き直してから、Rust のビルドターゲットを追加します。
+
+```powershell
+rustup target add x86_64-pc-windows-msvc
+```
+
+### 3. dav1d（AVIF のデコードに使用）
+
+vcpkg でインストールします。`C:\vcpkg` は任意の場所に変更できます。
+
+```powershell
+git clone https://github.com/microsoft/vcpkg.git C:\vcpkg
+C:\vcpkg\bootstrap-vcpkg.bat
+C:\vcpkg\vcpkg.exe install dav1d:x64-windows
+```
+
+pkg-config が dav1d を見つけられるように、環境変数を設定します。
+
+```powershell
+[Environment]::SetEnvironmentVariable("PKG_CONFIG_PATH", "C:\vcpkg\installed\x64-windows\lib\pkgconfig", "User")
+```
+
+設定後、PowerShell を開き直し、次のコマンドでバージョンが表示されることを確認します。
+
+```powershell
+pkg-config --modversion dav1d
+```
+
+### 4. DLL の更新
+
+rsimage を最新版にする場合は、先にサブモジュールを更新します。今の版のままビルドし直す場合は不要です。
+
+```powershell
+git submodule update --init --remote external/rsimage
+```
+
+バッチファイルを実行します。エクスプローラーからダブルクリックしても実行できます。
+
+```powershell
+.\src\RadianTools.UI.Avalonia\update_dll.bat
+```
+
+rsimage をビルドし、`rsimage.dll` と、vcpkg の `dav1d.dll` を `src/RadianTools.UI.Avalonia` にコピーします。サブモジュールが未取得の場合は、自動で取得します。初回は数分かかります。
+
+更新後はアプリをビルドして動作を確認し、2つの DLL と `external/rsimage` の変更をまとめてコミットします。
+
+### うまくいかないとき
+
+| 症状 | 対処 |
+|---|---|
+| `cargo was not found` | Rust をインストールし、PowerShell を開き直す |
+| `pkg-config was not found` | pkg-config をインストールし、PowerShell を開き直す |
+| `dav1d was not found` | `pkg-config --modversion dav1d` の結果と、環境変数 `PKG_CONFIG_PATH` を確認する |
+| `turbojpeg-sys` のビルドに失敗する | NASM と CMake が入っているか確認する。それでも失敗する場合は、環境変数 `CMAKE_GENERATOR` に `NMake Makefiles` を設定する |
+
+## ライセンス
+
+[Unlicense](LICENSE)
+
+使用しているサードパーティ製ソフトウェアのライセンスは、[third-party-licenses](src/IMV.Avalonia/third-party-licenses/README.md) を参照してください。
