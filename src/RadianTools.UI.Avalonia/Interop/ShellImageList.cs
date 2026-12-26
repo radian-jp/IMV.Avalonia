@@ -11,7 +11,6 @@ public class ShellImageList
     private readonly Dictionary<int, object> _cache = new();
 
     private ComPtr<IImageList> _pImageList;
-    public IntPtr Pointer { get; }
 
     private Converter _converter;
 

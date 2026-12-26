@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace RadianTools.UI.Common;
+﻿namespace RadianTools.UI.Common;
 
 /// <summary>
 /// フォルダを表現するための共通インターフェース。

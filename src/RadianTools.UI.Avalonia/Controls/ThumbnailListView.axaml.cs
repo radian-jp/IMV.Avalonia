@@ -537,10 +537,6 @@ public partial class ThumbnailListView : UserControl, IDisposable
         _entries.Clear();
         _folderCount = 0;
 
-        //// フォルダが無効または存在しない場合は終了
-        //if (string.IsNullOrWhiteSpace(Folder) || !Directory.Exists(Folder))
-        //    return;
-
         // フォルダ内のファイルを走査
         var enumerator = FileEnumeratorFactory.Create(Folder);
 

@@ -1,6 +1,4 @@
-﻿using System.IO;
-
-namespace RadianTools.UI.Common;
+﻿namespace RadianTools.UI.Common;
 
 /// <summary>
 /// <see cref="IFolderItem"/> に関する拡張メソッド群。

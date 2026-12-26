@@ -32,7 +32,6 @@ public class SafePIDL : IDisposable, IEquatable<SafePIDL>
     public string FilePath { get; }
     public string DisplayName { get; }
     public bool IsFolder { get; }
-    public bool IsFileSystem { get; }
     public bool HasSubFolder { get; }
     public int IconIndex { get; }
 
@@ -75,7 +74,6 @@ public class SafePIDL : IDisposable, IEquatable<SafePIDL>
         _Value = pidl;
         _mustNotFree = mustNotFree;
         FilePath = GetFilePath();
-        IsFileSystem = !string.IsNullOrEmpty(FilePath);
         DisplayName = string.Empty;
 
         if (IsNull)

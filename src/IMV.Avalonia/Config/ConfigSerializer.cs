@@ -1,7 +1,4 @@
 ﻿using System.Reflection;
-using System.Text;
-using System;
-using System.IO;
 
 namespace IMV.Config;
 
@@ -12,38 +9,15 @@ namespace IMV.Config;
 public abstract class ConfigSerializer<T>
     where T : new()
 {
-    public Encoding Encoding { get; }
     public string FilePath { get; }
 
     /// <summary>
     /// コンストラクタ
     /// </summary>
     /// <param name="filePath">設定ファイルのファイルパス</param>
-    public ConfigSerializer(string filePath) : this(filePath, Encoding.UTF8) { }
-
-    /// <summary>
-    /// コンストラクタ
-    /// </summary>
-    /// <param name="filePath">設定ファイルのファイルパス</param>
-    /// <param name="encoding">設定ファイルのエンコーディング</param>
-    public ConfigSerializer(string filePath, Encoding encoding)
+    public ConfigSerializer(string filePath)
     {
         FilePath = filePath;
-        Encoding = encoding;
-    }
-
-    /// <summary>
-    /// エントリポイントアセンブリのCompany, Productから保存先ディレクトリを取得する。
-    /// </summary>
-    /// <returns>保存先ディレクトリのパス</returns>
-    public static string GetPrivateDocumentDir()
-    {
-        var asm = Assembly.GetEntryAssembly()!;
-        return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            asm.Company(),
-            asm.Product()
-            );
     }
 
     /// <summary>

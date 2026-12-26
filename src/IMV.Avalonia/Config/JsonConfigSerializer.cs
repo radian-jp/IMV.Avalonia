@@ -1,7 +1,5 @@
-﻿using System.Text;
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using System.IO;
 
 namespace IMV.Config;
 
@@ -15,22 +13,6 @@ public class JsonConfigSerializer<T> : ConfigSerializer<T>
     /// </summary>
     /// <param name="typeInfo">ソース生成された型情報（NativeAOT ではリフレクションによる変換を使えないため）</param>
     public JsonConfigSerializer(JsonTypeInfo<T> typeInfo) : base(GetPrivateDocumentFileName(".config.json"))
-    {
-        _typeInfo = typeInfo;
-    }
-
-    /// <summary>
-    /// <inheritdoc/>
-    /// </summary>
-    public JsonConfigSerializer(JsonTypeInfo<T> typeInfo, string filePath) : base(filePath)
-    {
-        _typeInfo = typeInfo;
-    }
-
-    /// <summary>
-    /// <inheritdoc/>
-    /// </summary>
-    public JsonConfigSerializer(JsonTypeInfo<T> typeInfo, string filePath, Encoding encoding) : base(filePath, encoding)
     {
         _typeInfo = typeInfo;
     }

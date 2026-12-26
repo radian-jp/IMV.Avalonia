@@ -25,8 +25,6 @@ public sealed class TempFileManager
         Directory.CreateDirectory(_root);
     }
 
-    public string RootDirectory => _root;
-
     public async Task<string> CreateFromEntryAsync(
         IFileEntry entry,
         CancellationToken token = default)

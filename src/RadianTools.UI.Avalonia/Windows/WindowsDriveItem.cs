@@ -2,7 +2,6 @@ using Avalonia.Threading;
 using RadianTools.UI.Common;
 using RadianTools.UI.Interop;
 using System.ComponentModel;
-using System.IO;
 using System.Runtime.InteropServices;
 
 namespace RadianTools.UI.Windows;

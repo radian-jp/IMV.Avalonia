@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Media.Imaging;
 using System.Diagnostics.CodeAnalysis;
-using System.IO;
 
 namespace RadianTools.UI.Imaging;
 
