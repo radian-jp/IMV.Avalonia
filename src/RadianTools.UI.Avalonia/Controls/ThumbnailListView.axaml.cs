@@ -13,7 +13,6 @@ using RadianTools.UI.ViewModels;
 using RadianTools.UI.Interop;
 using RadianTools.UI.IO;
 using RadianTools.UI.Logging;
-using RadianTools.UI.Storage;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 
@@ -250,7 +249,6 @@ public partial class ThumbnailListView : UserControl, IDisposable
     private async Task ReloadFolderAsync()
     {
         CancelLoading(null);
-        UpdateSemaphore();
         ResetScrollToTop();
         LoadFolder();
 
@@ -766,7 +764,6 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
     /// <summary>
     /// Semaphore のスレッド数を更新します。
-    /// フォルダが光学ドライブかHDD 場合は1、その他は <see cref="LoadThreads"/> を使用します。
     /// </summary>
     private void UpdateSemaphore()
     {
@@ -783,16 +780,6 @@ public partial class ThumbnailListView : UserControl, IDisposable
         var threads = Math.Min(
             LoadThreads,
             Environment.ProcessorCount);
-
-        if (!string.IsNullOrEmpty(Folder))
-        {
-            var diskInfo = DiskAnalyzer.GetDiskInfoFromPath(Folder);
-            if (diskInfo.IsOptical ||
-                diskInfo.StorageMediaType == StorageMediaType.HDD)
-            {
-                threads = 1;
-            }
-        }
 
         return _semaphoreCache.GetOrAdd(
             threads,

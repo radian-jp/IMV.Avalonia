@@ -10,7 +10,6 @@
 | LibVLCSharp | 3.10.2 | LGPL-2.1-or-later | LibVLCSharp_license.txt |
 | MicroCom.Runtime | 0.11.7 | MIT | MicroCom_license.txt |
 | SkiaSharp | 3.119.4 | MIT | SkiaSharp_license.txt, SkiaSharp_THIRD-PARTY-NOTICES.txt |
-| System.Management | 11.0.1 | MIT | System.Management_license.txt |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | Tmds.DBus.Protocol_license.txt |
 | dav1d | - | BSD-2-Clause | dav1d_license.txt |
 | libjpeg-turbo | - | BSD 系 | libjpeg-turbo-license.md |
