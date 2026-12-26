@@ -25,34 +25,6 @@ Windows 用の画像・動画ビューアーです。フォルダツリーとサ
 | 動画 | mp4、avi、wmv、mov、mpeg、mpg |
 | 圧縮ファイル | zip |
 
-## 設定ファイル
-
-設定は `ドキュメント\RadianTools\IMV\IMV.config.json` に保存されます。設定画面で変更できますが、ファイルを直接編集する場合の、サムネイル関連の項目名は次のとおりです。
-
-```json
-"ThumbnailLoadThreads": 0,
-"ThumbnailCacheInfo": {
-  "Enabled": true,
-  "Folder": "",
-  "RetentionDays": 30,
-  "MaxSizeMB": 1024,
-  "Quality": 85,
-  "SkipThresholdMs": 5
-},
-"ThumbnailCacheOnExit": "Wait",
-```
-
-| 設定 | 内容 |
-|---|---|
-| `ThumbnailLoadThreads` | サムネイルを同時に読み込むスレッド数（`0` は自動で、論理プロセッサ数の半分） |
-| `Enabled` | キャッシュを使うかどうか |
-| `Folder` | 保存先のフォルダー。空の場合は `%LOCALAPPDATA%\RadianTools\IMV` |
-| `RetentionDays` | 最後に使ってから保存しておく日数（`0` は無期限） |
-| `MaxSizeMB` | 最大サイズ（MB）。超えると、使った日時が古いものから削除（`0` は無制限） |
-| `Quality` | 画質（1～100） |
-| `SkipThresholdMs` | 元の画像からこの時間（ミリ秒）未満で作成できたサムネイルは保存せず、保存が不要なことだけを記録（`0` はすべて保存） |
-| `ThumbnailCacheOnExit` | 終了時に登録が終わっていない場合の動作。`"Wait"` は完了を待ち、`"Discard"` は残りを破棄 |
-
 ## ビルド
 
 Visual Studio（「.NET デスクトップ開発」ワークロード）、または .NET 10 SDK 以降が必要です。

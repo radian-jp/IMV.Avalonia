@@ -20,7 +20,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 | ZIP 内のファイルの一時展開 | `%TEMP%\IMV_TempFiles\<プロセス ID>` | `TempFileManager` |
 
 - 設定: JSON。アドレス欄の履歴も含む。フォルダ名とファイル名は、csproj の `Company` と `Product` から決まる。
-  項目の説明は `IMVConfig` のコメント、キャッシュ関連の項目は README.md を参照
+  項目の説明は `IMVConfig` と `ThumbnailCacheInfo` のコメントを参照
 - キャッシュ: SQLite（WAL のため、使用中は `-wal` と `-shm` もできる）。画像は WebP で保存する。
   テーブルの構造を変えるときは `ThumbnailFactory` の `SchemaVersion` を上げる。古いキャッシュは破棄され、作り直される
 - 一時展開: アプリの終了時に削除する
