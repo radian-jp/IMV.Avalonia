@@ -5,6 +5,8 @@
 基本機能は、けんじ氏作成のフリーソフト [Leeyes](http://www3.tokai.or.jp/boxes/leeyes/) を参考にしていますが、
 自分の欲しい機能のみ実装するつもりで、フル機能のカバーまでは目指しません。
 
+<img width="1756" height="1095" alt="imv" src="https://github.com/user-attachments/assets/759fbc9f-7a33-4a79-a780-fff8460a7bb7" />
+
 ## 対応画像形式
 jpeg, png, gif(アニメーション表示もOK), bmp, tif, webp, dds, avif
 
