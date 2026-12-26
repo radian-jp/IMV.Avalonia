@@ -10,27 +10,128 @@
     x:DataType="vm:MainWindowViewModel"
     Icon="/icon/imv.ico">
 
+    <Window.Styles>
+        <Style Selector="Button.toolButton">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.toolButton:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.toolButton PathIcon">
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+        </Style>
+    </Window.Styles>
+
     <DockPanel>
 
         <!--  上: アドレス入力  -->
         <Grid
             Margin="4"
-            ColumnDefinitions="*,Auto"
+            ColumnDefinitions="Auto,*,Auto,Auto"
             DockPanel.Dock="Top">
+            <StackPanel
+                Grid.Column="0"
+                Margin="0,0,4,0"
+                Orientation="Horizontal">
+                <Button
+                    x:Name="backButton"
+                    Classes="toolButton"
+                    Click="OnBackClick"
+                    IsEnabled="False"
+                    ToolTip.Tip="戻る">
+                    <PathIcon Data="M20,11 H7.83 L13.42,5.41 L12,4 L4,12 L12,20 L13.41,18.59 L7.83,13 H20 Z" />
+                </Button>
+                <Button
+                    x:Name="forwardButton"
+                    Classes="toolButton"
+                    Click="OnForwardClick"
+                    IsEnabled="False"
+                    ToolTip.Tip="進む">
+                    <PathIcon Data="M4,11 H16.17 L10.58,5.41 L12,4 L20,12 L12,20 L10.59,18.59 L16.17,13 H4 Z" />
+                </Button>
+                <Button
+                    x:Name="upButton"
+                    Classes="toolButton"
+                    Click="OnUpClick"
+                    IsEnabled="False"
+                    ToolTip.Tip="一つ上のフォルダへ">
+                    <PathIcon Data="M11,20 V7.83 L5.41,13.42 L4,12 L12,4 L20,12 L18.59,13.41 L13,7.83 V20 Z" />
+                </Button>
+            </StackPanel>
             <TextBox
                 x:Name="addressBox"
-                Grid.Column="0"
+                Grid.Column="1"
                 MinHeight="28"
                 Padding="8,4"
                 VerticalContentAlignment="Center"
-                PlaceholderText="フォルダまたはファイルのパスを入力して Enter" />
+                PlaceholderText="フォルダまたはファイルのパスを入力して Enter">
+                <TextBox.InnerRightContent>
+                    <Button
+                        x:Name="historyButton"
+                        Classes="toolButton"
+                        Click="OnHistoryClick"
+                        Cursor="Arrow"
+                        Focusable="False"
+                        ToolTip.Tip="フォルダの履歴">
+                        <PathIcon
+                            Width="10"
+                            Height="6"
+                            Data="M0,0 L5,5 L10,0 L11,1 L5,7 L-1,1 Z" />
+                    </Button>
+                </TextBox.InnerRightContent>
+            </TextBox>
+            <!--  履歴の一覧  -->
+            <Popup
+                x:Name="historyPopup"
+                Grid.Column="1"
+                IsLightDismissEnabled="True"
+                Placement="BottomEdgeAlignedLeft"
+                PlacementTarget="{Binding #addressBox}">
+                <Border
+                    Width="{Binding #addressBox.Bounds.Width}"
+                    Background="#2B2B2B"
+                    BorderBrush="#555555"
+                    BorderThickness="1">
+                    <ListBox
+                        x:Name="historyList"
+                        MaxHeight="480"
+                        Background="Transparent">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="Padding" Value="8,4" />
+                            </Style>
+                        </ListBox.Styles>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </Popup>
             <TextBlock
                 x:Name="addressError"
-                Grid.Column="1"
+                Grid.Column="2"
                 Margin="8,0,4,0"
                 VerticalAlignment="Center"
                 Foreground="#FF9A9A"
                 IsVisible="False" />
+            <Button
+                x:Name="clearHistoryButton"
+                Grid.Column="3"
+                Margin="4,0,0,0"
+                Classes="toolButton"
+                Click="OnClearHistoryClick"
+                IsEnabled="False"
+                ToolTip.Tip="アドレス履歴を削除">
+                <PathIcon Data="M6,19 C6,20.1 6.9,21 8,21 H16 C17.1,21 18,20.1 18,19 V7 H6 Z M19,4 H15.5 L14.5,3 H9.5 L8.5,4 H5 V6 H19 Z" />
+            </Button>
         </Grid>
 
         <Grid x:Name="rootGrid" ColumnDefinitions="250,5,*">

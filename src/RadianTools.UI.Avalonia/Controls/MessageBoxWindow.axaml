@@ -1,0 +1,275 @@
+
+<Window
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="RadianTools.UI.Controls.MessageBoxWindow"
+    Classes="message-box"
+    Title="メッセージボックス"
+    Width="420"
+    MinWidth="360"
+    MaxWidth="600"
+    MinHeight="140"
+    MaxHeight="500"
+    SizeToContent="Height"
+    WindowStartupLocation="CenterOwner"
+    CanResize="False"
+    WindowDecorations="None"
+    Background="Transparent"
+    FontSize="14"
+    KeyDown="OnKeyDown"
+    Opened="OnOpened">
+
+    <Window.Styles>
+
+        <!-- 共通タイル -->
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="Black"/>
+        </Style>
+
+        <Style Selector="Button">
+            <Setter Property="FontFamily" Value="Yu Gothic UI"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="MinWidth" Value="80"/>
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="Black"/>
+        </Style>
+
+        <Style Selector="Button:focus /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="#2563EB"/>
+            <Setter Property="Background" Value="#FFF8DC"/>
+            <Setter Property="Foreground" Value="Black"/>
+        </Style>
+
+        <Style Selector="Button:pointerover /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="#2563EB"/>
+            <Setter Property="Foreground" Value="Black"/>
+        </Style>
+
+        <!-- 閉じるボタン -->
+        <Style Selector="Button.button-close">
+            <Setter Property="MinWidth" Value="46"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.button-close:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#E81123"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Button.button-close:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="#C50F1F"/>
+        </Style>
+
+        <!-- ダイアログ共通 -->
+        <Style Selector="Border.dialog-border">
+            <Setter Property="Background" Value="#F5F5F5"/>
+            <Setter Property="BorderBrush" Value="#B8B8B8"/>
+        </Style>
+
+        <Style Selector="Grid.title-bar">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+
+        <Style Selector="TextBlock.title-text">
+            <Setter Property="Foreground" Value="Black"/>
+        </Style>
+
+        <Style Selector="TextBlock.message-icon">
+            <Setter Property="Foreground" Value="#555555"/>
+        </Style>
+
+        <!-- 色スタイル none -->
+        <Style Selector="Window.none Button.button-close">
+            <Setter Property="Foreground" Value="Black"/>
+        </Style>
+        <Style Selector="Window.none Border.dialog-border">
+            <Setter Property="Background" Value="#F5F5F5"/>
+            <Setter Property="BorderBrush" Value="#B8B8B8"/>
+        </Style>
+        <Style Selector="Window.none Grid.title-bar">
+            <Setter Property="Background" Value="#555555"/>
+        </Style>
+        <Style Selector="Window.none TextBlock.title-text">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Window.none TextBlock.message-icon">
+            <Setter Property="Foreground" Value="#555555"/>
+        </Style>
+
+        <!-- 色スタイル warning -->
+        <Style Selector="Window.warning Button.button-close">
+            <Setter Property="Foreground" Value="#FFF9E8"/>
+        </Style>
+        <Style Selector="Window.warning Border.dialog-border">
+            <Setter Property="Background" Value="#FFF9E8"/>
+            <Setter Property="BorderBrush" Value="#E5C77A"/>
+        </Style>
+        <Style Selector="Window.warning Grid.title-bar">
+            <Setter Property="Background" Value="#B7791F"/>
+        </Style>
+        <Style Selector="Window.warning TextBlock.title-text">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Window.warning TextBlock.message-icon">
+            <Setter Property="Foreground" Value="#B7791F"/>
+        </Style>
+
+        <!-- 色スタイル error -->
+        <Style Selector="Window.error Button.button-close">
+            <Setter Property="Foreground" Value="#FFF9E8"/>
+        </Style>
+        <Style Selector="Window.error Border.dialog-border">
+            <Setter Property="Background" Value="#FFF0F2"/>
+            <Setter Property="BorderBrush" Value="#E6A0AA"/>
+        </Style>
+        <Style Selector="Window.error Grid.title-bar">
+            <Setter Property="Background" Value="#C0445A"/>
+        </Style>
+        <Style Selector="Window.error TextBlock.title-text">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Window.error TextBlock.message-icon">
+            <Setter Property="Foreground" Value="#C0445A"/>
+        </Style>
+
+        <!-- 色スタイル information -->
+        <Style Selector="Window.information Button.button-close">
+            <Setter Property="Foreground" Value="#FFF9E8"/>
+        </Style>
+        <Style Selector="Window.information Border.dialog-border">
+            <Setter Property="Background" Value="#EDF8FF"/>
+            <Setter Property="BorderBrush" Value="#91C9E8"/>
+        </Style>
+        <Style Selector="Window.information Grid.title-bar">
+            <Setter Property="Background" Value="#2476A8"/>
+        </Style>
+        <Style Selector="Window.information TextBlock.title-text">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Window.information TextBlock.message-icon">
+            <Setter Property="Foreground" Value="#2476A8"/>
+        </Style>
+
+        <!-- 色スタイル question -->
+        <Style Selector="Window.question Button.button-close">
+            <Setter Property="Foreground" Value="#FFF9E8"/>
+        </Style>
+        <Style Selector="Window.question Border.dialog-border">
+            <Setter Property="Background" Value="#EDFAF2"/>
+            <Setter Property="BorderBrush" Value="#91CBA9"/>
+        </Style>
+        <Style Selector="Window.question Grid.title-bar">
+            <Setter Property="Background" Value="#27805A"/>
+        </Style>
+        <Style Selector="Window.question TextBlock.title-text">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+        </Style>
+        <Style Selector="Window.question TextBlock.message-icon">
+            <Setter Property="Foreground" Value="#27805A"/>
+        </Style>
+
+    </Window.Styles>
+
+    <Border
+        x:Name="DialogBorder"
+        Classes="dialog-border"
+        Grid.RowSpan="2"
+        BorderThickness="1"
+        ClipToBounds="True">
+        
+        <Grid RowDefinitions="36,*">
+
+            <!-- 独自タイトルバー -->
+            <Grid Grid.Row="0"
+                x:Name="TitleBar"
+                Classes="title-bar"
+                ColumnDefinitions="*,46"
+                PointerPressed="TitleBar_PointerPressed">
+
+                <TextBlock
+                    x:Name="TitleText"
+                    Classes="title-text"
+                    Grid.Column="0"
+                    Text="メッセージボックス"
+                    FontFamily="Yu Gothic UI"
+                    FontWeight="SemiBold"
+                    VerticalAlignment="Center"
+                    Margin="12,0"/>
+
+                <Button
+                    x:Name="ButtonClose"
+                    Grid.Column="1"
+                    Classes="button-close"
+                    Content="×"
+                    Click="ButtonClose_Click"/>
+
+            </Grid>
+
+            <!-- メインレイアウト -->
+            <StackPanel Grid.Row="1"
+                        Margin="20"
+                        Spacing="20">
+
+                <!-- メッセージ表示領域 -->
+                <Grid ColumnDefinitions="Auto,*"
+                      ColumnSpacing="16">
+
+                    <TextBlock
+                        x:Name="IconText"
+                        Classes="message-icon"
+                        Grid.Column="0"
+                        Text="ℹ"
+                        FontSize="28"
+                        VerticalAlignment="Top"/>
+
+                    <ScrollViewer
+                        Grid.Column="1"
+                        MaxHeight="350"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled">
+
+                        <TextBlock
+                            x:Name="MessageText"
+                            Text="ここにメッセージが表示されます。デザイン確認用の仮文字列です。"
+                            TextWrapping="Wrap"
+                            VerticalAlignment="Center"
+                            FontFamily="Yu Gothic UI"/>
+
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- ボタン表示領域 -->
+                <StackPanel
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+
+                    <Button
+                        x:Name="Button1"
+                        Classes="message-button"
+                        Content="ボタン1"/>
+
+                    <Button
+                        x:Name="Button2"
+                        Classes="message-button"
+                        Content="ボタン2"/>
+
+                    <Button
+                        x:Name="Button3"
+                        Classes="message-button"
+                        Content="ボタン3"/>
+
+                </StackPanel>
+
+            </StackPanel>
+
+        </Grid>
+
+    </Border>
+
+</Window>
+
+

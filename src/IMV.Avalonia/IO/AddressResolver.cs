@@ -23,10 +23,23 @@ public static class AddressResolver
     {
         try
         {
-            var path = Normalize(input);
-            if (path == null)
-                return null;
+            return Normalize(input) is { } path ? ResolvePath(path) : null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
 
+    /// <summary>
+    /// 完全なパスを解決する。入力文字列と違い、環境変数などの置き換えは行わない。ディスクやネットワークへのアクセスを伴う。
+    /// </summary>
+    /// <param name="path">完全なパス</param>
+    /// <returns>解決結果。見つからない場合は null</returns>
+    public static AddressTarget? ResolvePath(string path)
+    {
+        try
+        {
             if (Directory.Exists(path))
                 return new AddressTarget(path, null);
 

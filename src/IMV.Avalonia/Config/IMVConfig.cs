@@ -11,6 +11,9 @@ public class IMVConfig
     public double TreeColumnWidth { get; set; } = 250;
     public string SelectedTreePath { get; set; } = "";
 
+    /// <summary>アドレス欄のフォルダ履歴の最大件数</summary>
+    public int MaxHistory { get; set; } = 20;
+
     // ImageWindow設定
     public WindowInfo ImageWindowInfo { get; set; } = new WindowInfo();
     public ImageWindowPageMode ImageWindowPageMode { get; set; } = ImageWindowPageMode.DoubleRL;
