@@ -1,0 +1,135 @@
+<Window
+    x:Class="IMV.Views.WindowThumbnailCache"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:IMV.Views"
+    Title="キャッシュ管理"
+    Width="860"
+    Height="600"
+    MinWidth="560"
+    MinHeight="300"
+    CanMinimize="False"
+    Icon="/icon/imv.ico"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner">
+
+    <Window.Styles>
+        <!--  列の幅は、見出しと行で揃える  -->
+        <Style Selector="Grid.row > TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="8,0" />
+        </Style>
+        <Style Selector="Grid.row > TextBlock.number">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style Selector="Grid.row > CheckBox">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="BorderBrush" Value="#383838" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Margin="16,12">
+        <TextBlock
+            x:Name="cacheFolderText"
+            Margin="0,0,0,8"
+            DockPanel.Dock="Top"
+            Foreground="#A0A0A0"
+            TextTrimming="CharacterEllipsis" />
+
+        <Grid
+            Margin="0,12,0,0"
+            ColumnDefinitions="*,Auto,Auto"
+            ColumnSpacing="8"
+            DockPanel.Dock="Bottom">
+            <TextBlock x:Name="summary" VerticalAlignment="Center" />
+            <Button
+                x:Name="deleteButton"
+                Grid.Column="1"
+                Click="OnDeleteClick"
+                Content="キャッシュ削除"
+                IsEnabled="False" />
+            <Button
+                x:Name="closeButton"
+                Grid.Column="2"
+                Click="OnCloseClick"
+                Content="閉じる"
+                IsCancel="True" />
+        </Grid>
+
+        <Border BorderBrush="#505050" BorderThickness="1">
+            <DockPanel>
+                <Border Background="#2B2B2B" DockPanel.Dock="Top">
+                    <!--  右側は、スクロールバーの幅だけ空ける  -->
+                    <Grid
+                        Height="32"
+                        Margin="0,0,16,0"
+                        Classes="row"
+                        ColumnDefinitions="36,*,80,100,140">
+                        <CheckBox
+                            x:Name="selectAll"
+                            Click="OnSelectAllClick"
+                            IsEnabled="False"
+                            ToolTip.Tip="すべて選択" />
+                        <TextBlock Grid.Column="1" Text="フォルダ" />
+                        <TextBlock
+                            Grid.Column="2"
+                            Classes="number"
+                            Text="画像数" />
+                        <TextBlock
+                            Grid.Column="3"
+                            Classes="number"
+                            Text="サイズ" />
+                        <TextBlock Grid.Column="4" Text="最終使用日時" />
+                    </Grid>
+                </Border>
+                <Panel>
+                    <!--  行のどこをクリックしても選択を切り替えられるよう、チェックボックスは行の選択状態を表示するだけにする  -->
+                    <ListBox
+                        x:Name="folderList"
+                        Background="Transparent"
+                        ScrollViewer.VerticalScrollBarVisibility="Visible"
+                        SelectionChanged="OnSelectionChanged"
+                        SelectionMode="Multiple,Toggle">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="views:ThumbnailCacheRow">
+                                <Grid Classes="row" ColumnDefinitions="36,*,80,100,140">
+                                    <CheckBox
+                                        Focusable="False"
+                                        IsChecked="{Binding $parent[ListBoxItem].IsSelected, Mode=OneWay}"
+                                        IsHitTestVisible="False" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{Binding Path}"
+                                        TextTrimming="CharacterEllipsis"
+                                        ToolTip.Tip="{Binding Path}" />
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        Classes="number"
+                                        Text="{Binding ImageCount}" />
+                                    <TextBlock
+                                        Grid.Column="3"
+                                        Classes="number"
+                                        Text="{Binding Size}" />
+                                    <TextBlock Grid.Column="4" Text="{Binding LastAccess}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock
+                        x:Name="message"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Foreground="#A0A0A0" />
+                </Panel>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</Window>

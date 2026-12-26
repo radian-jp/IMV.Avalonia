@@ -3,8 +3,8 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="設定"
-    Width="640"
-    Height="620"
+    Width="900"
+    Height="820"
     MinWidth="600"
     MinHeight="300"
     CanMinimize="False"
@@ -111,7 +111,17 @@
                     <NumericUpDown x:Name="bufferSize" Increment="64" Maximum="65536" Minimum="0" />
                 </Grid>
 
-                <TextBlock Classes="section" Text="サムネイルのキャッシュ" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Classes="section"
+                        Text="サムネイルのキャッシュ" />
+                    <Button
+                        x:Name="manageCacheButton"
+                        Grid.Column="1"
+                        Click="OnManageCacheClick"
+                        Content="キャッシュ管理" />
+                </Grid>
                 <CheckBox x:Name="cacheEnabled" Content="作成したサムネイルを保存して再利用する" />
                 <StackPanel IsEnabled="{Binding #cacheEnabled.IsChecked, FallbackValue=False}" Spacing="12">
                     <StackPanel Spacing="4">

@@ -163,6 +163,10 @@ public partial class WindowConfigs : Window
 
     private void OnCancelClick(object? sender, RoutedEventArgs e) => Close(WindowConfigsResult.Cancel);
 
+    /// <remarks>保存先の欄を変更していても、適用するまでは、使用中の保存先を対象にする</remarks>
+    private async void OnManageCacheClick(object? sender, RoutedEventArgs e)
+        => await new WindowThumbnailCache(_original.GetResolvedThumbnailCacheInfo().Folder).ShowDialog(this);
+
     private async void OnBrowseClick(object? sender, RoutedEventArgs e)
     {
         // 現在の保存先を開く。まだ作成されていない場合は、残っている上の階層を開く

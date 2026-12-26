@@ -70,10 +70,8 @@ public sealed class ThumbnailFactory
         // バックグラウンドで使うため、呼び出し元で書き換えられないように複製しておく
         _info = info with { };
         _maxSize = info.MaxSizeMB * 1024L * 1024;
-        var builder = new SqliteConnectionStringBuilder { DataSource = Path.Combine(_info.Folder, FileName) };
-        _connectionString = builder.ToString();
-        builder.Mode = SqliteOpenMode.ReadWrite;
-        _readConnectionString = builder.ToString();
+        _connectionString = GetConnectionString(_info.Folder, SqliteOpenMode.ReadWriteCreate);
+        _readConnectionString = GetConnectionString(_info.Folder, SqliteOpenMode.ReadWrite);
         _worker = Task.Run(RunAsync);
     }
 
@@ -158,6 +156,36 @@ public sealed class ThumbnailFactory
             }
         }
     }
+
+    /// <summary>
+    /// 保存先にある既存のキャッシュを開く。
+    /// </summary>
+    /// <returns>キャッシュがないか、異なる版の場合は null</returns>
+    /// <exception cref="SqliteException">開けなかった場合</exception>
+    internal static SqliteConnection? OpenExisting(string folder)
+    {
+        if (!File.Exists(Path.Combine(folder, FileName)))
+            return null;
+
+        var connection = new SqliteConnection(GetConnectionString(folder, SqliteOpenMode.ReadWrite));
+        try
+        {
+            connection.Open();
+            if (GetInt64(connection, "PRAGMA user_version") == SchemaVersion)
+                return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+
+        connection.Dispose();
+        return null;
+    }
+
+    private static string GetConnectionString(string folder, SqliteOpenMode mode)
+        => new SqliteConnectionStringBuilder { DataSource = Path.Combine(folder, FileName), Mode = mode }.ToString();
 
     private static IEnumerable<string> GetFiles(string folder)
         => new[] { "", "-wal", "-shm" }.Select(x => Path.Combine(folder, FileName + x));
