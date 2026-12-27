@@ -6,9 +6,9 @@ using System.Text.Json;
 
 namespace IMV.Tests;
 
-/// <summary>設定ファイルの形式。利用者の設定ファイルを読み書きしないよう、文字列との変換だけを確認する</summary>
+/// <summary>設定ファイルの形式。利用者の設定ファイルを読み書きしないよう、ファイルは一時フォルダに作る</summary>
 [TestClass]
-public class ConfigTests
+public class ConfigTests : TestBase
 {
     private static IMVConfig Load(string json) => JsonSerializer.Deserialize(json, IMVConfigJsonContext.ConfigTypeInfo)!;
 
@@ -85,5 +85,57 @@ public class ConfigTests
         Assert.AreEqual(IMVConfig.DefaultThumbnailCacheFolder, Resolve(" "));
         Assert.AreEqual(@"D:\cache\imv", Resolve(@" %IMV_TESTS_CACHE%\imv "));
         Assert.AreEqual(Path.Combine(AppContext.BaseDirectory, "cache"), Resolve("cache"));
+    }
+
+    private JsonConfigSerializer<IMVConfig> CreateSerializer()
+        => new(IMVConfigJsonContext.ConfigTypeInfo, Path.Combine(Folder, "Sub", "test.json"));
+
+    [TestMethod]
+    public void 設定ファイルを保存して読み込む()
+    {
+        var serializer = CreateSerializer();
+        Assert.AreEqual(20, serializer.Load().MaxHistory, "ファイルがない場合は初期設定");
+
+        serializer.Save(new IMVConfig { MaxHistory = 5, LastFolder = new string('a', 1000) });
+        serializer.Save(new IMVConfig { MaxHistory = 6 });
+        Assert.AreEqual(6, serializer.Load().MaxHistory);
+
+        // 途中の状態のファイルを残さない
+        Assert.AreEqual(serializer.FilePath, Directory.GetFiles(Path.GetDirectoryName(serializer.FilePath)!).Single());
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("{ \"MaxHistory\": 3")]
+    [DataRow("{ \"MaxHistory\": \"abc\" }")]
+    [DataRow("\0\0\0\0")]
+    public void 壊れた設定ファイルは別の名前で残す(string content)
+    {
+        var serializer = CreateSerializer();
+        WriteFile(@"Sub\test.json", System.Text.Encoding.UTF8.GetBytes(content));
+
+        Assert.AreEqual(20, serializer.Load().MaxHistory);
+        Assert.IsFalse(File.Exists(serializer.FilePath));
+        Assert.AreEqual(content, File.ReadAllText(serializer.BrokenFilePath));
+
+        // 以後は、普通に保存して使える
+        serializer.Save(new IMVConfig { MaxHistory = 7 });
+        Assert.AreEqual(7, serializer.Load().MaxHistory);
+
+        serializer.DeleteFile();
+        Assert.IsEmpty(Directory.GetFiles(Path.GetDirectoryName(serializer.FilePath)!));
+    }
+
+    [TestMethod]
+    public void 保存に失敗しても元の設定を残す()
+    {
+        var serializer = CreateSerializer();
+        serializer.Save(new IMVConfig { MaxHistory = 5 });
+
+        using (File.Open(serializer.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Throws<Exception>(() => serializer.Save(new IMVConfig { MaxHistory = 6 }));
+
+        Assert.AreEqual(5, serializer.Load().MaxHistory);
+        Assert.HasCount(1, Directory.GetFiles(Path.GetDirectoryName(serializer.FilePath)!));
     }
 }

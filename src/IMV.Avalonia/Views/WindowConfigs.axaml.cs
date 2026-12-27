@@ -112,7 +112,7 @@ public partial class WindowConfigs : Window
     {
         var result = await MessageBoxWindow.ShowOKCancel(
             this,
-            "サムネイルのキャッシュと設定ファイルをすべて削除して、IMV を終了します。よろしいですか？\n\n" +
+            "サムネイルのキャッシュ、設定ファイル、エラーの記録をすべて削除して、IMV を終了します。よろしいですか？\n\n" +
             "削除したファイルは元に戻せません。画像や動画のファイルは削除しません。",
             "全削除して終了",
             MessageBoxDefaultButton.Button2);

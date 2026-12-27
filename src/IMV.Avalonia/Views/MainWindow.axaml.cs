@@ -11,6 +11,7 @@ using IMV.ViewModels;
 using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
 using RadianTools.UI.IO;
+using RadianTools.UI.Logging;
 using RadianTools.UI.ViewModels;
 
 namespace IMV.Views;
@@ -159,7 +160,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// サムネイルのキャッシュと設定ファイルを削除し、設定を保存せずにウィンドウを閉じる。
+    /// サムネイルのキャッシュ、設定ファイル、エラーの記録を削除し、設定を保存せずにウィンドウを閉じる。
     /// </summary>
     private async Task DeleteAllAndCloseAsync()
     {
@@ -188,6 +189,7 @@ public partial class MainWindow : Window
             foreach (var folder in folders)
                 await DeleteAsync(() => ThumbnailFactory.DeleteFilesAsync(folder), errors);
             await DeleteAsync(() => { IMVConfig.Shared.DeleteFile(); return Task.CompletedTask; }, errors);
+            await DeleteAsync(() => { Logger.Shared.DeleteFiles(); return Task.CompletedTask; }, errors);
 
             if (errors.Count > 0)
                 await MessageBoxWindow.ShowError(

@@ -11,6 +11,9 @@ public abstract class ConfigSerializer<T>
 {
     public string FilePath { get; }
 
+    /// <summary>壊れていて読み取れなかった設定ファイルの移動先</summary>
+    public string BrokenFilePath => FilePath + ".broken";
+
     /// <summary>
     /// コンストラクタ
     /// </summary>
@@ -48,12 +51,14 @@ public abstract class ConfigSerializer<T>
     public abstract void Save(T obj);
 
     /// <summary>
-    /// 設定ファイルを削除する。
+    /// 設定ファイルを削除する。壊れていて別の名前で残したものも削除する。
     /// </summary>
     public void DeleteFile()
     {
-        string filePath = FilePath;
-        if (File.Exists(filePath))
-            File.Delete(filePath);
+        foreach (var filePath in new[] { FilePath, BrokenFilePath })
+        {
+            if (File.Exists(filePath))
+                File.Delete(filePath);
+        }
     }
 }

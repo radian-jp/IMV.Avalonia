@@ -32,12 +32,15 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 | 設定 | `ドキュメント\RadianTools\IMV\IMV.config.json` | `IMVConfig`、`JsonConfigSerializer` |
 | サムネイルのキャッシュ | `%LOCALAPPDATA%\RadianTools\IMV\thumbnails.sqlite`（設定で変更可） | `ThumbnailFactory`、`ThumbnailCacheManager` |
 | ZIP 内のファイルの一時展開 | `%TEMP%\IMV_TempFiles\<プロセス ID>` | `TempFileManager` |
+| エラーの記録 | `%LOCALAPPDATA%\RadianTools\IMV\IMV.log` | `Logger`（`Program` で設定） |
 
 - 設定: JSON。アドレス欄の履歴も含む。フォルダ名とファイル名は、csproj の `Company` と `Product` から決まる。
   項目の説明は `IMVConfig` と `ThumbnailCacheInfo` のコメントを参照
+  読み取れない場合は `IMV.config.json.broken` に移し、初期設定で起動する。保存は、別のファイルに書いてから置き換える
 - キャッシュ: SQLite（WAL のため、使用中は `-wal` と `-shm` もできる）。画像は WebP で保存する。
   テーブルの構造を変えるときは `ThumbnailFactory` の `SchemaVersion` を上げる。古いキャッシュは破棄され、作り直される
 - 一時展開: アプリの終了時に削除する
+- エラーの記録: `Info` 以上を書き込む。1MB を超えたら `IMV.old.log` に移すため、2ファイルより増えない
 
 ## 方針
 
@@ -62,7 +65,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 
 - 変更したら `dotnet test tests/IMV.Tests/IMV.Tests.csproj` を実行する。画面を使わずに確認できる処理を変えた場合や、不具合を直した場合は、テストも加える
 - 画面、動画の再生、フォルダツリーは自動テストの対象外なので、実際に動かして確認する
-- テストでは、ファイルを `TestBase.Folder`（一時フォルダ）の中にだけ作る。`IMVConfig.Shared` の読み書きはしない
+- テストでは、ファイルを `TestBase.Folder`（一時フォルダ）の中にだけ作る。`IMVConfig.Shared` の読み書きと、`Logger.Shared.FilePath` の設定はしない
 - NativeAOT で発行した exe でも確認する
 - `IMV.exe` の起動中は DLL をコピーできず、ビルドに失敗する。勝手に終了させず、終了を依頼する
 - 動作確認で、ユーザーの設定ファイルやキャッシュを書き換えない

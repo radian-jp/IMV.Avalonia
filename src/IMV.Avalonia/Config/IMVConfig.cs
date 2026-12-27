@@ -48,6 +48,9 @@ public class IMVConfig
     public static string DefaultThumbnailCacheFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RadianTools", "IMV");
 
+    /// <summary>エラーを記録するファイル</summary>
+    public static string LogFilePath => Path.Combine(DefaultThumbnailCacheFolder, "IMV.log");
+
     /// <summary>保存先を実際のパスにしたキャッシュ設定を取得する。相対パスは、exe のあるフォルダを基準にする</summary>
     public ThumbnailCacheInfo GetResolvedThumbnailCacheInfo()
     {
