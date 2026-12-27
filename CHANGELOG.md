@@ -5,6 +5,7 @@
 ## 未リリース
 
 ### 追加
+- 左のツールバーに、Web マニュアルを開くボタン
 - エラーの内容をファイルに記録（`%LOCALAPPDATA%\RadianTools\IMV\IMV.log`）
 
 ### 修正

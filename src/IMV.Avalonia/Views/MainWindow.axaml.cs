@@ -21,6 +21,8 @@ namespace IMV.Views;
 /// </summary>
 public partial class MainWindow : Window
 {
+    private const string ManualUrl = "https://radian-jp.github.io/IMV.Avalonia/";
+
     private readonly MainWindowViewModel _vm = new();
     private ImageWindow? _imageWindow;
 
@@ -388,6 +390,12 @@ public partial class MainWindow : Window
 
         if (_imageWindow != null)
             await _imageWindow.SetPageModeAsync(config.ImageWindowPageMode);
+    }
+
+    private async void OnManualClick(object? sender, RoutedEventArgs e)
+    {
+        if (!await Launcher.LaunchUriAsync(new Uri(ManualUrl)))
+            await MessageBoxWindow.ShowError(this, $"ブラウザーを開けませんでした。\n\n{ManualUrl}", "マニュアル");
     }
 
     private async void OnAboutClick(object? sender, RoutedEventArgs e) => await new WindowAbout().ShowDialog(this);
