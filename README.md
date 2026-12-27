@@ -59,6 +59,8 @@ dotnet test tests/IMV.Tests/IMV.Tests.csproj
 
 Visual Studio では、「テスト エクスプローラー」から実行します。
 
+画面の操作や、USB メモリなどの機器が必要な項目は、[手動テストの一覧](tests/MANUAL_TESTS.md)に、確認の記録と一緒にまとめています。
+
 ## 配布用の exe を作る（NativeAOT）
 
 .NET のインストールが不要で、起動の速い `IMV.exe` を作れます。Visual Studio のインストーラーで、「C++ によるデスクトップ開発」ワークロードを入れておきます（リンカーを使用）。
@@ -79,7 +81,7 @@ dotnet publish src/IMV.Avalonia/IMV.Avalonia.csproj -c Release -r win-x64 -o pub
 1. `src/IMV.Avalonia/IMV.Avalonia.csproj` の `Version` を上げます。
 2. [CHANGELOG.md](CHANGELOG.md) の「未リリース」を、`## 0.0.6 (2027-01-31)` のように、バージョンと日付に書き換えます。この部分がリリースの説明になります。
 3. `docs` のマニュアルに、前のバージョンからの変更をまとめて反映します。「未リリース」だった内容と、前のタグからの差分（`git diff 0.0.5 -- src` など）を見て、説明と画面の画像を直します。
-4. 自動テストを実行し、発行した exe の動作とマニュアルの表示を確認して、コミットします。
+4. 自動テストを実行し、[手動テストの一覧](tests/MANUAL_TESTS.md)のうち変更に関係する項目を確認します。発行した exe の動作とマニュアルの表示を確認して、コミットします。
 5. バージョンと同じ名前のタグを付け、コミットと一緒にプッシュします。TortoiseGit では、プッシュ画面で「タグを含める」にチェックを入れます。
 
    ```powershell
