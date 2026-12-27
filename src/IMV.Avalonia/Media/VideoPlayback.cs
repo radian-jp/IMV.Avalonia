@@ -15,12 +15,15 @@ namespace IMV.Media;
 /// </summary>
 public sealed class VideoPlayback : IMediaPlayback
 {
-    // LibVLC の音量は知覚に合わせた目盛り。80 で振幅が最大のおよそ半分になる
-    private static int _volume = 80;
+    // 音量ミキサーと同じ目盛り。51 は LibVLC の音量の 80 に当たる
+    private static int _volume = 51;
     private static event Action? VolumeChanged;
 
+    // _volume が、まだ実際の音量（Windows の音量ミキサーと共通）になっていないかどうか。UI スレッドだけで使う
+    private static bool _volumePending = true;
+
     /// <summary>
-    /// 音量（0～100）。すべての動画で共通とし、次に開く動画にも引き継ぐ。
+    /// 音量（0～100。音量ミキサーと同じ目盛り）。すべての動画で共通とし、次に開く動画にも引き継ぐ。音量ミキサーで変更された場合も反映する。
     /// </summary>
     public static int Volume
     {
@@ -28,6 +31,7 @@ public sealed class VideoPlayback : IMediaPlayback
         set
         {
             _volume = Math.Clamp(value, 0, 100);
+            _volumePending = true;
             VolumeChanged?.Invoke();
         }
     }
@@ -111,7 +115,12 @@ public sealed class VideoPlayback : IMediaPlayback
         _lockCallback = OnLock;
         _displayCallback = OnDisplay;
 
-        _player = new MediaPlayer(libVLC) { Volume = Volume };
+        _player = new MediaPlayer(libVLC);
+        _player.VolumeChanged += OnVolumeChanged;
+
+        // 設定済みの場合は、動画を開いていない間に音量ミキサーで変更された音量を残す
+        if (_volumePending)
+            ApplyVolume();
         _player.SetVideoFormatCallbacks(_formatCallback, null);
         _player.SetVideoCallbacks(_lockCallback, null, _displayCallback);
         VolumeChanged += ApplyVolume;
@@ -175,7 +184,44 @@ public sealed class VideoPlayback : IMediaPlayback
         Position = 0;
     }
 
-    private void ApplyVolume() => _player.Volume = _volume;
+    private void ApplyVolume() => _player.Volume = ToVlcVolume(_volume);
+
+    /// <summary>
+    /// LibVLC の音量に変換する。LibVLC は、音量を3乗して音量ミキサーに設定する。
+    /// </summary>
+    internal static int ToVlcVolume(int volume) => (int)Math.Round(Math.Cbrt(volume / 100.0) * 100);
+
+    /// <summary>
+    /// LibVLC から通知された音量（0～1）を、音量ミキサーの目盛りに変換する。
+    /// </summary>
+    internal static int FromVlcVolume(float vlcVolume)
+    {
+        var volume = (int)Math.Round(Math.Pow(Math.Clamp(vlcVolume, 0f, 1f), 3) * 100);
+
+        // Windows の「設定」の音量ミキサーは、0 まで下げてもアプリの音量を 1% で残すため、0 とみなす
+        return volume <= 1 ? 0 : volume;
+    }
+
+    /// <summary>
+    /// 音量ミキサーでの変更を <see cref="Volume"/> に反映する。
+    /// </summary>
+    private static void OnVolumeReported(float vlcVolume)
+    {
+        var difference = Math.Abs(vlcVolume * 100 - ToVlcVolume(_volume));
+        if (_volumePending)
+        {
+            // こちらで変更した音量になるまでは、遅れて届いた変更前の音量なので無視する
+            if (difference < 0.5)
+                _volumePending = false;
+            return;
+        }
+
+        // こちらで変更した音量の通知。LibVLC の音量は整数で、変換し直すとずれることがあるため、元の値を保つ
+        if (difference < 0.02)
+            return;
+
+        _volume = FromVlcVolume(vlcVolume);
+    }
 
     public unsafe void Dispose()
     {
@@ -232,6 +278,16 @@ public sealed class VideoPlayback : IMediaPlayback
     }
 
     #region LibVLC のスレッドで呼ばれるコールバック
+
+    private void OnVolumeChanged(object? sender, MediaPlayerVolumeChangedEventArgs e)
+    {
+        // 音声の出力を閉じるときなどは、負の値になる
+        if (e.Volume < 0)
+            return;
+
+        var volume = e.Volume;
+        Dispatcher.UIThread.Post(() => OnVolumeReported(volume));
+    }
 
     private unsafe uint OnFormat(ref IntPtr opaque, IntPtr chroma, ref uint width, ref uint height, ref uint pitches, ref uint lines)
     {
