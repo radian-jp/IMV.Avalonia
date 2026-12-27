@@ -19,6 +19,12 @@ public sealed class PagedDocument : IDisposable
     private const float MinViewPixels = 2400;
     private const float MaxViewPixels = 6000;
 
+    /// <summary>
+    /// PDF を縮小して表示するときに、描画する大きさの倍率。
+    /// 細い線は 1 ピクセルより細く描かれず、小さく描くと目立ちすぎるため、大きく描いてから縮小する
+    /// </summary>
+    private const int ThumbnailScale = 4;
+
     private static readonly Lock _sharedLock = new();
     private static WeakReference<PagedDocument>? _shared;
 
@@ -87,13 +93,29 @@ public sealed class PagedDocument : IDisposable
     /// <exception cref="InvalidDataException">作成できない場合</exception>
     public Bitmap RenderPage(int index, Size? maxSize)
     {
-        var (width, height) = maxSize is { } size
-            ? ((uint)Math.Max(1, size.Width), (uint)Math.Max(1, size.Height))
-            : GetViewSize(index);
+        if (maxSize is not { } size)
+        {
+            var (viewWidth, viewHeight) = GetViewSize(index);
+            return DecodePage(index, viewWidth, viewHeight);
+        }
 
+        var width = (uint)Math.Max(1, size.Width);
+        var height = (uint)Math.Max(1, size.Height);
+        if (GetPageInfo(index).kind == RSIPageKind.Raster || Math.Max(width, height) * ThumbnailScale > MaxViewPixels)
+            return DecodePage(index, width, height);
+
+        using var large = DecodePage(index, width * ThumbnailScale, height * ThumbnailScale);
+        var scaledSize = new PixelSize(
+            Math.Max(1, (int)Math.Round((double)large.PixelSize.Width / ThumbnailScale)),
+            Math.Max(1, (int)Math.Round((double)large.PixelSize.Height / ThumbnailScale)));
+        return large.CreateScaledBitmap(scaledSize, BitmapInterpolationMode.MediumQuality);
+    }
+
+    private Bitmap DecodePage(int index, uint maxWidth, uint maxHeight)
+    {
         var decoded = new RSIDecodedImage();
         ThrowIfFailed(rsimage_document_decode_page(
-            _handle, (uint)index, width, height, RSIResizeFilter.Triangle, RSIPixelFormat.BGRA, IntPtr.Zero, ref decoded), index);
+            _handle, (uint)index, maxWidth, maxHeight, RSIResizeFilter.Triangle, RSIPixelFormat.BGRA, IntPtr.Zero, ref decoded), index);
         try
         {
             return RsImageFactory.CreateBitmap(decoded);
@@ -106,7 +128,7 @@ public sealed class PagedDocument : IDisposable
 
     private (uint Width, uint Height) GetViewSize(int index)
     {
-        ThrowIfFailed(rsimage_document_page_info(_handle, (uint)index, out var info), index);
+        var info = GetPageInfo(index);
 
         // 0 は元の大きさ
         if (info.kind == RSIPageKind.Raster)
@@ -114,6 +136,12 @@ public sealed class PagedDocument : IDisposable
 
         var pixels = (uint)Math.Clamp(Math.Max(info.width, info.height) / 72 * ViewDpi, MinViewPixels, MaxViewPixels);
         return (pixels, pixels);
+    }
+
+    private RSIPageInfo GetPageInfo(int index)
+    {
+        ThrowIfFailed(rsimage_document_page_info(_handle, (uint)index, out var info), index);
+        return info;
     }
 
     private void ThrowIfFailed(RSIDecodeResult result, int index)
