@@ -90,7 +90,7 @@
                     Click="OnBackClick"
                     IsEnabled="False"
                     ToolTip.Tip="戻る">
-                    <PathIcon Data="M20,11 H7.83 L13.42,5.41 L12,4 L4,12 L12,20 L13.41,18.59 L7.83,13 H20 Z" />
+                    <PathIcon Data="M3,12 L11,5 V10.8 H21 V13.2 H11 V19 Z" />
                 </Button>
                 <Button
                     x:Name="forwardButton"
@@ -98,7 +98,7 @@
                     Click="OnForwardClick"
                     IsEnabled="False"
                     ToolTip.Tip="進む">
-                    <PathIcon Data="M4,11 H16.17 L10.58,5.41 L12,4 L20,12 L12,20 L10.59,18.59 L16.17,13 H4 Z" />
+                    <PathIcon Data="M21,12 L13,5 V10.8 H3 V13.2 H13 V19 Z" />
                 </Button>
                 <Button
                     x:Name="upButton"
@@ -106,7 +106,7 @@
                     Click="OnUpClick"
                     IsEnabled="False"
                     ToolTip.Tip="一つ上のフォルダへ">
-                    <PathIcon Data="M11,20 V7.83 L5.41,13.42 L4,12 L12,4 L20,12 L18.59,13.41 L13,7.83 V20 Z" />
+                    <PathIcon Data="M12,3 L19,11 H13.2 V21 H10.8 V11 H5 Z" />
                 </Button>
             </StackPanel>
             <TextBox
@@ -175,7 +175,7 @@
                 Click="OnClearHistoryClick"
                 IsEnabled="False"
                 ToolTip.Tip="アドレス履歴を削除">
-                <PathIcon Data="M6,19 C6,20.1 6.9,21 8,21 H16 C17.1,21 18,20.1 18,19 V7 H6 Z M19,4 H15.5 L14.5,3 H9.5 L8.5,4 H5 V6 H19 Z" />
+                <PathIcon Data="F0 M3,5 H8 V2 H16 V5 H21 V7 H3 Z M9.6,3.6 V5 H14.4 V3.6 Z M4.5,8.5 H19.5 L18,22 H6 Z M8.2,11 L8.8,19.5 H10.3 L9.9,11 Z M14.1,11 L13.7,19.5 H15.2 L15.8,11 Z" />
             </Button>
         </Grid>
 
