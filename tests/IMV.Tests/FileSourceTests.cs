@@ -1,0 +1,196 @@
+using RadianTools.UI.Interop;
+using RadianTools.UI.IO;
+using SkiaSharp;
+using System.Text;
+
+namespace IMV.Tests;
+
+/// <summary>ZIP、PDF、TIFF の判定と列挙</summary>
+[TestClass]
+public class FileSourceTests : TestBase
+{
+    private static string[] GetNames(string folder)
+        => FileEnumeratorFactory.Create(folder).Enumerate().Select(x => x.DisplayName).Order(StringComparer.Ordinal).ToArray();
+
+    private static string[] GetFolders(string folder)
+        => FileEnumeratorFactory.Create(folder).EnumerateFolders().Order(StringComparer.Ordinal).ToArray();
+
+    [TestMethod]
+    public void ZIPの階層ごとに列挙する()
+    {
+        var zip = WriteFile("a.zip", Samples.Zip(
+            ("a.jpg", [1]), ("sub/b.jpg", [1]), ("sub/deep/c.jpg", [1]), ("sub/doc.pdf", [1]), ("empty/", [])));
+
+        CollectionAssert.AreEqual(new[] { "a.jpg" }, GetNames(zip));
+        CollectionAssert.AreEqual(new[] { zip + @"\empty", zip + @"\sub" }, GetFolders(zip));
+        CollectionAssert.AreEqual(new[] { "b.jpg", "doc.pdf" }, GetNames(zip + @"\sub"));
+        CollectionAssert.AreEqual(new[] { zip + @"\sub\deep", zip + @"\sub\doc.pdf" }, GetFolders(zip + @"\sub"));
+    }
+
+    [TestMethod]
+    [DataRow(932)]
+    [DataRow(65001)]
+    public void ZIPの日本語のファイル名(int codePage)
+    {
+        var data = Samples.Zip(Encoding.GetEncoding(codePage), ("写真/表紙ソ.jpg", [1, 2, 3], true));
+        var zip = WriteFile("a.zip", data);
+
+        CollectionAssert.AreEqual(new[] { zip + @"\写真" }, GetFolders(zip));
+        CollectionAssert.AreEqual(new[] { "表紙ソ.jpg" }, GetNames(zip + @"\写真"));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ZIPの中のファイルを読み込む(bool compress)
+    {
+        var data = Enumerable.Range(0, 100_000).Select(x => (byte)(x * 7 / 3)).ToArray();
+        var zip = WriteFile("a.zip", Samples.Zip(Encoding.UTF8, ("first.bin", [9, 9], compress), ("b.bin", data, compress)));
+        var entry = FileEnumeratorFactory.Create(zip).Enumerate().Single(x => x.DisplayName == "b.bin");
+
+        CollectionAssert.AreEqual(data, await entry.ReadAllBytesAsync());
+
+        // 無圧縮の場合は、途中から直接読み取れる
+        await using var stream = await entry.OpenReadAsync();
+        Assert.AreEqual(!compress, stream.CanSeek);
+        if (!compress)
+        {
+            stream.Seek(-10, SeekOrigin.End);
+            var tail = new byte[20];
+            Assert.AreEqual(10, stream.ReadAtLeast(tail, tail.Length, throwOnEndOfStream: false));
+            CollectionAssert.AreEqual(data[^10..], tail[..10]);
+        }
+    }
+
+    [TestMethod]
+    public async Task 拡張情報の付いた無圧縮のZIP()
+    {
+        // ファイル本体の前にある見出しにだけ、4 バイトの拡張情報を加える
+        var data = Samples.Zip(Encoding.UTF8, ("a.bin", [1, 2, 3, 4, 5], false));
+        const int nameEnd = 30 + 5;
+        data = [.. data[..28], 4, 0, .. data[30..nameEnd], 0x99, 0x99, 0, 0, .. data[nameEnd..]];
+        var directory = BitConverter.ToInt32(data, data.Length - 6);
+        BitConverter.GetBytes(directory + 4).CopyTo(data, data.Length - 6);
+
+        var entry = FileEnumeratorFactory.Create(WriteFile("a.zip", data)).Enumerate().Single();
+        await using var stream = await entry.OpenReadAsync();
+        Assert.IsTrue(stream.CanSeek);
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5 }, await entry.ReadAllBytesAsync());
+    }
+
+    [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, false)]
+    [DataRow(true, true)]
+    [DataRow(false, true)]
+    public void TIFFのページ数の判定(bool littleEndian, bool big)
+    {
+        bool Check(params uint[] types)
+            => TiffFile.HasMultiplePages(new DirectoryFileEntry(WriteFile("a.tif", Samples.Tiff(types, littleEndian, big))));
+
+        Assert.IsFalse(Check(0));
+        Assert.IsTrue(Check(0, 0));
+        Assert.IsFalse(Check(0, 1), "縮小版はページに数えない");
+        Assert.IsFalse(Check(0, 4), "マスクはページに数えない");
+        Assert.IsTrue(Check(0, 1, 0));
+    }
+
+    [TestMethod]
+    public void TIFFの判定は壊れたファイルでも終わる()
+    {
+        bool Check(byte[] data) => TiffFile.HasMultiplePages(new DirectoryFileEntry(WriteFile("a.tif", data)));
+        var valid = Samples.Tiff([0, 0]);
+
+        Assert.IsFalse(Check([]));
+        Assert.IsFalse(Check([.. "II*\0"u8]));
+        Assert.IsFalse(Check(new byte[100]));
+        for (var length = 0; length < valid.Length / 2; length++)
+            Assert.IsFalse(Check(valid[..length]));
+
+        // 次のページの位置が、自分自身を指す
+        var loop = Samples.Tiff([0]);
+        BitConverter.GetBytes(BitConverter.ToInt32(loop, 4)).CopyTo(loop, loop.Length - 4);
+        Assert.IsFalse(Check(loop));
+    }
+
+    [TestMethod]
+    [DataRow("a.pdf")]
+    [DataRow("a.tif")]
+    public async Task ページの列挙と描画(string name)
+    {
+        var isPdf = FileSourceFactory.IsPdf(name);
+        var data = isPdf ? Samples.Pdf(SKColors.Red, SKColors.Blue) : Samples.Tiff([0, 0]);
+        var file = WriteFile(name, data);
+        var zip = WriteFile("a.zip", Samples.Zip((name, data)));
+
+        foreach (var path in new[] { file, $@"{zip}\{name}" })
+        {
+            var pages = FileEnumeratorFactory.Create(path).Enumerate().Cast<IRenderableFileEntry>().ToArray();
+            CollectionAssert.AreEqual(new[] { "ページ 1", "ページ 2" }, pages.Select(x => x.DisplayName).ToArray());
+
+            using var bitmap = await pages[1].RenderAsync(isPdf ? new Avalonia.Size(100, 100) : null);
+            Assert.IsNotNull(bitmap);
+            Assert.AreEqual(isPdf ? new Avalonia.PixelSize(50, 100) : new Avalonia.PixelSize(8, 4), bitmap.PixelSize);
+            Samples.AssertColor(isPdf ? SKColors.Blue : new SKColor(200, 200, 200), bitmap.GetPixel(4, 2), 1);
+        }
+    }
+
+    [TestMethod]
+    public async Task PDFを画面に表示する大きさ()
+    {
+        using var document = new PagedDocument(new DirectoryFileEntry(WriteFile("a.pdf", Samples.Pdf(SKColors.Red))));
+        using var bitmap = await Task.Run(() => document.RenderPage(0, null));
+
+        // 小さなページは、長辺が 2400 になるように拡大する
+        Assert.AreEqual(new Avalonia.PixelSize(1200, 2400), bitmap.PixelSize);
+        Assert.ThrowsExactly<InvalidDataException>(() => document.RenderPage(1, null));
+    }
+
+    [TestMethod]
+    public void 読み込み済みの文書は更新されるまで再利用する()
+    {
+        var path = WriteFile("a.pdf", Samples.Pdf(SKColors.Red));
+        var first = PagedDocument.OpenShared(new DirectoryFileEntry(path));
+        Assert.AreSame(first, PagedDocument.OpenShared(new DirectoryFileEntry(path)));
+
+        // 開いている間も、ファイルを書き換えられる
+        WriteFile("a.pdf", Samples.Pdf(SKColors.Red, SKColors.Blue));
+        var second = PagedDocument.OpenShared(new DirectoryFileEntry(path));
+        Assert.AreEqual(1, first.PageCount);
+        Assert.AreEqual(2, second.PageCount);
+    }
+
+    [TestMethod]
+    public void 後戻りできないデータを途中から読み取る()
+    {
+        var data = Enumerable.Range(0, 100_000).Select(x => (byte)(x * 7 / 3)).ToArray();
+        using var stream = new SeekableBufferedStream(new ForwardOnlyStream(data), data.Length);
+        var buffer = new byte[1000];
+        foreach (var position in new[] { 70_000, 10, 32_000, 99_000 })
+        {
+            stream.Position = position;
+            stream.ReadExactly(buffer);
+            CollectionAssert.AreEqual(data[position..(position + buffer.Length)], buffer);
+        }
+        Assert.AreEqual(0, stream.Read(buffer, 0, buffer.Length));
+
+        using var limited = new SeekableBufferedStream(new ForwardOnlyStream(data), data.Length, maxBufferSize: 40_000);
+        limited.ReadExactly(buffer);
+        limited.Position = 90_000;
+        Assert.ThrowsExactly<IOException>(() => limited.ReadExactly(buffer));
+    }
+
+    [TestMethod]
+    public void 数字を含む名前の並び順()
+    {
+        string[] names = ["10.jpg", "2.jpg", "1.jpg", "a20.jpg", "a3.jpg"];
+        CollectionAssert.AreEqual(
+            new[] { "1.jpg", "2.jpg", "10.jpg", "a3.jpg", "a20.jpg" }, names.Order(NaturalStringComparer.Shared).ToArray());
+    }
+
+    private sealed class ForwardOnlyStream(byte[] data) : MemoryStream(data)
+    {
+        public override bool CanSeek => false;
+        public override int Read(byte[] buffer, int offset, int count) => base.Read(buffer, offset, Math.Min(count, 5000));
+    }
+}

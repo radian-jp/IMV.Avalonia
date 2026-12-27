@@ -7,6 +7,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 
 - `src/IMV.Avalonia`: アプリ本体（出力は `IMV.exe`）
 - `src/RadianTools.UI.Avalonia`: 共通ライブラリ
+- `tests/IMV.Tests`: 自動テスト（MSTest）。サンプルのファイルはコードで作る（`Samples.cs`）
 - `external/rsimage`: 画像デコード用 DLL のソース（Rust、サブモジュール）。通常のビルドでは不要
 - `docs`: Web マニュアル（VitePress）。GitHub Actions の「マニュアルの公開」を手動で実行すると公開される。`npm --prefix docs run dev` で表示を確認する。
   画面の説明の枠と番号は `UiImage` で画像に重ねる（書き方は `docs/.vitepress/theme/UiImage.vue` のコメント）
@@ -59,7 +60,9 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 
 ## 確認方法
 
-- 自動テストはないので、変更した機能は実際に動かして確認する
+- 変更したら `dotnet test tests/IMV.Tests/IMV.Tests.csproj` を実行する。画面を使わずに確認できる処理を変えた場合や、不具合を直した場合は、テストも加える
+- 画面、動画の再生、フォルダツリーは自動テストの対象外なので、実際に動かして確認する
+- テストでは、ファイルを `TestBase.Folder`（一時フォルダ）の中にだけ作る。`IMVConfig.Shared` の読み書きはしない
 - NativeAOT で発行した exe でも確認する
 - `IMV.exe` の起動中は DLL をコピーできず、ビルドに失敗する。勝手に終了させず、終了を依頼する
 - 動作確認で、ユーザーの設定ファイルやキャッシュを書き換えない

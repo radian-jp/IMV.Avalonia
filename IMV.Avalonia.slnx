@@ -8,4 +8,7 @@
   <Project Path="src/RadianTools.UI.Avalonia/RadianTools.UI.Avalonia.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="tests/IMV.Tests/IMV.Tests.csproj">
+    <Platform Project="x64" />
+  </Project>
 </Solution>

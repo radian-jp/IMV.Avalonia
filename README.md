@@ -49,6 +49,16 @@ Visual Studio では `IMV.Avalonia.slnx` を開き、プラットフォームを
 
 画像デコード用の DLL（`rsimage.dll`、`dav1d.dll`）は、ビルド済みのものを `src/RadianTools.UI.Avalonia` に含めています。アプリをビルドするだけなら、以下の環境は必要ありません。
 
+### テスト
+
+画面を使わずに確認できる処理（アドレスの解釈、ZIP・PDF・TIFF の判定と読み込み、画像とアニメーションの展開、サムネイルのキャッシュ、フォルダの履歴、設定ファイルの形式）は、自動テストで確認できます。
+
+```powershell
+dotnet test tests/IMV.Tests/IMV.Tests.csproj
+```
+
+Visual Studio では、「テスト エクスプローラー」から実行します。
+
 ## 配布用の exe を作る（NativeAOT）
 
 .NET のインストールが不要で、起動の速い `IMV.exe` を作れます。Visual Studio のインストーラーで、「C++ によるデスクトップ開発」ワークロードを入れておきます（リンカーを使用）。
@@ -69,7 +79,7 @@ dotnet publish src/IMV.Avalonia/IMV.Avalonia.csproj -c Release -r win-x64 -o pub
 1. `src/IMV.Avalonia/IMV.Avalonia.csproj` の `Version` を上げます。
 2. [CHANGELOG.md](CHANGELOG.md) の「未リリース」を、`## 0.0.6 (2027-01-31)` のように、バージョンと日付に書き換えます。この部分がリリースの説明になります。
 3. `docs` のマニュアルに、前のバージョンからの変更をまとめて反映します。「未リリース」だった内容と、前のタグからの差分（`git diff 0.0.5 -- src` など）を見て、説明と画面の画像を直します。
-4. 発行した exe の動作とマニュアルの表示を確認し、コミットします。
+4. 自動テストを実行し、発行した exe の動作とマニュアルの表示を確認して、コミットします。
 5. バージョンと同じ名前のタグを付け、コミットと一緒にプッシュします。TortoiseGit では、プッシュ画面で「タグを含める」にチェックを入れます。
 
    ```powershell

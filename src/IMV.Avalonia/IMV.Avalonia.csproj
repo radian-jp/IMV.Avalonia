@@ -41,6 +41,10 @@
     <ProjectReference Include="..\RadianTools.UI.Avalonia\RadianTools.UI.Avalonia.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="IMV.Tests" />
+  </ItemGroup>
+
   <!-- 再生に使わない LibVLC のプラグインを除く。x26410b（x264 エンコーダー）は GPL のため、同梱しないこと -->
   <ItemGroup>
     <VlcWindowsX64ExcludeFiles Include="plugins\codec\libx26410b_plugin.dll" />
