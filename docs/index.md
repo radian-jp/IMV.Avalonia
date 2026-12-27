@@ -2,7 +2,7 @@
 
 IMV は、Windows 用の画像・動画ビューアーです。フォルダツリーとサムネイル一覧から画像を選び、2ページの見開きで表示できます。ZIP や PDF も、フォルダと同じようにそのまま開けます。
 
-![IMV のメインウィンドウと画像ウィンドウ](https://github.com/user-attachments/assets/759fbc9f-7a33-4a79-a780-fff8460a7bb7)
+![IMV のメインウィンドウと画像ウィンドウ](https://github.com/user-attachments/assets/620b5bbb-524b-40af-b31e-5ee3010bcf47)
 
 ## 動作環境
 
@@ -39,9 +39,6 @@ IMV を終了し、新しい ZIP の中身を同じフォルダに上書きし�
 | 圧縮ファイル | zip |
 | 文書 | pdf |
 
-GIF のアニメーションも再生できます。複数ページの TIFF は、全ページを表示できます。
+GIF と WebP のアニメーションも再生できます。複数ページの TIFF は、全ページを表示できます。
 
-次の PDF は開けません。
-
-- パスワード付きの PDF
-- ZIP の中の PDF
+パスワード付きの PDF は開けません。

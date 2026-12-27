@@ -15,7 +15,7 @@ Windows 用の画像・動画ビューアーです。フォルダツリーとサ
 
 基本機能は、けんじ氏作成のフリーソフト [Leeyes](http://www3.tokai.or.jp/boxes/leeyes/) を参考にしています。フル機能のカバーは目指さず、自分の欲しい機能を中心に開発中です。
 
-<img width="1756" height="1095" alt="imv" src="https://github.com/user-attachments/assets/759fbc9f-7a33-4a79-a780-fff8460a7bb7" />
+<img width="1278" height="994" alt="imv" src="https://github.com/user-attachments/assets/620b5bbb-524b-40af-b31e-5ee3010bcf47" />
 
 ## 対応形式
 
