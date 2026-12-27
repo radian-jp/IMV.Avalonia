@@ -17,6 +17,8 @@ Windows 用の画像・動画ビューアーです。フォルダツリーとサ
 
 <img width="1278" height="994" alt="無題" src="https://github.com/user-attachments/assets/620b5bbb-524b-40af-b31e-5ee3010bcf47" />
 
+<img width="1920" height="1080" alt="imv_vs_explorer" src="https://github.com/user-attachments/assets/ec1428af-40ae-4140-bba3-5bbb8c0f1af1" />
+
 ## 対応形式
 
 | 種類 | 拡張子 |
