@@ -10,7 +10,7 @@ public enum FileSourceKind
     ZipArchive,
     ZipArchiveDirectory,
 
-    /// <summary>PDF や、複数ページの TIFF</summary>
+    /// <summary>PDF や、複数ページの TIFF（ZIP の中のものを含む）</summary>
     Document
 }
 

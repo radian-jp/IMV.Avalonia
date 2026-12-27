@@ -545,13 +545,13 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// 複数ページの TIFF かどうかを調べます。調べた結果は <see cref="ThumbnailItemViewModel.Kind"/> に反映します。
     /// </summary>
     /// <remarks>一覧を作るときにすべてのファイルを調べると表示が遅くなるため、必要になったときに調べます</remarks>
-    private static async Task<bool> CheckMultiPageAsync(ThumbnailItemViewModel item)
+    /// <param name="maxBufferSize">ZIP 内の圧縮されたファイルを、メモリに展開するサイズの上限（バイト単位）</param>
+    private static async Task<bool> CheckMultiPageAsync(ThumbnailItemViewModel item, long maxBufferSize = long.MaxValue)
     {
-        // ZIP 内のものは、ページごとには開けないため対象外
-        if (item.Kind != ThumbnailItemKind.File || item.FileEntry is not DirectoryFileEntry file || !TiffFile.IsTiff(file.DisplayName))
+        if (item.Kind != ThumbnailItemKind.File || item.FileEntry is not { } file || !TiffFile.IsTiff(file.DisplayName))
             return item.Kind == ThumbnailItemKind.MultiPageImage;
 
-        if (!await Task.Run(() => TiffFile.HasMultiplePages(file.LogicalPath)).ConfigureAwait(false))
+        if (!await Task.Run(() => TiffFile.HasMultiplePages(file, maxBufferSize)).ConfigureAwait(false))
             return false;
 
         await SafeDispatcher.InvokeAsync(() => item.Kind = ThumbnailItemKind.MultiPageImage);
@@ -631,7 +631,13 @@ public partial class ThumbnailListView : UserControl, IDisposable
     {
         // サムネイルがキャッシュにある場合もあるため、PDF はまだ開かない
         if (enumerator is DocumentFileEnumerator document)
-            return document.GetFirstPage();
+        {
+            // ZIP 内のものは、メモリに読み込む上限に従う
+            return document.Source is ZipFileEntry && document.Source.Length > MaxBufferSize
+                ? null
+                : document.GetFirstPage();
+        }
+
 
         return enumerator.Enumerate()
             .Where(ImageFactory.CanCreate)
@@ -730,7 +736,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
                 if (_disposed || token.IsCancellationRequested || version != _loadVersion)
                     return;
 
-                await CheckMultiPageAsync(item).ConfigureAwait(false);
+                await CheckMultiPageAsync(item, MaxBufferSize).ConfigureAwait(false);
 
                 var entry = item.FolderPath is { } folder
                     ? await Task.Run(() => FindFirstImage(folder, token), token).ConfigureAwait(false)
@@ -921,7 +927,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
             PART_ListBox.SelectedItem is ThumbnailItemViewModel { Kind: ThumbnailItemKind.MultiPageImage, FileEntry: { } file })
         {
             e.Handled = true;
-            InvokeFolder(file.LogicalPath);
+            InvokeFolder(PagedDocument.GetFolderPath(file));
             return;
         }
 
@@ -995,7 +1001,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
         if (await CheckMultiPageAsync(item))
         {
-            InvokeFolder(item.FileEntry!.LogicalPath);
+            InvokeFolder(PagedDocument.GetFolderPath(item.FileEntry!));
             return;
         }
 

@@ -55,12 +55,10 @@ public class ImageContextMenu : ContextMenu
         try
         {
             // PDF などのページは元のファイルを、実ファイルはそのまま、ZIP内部などはテンポラリに展開して開く
-            var path = entry switch
-            {
-                IRenderableFileEntry page => page.SourcePath,
-                _ when File.Exists(entry.LogicalPath) => entry.LogicalPath,
-                _ => await TempFileManager.Shared.CreateFromEntryAsync(entry),
-            };
+            var source = entry is IRenderableFileEntry page ? page.Source : entry;
+            var path = File.Exists(source.LogicalPath)
+                ? source.LogicalPath
+                : await TempFileManager.Shared.CreateFromEntryAsync(source);
 
             Process.Start(new ProcessStartInfo(path)
             {

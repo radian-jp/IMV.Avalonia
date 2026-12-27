@@ -27,7 +27,12 @@ public static class FileEnumeratorFactory
             FileSourceKind.Directory => new DirectoryFileEnumerator(spec.RootPath),
             FileSourceKind.ZipArchive => new ZipFileEnumerator(spec.RootPath, ""),
             FileSourceKind.ZipArchiveDirectory => new ZipFileEnumerator(spec.RootPath, spec.InnerPath ?? ""),
-            FileSourceKind.Document => new DocumentFileEnumerator(spec.RootPath),
+            FileSourceKind.Document when spec.InnerPath == null => new DocumentFileEnumerator(new DirectoryFileEntry(spec.RootPath)),
+
+            // 調べた後に ZIP が変更された場合は、見つからないことがある
+            FileSourceKind.Document => ZipDocumentFinder.Find(spec.RootPath, spec.InnerPath) is { } entry
+                ? new DocumentFileEnumerator(entry)
+                : _emptyEnumerator,
             _ => throw new NotSupportedException()
         };
     }

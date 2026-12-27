@@ -49,7 +49,7 @@ public static class AddressResolver
                 path = GetActualPath(path);
 
                 // ZIP、PDF、複数ページのTIFFは、フォルダとして開く
-                if (FileSourceFactory.IsPdf(path) || (TiffFile.IsTiff(path) && TiffFile.HasMultiplePages(path)))
+                if (FileSourceFactory.IsPdf(path) || (TiffFile.IsTiff(path) && TiffFile.HasMultiplePages(new DirectoryFileEntry(path))))
                     return new AddressTarget(path, null, TryOpenDocument(path));
 
                 return IsZip(path)
@@ -57,7 +57,7 @@ public static class AddressResolver
                     : new AddressTarget(Path.GetDirectoryName(path)!, Path.GetFileName(path));
             }
 
-            return ResolveDocumentPage(path) ?? ResolveInsideZip(path);
+            return ResolveDocumentPage(path) ?? ResolveDocumentInsideZip(path) ?? ResolveInsideZip(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
             or NotSupportedException or InvalidDataException)
@@ -115,7 +115,7 @@ public static class AddressResolver
     {
         try
         {
-            return PagedDocument.OpenShared(path);
+            return GetDocumentSource(path) is { } source ? PagedDocument.OpenShared(source) : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -125,16 +125,45 @@ public static class AddressResolver
 
     private static AddressTarget? ResolveDocumentPage(string path)
     {
-        if (Path.GetDirectoryName(path) is not { } parent || !FileSourceFactory.IsDocument(parent) || !File.Exists(parent))
+        if (Path.GetDirectoryName(path) is not { } parent || GetDocumentSource(parent) is not { } source)
             return null;
 
-        parent = GetActualPath(parent);
+        if (source is ZipFileEntry)
+            parent = PagedDocument.GetFolderPath(source);
+        else if (File.Exists(parent))
+            parent = GetActualPath(parent);
+        else
+            return null;
+
         var document = TryOpenDocument(parent);
         var name = Path.GetFileName(path);
         var exists = FileEnumeratorFactory.Create(parent).Enumerate()
             .Any(x => x.DisplayName.Equals(name, StringComparison.OrdinalIgnoreCase));
 
         return exists ? new AddressTarget(parent, name, document) : null;
+    }
+
+    /// <returns>PDF と TIFF 以外の場合は null</returns>
+    private static IFileEntry? GetDocumentSource(string path)
+        => FileSourceFactory.IsDocument(path)
+            ? (FileEnumeratorFactory.Create(path) as DocumentFileEnumerator)?.Source
+            : null;
+
+    /// <summary>
+    /// ZIP の中の、PDF と TIFF を解決する。
+    /// </summary>
+    private static AddressTarget? ResolveDocumentInsideZip(string path)
+    {
+        if (GetDocumentSource(path) is not ZipFileEntry source)
+            return null;
+
+        path = PagedDocument.GetFolderPath(source);
+
+        // 1ページの TIFF は、画像として選択する
+        if (!FileSourceFactory.IsPdf(path) && !TiffFile.HasMultiplePages(source))
+            return new AddressTarget(Path.GetDirectoryName(path)!, source.DisplayName);
+
+        return new AddressTarget(path, null, TryOpenDocument(path));
     }
 
     private static AddressTarget? ResolveInsideZip(string path)

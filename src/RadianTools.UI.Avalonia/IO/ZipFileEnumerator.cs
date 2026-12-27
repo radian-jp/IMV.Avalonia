@@ -53,8 +53,8 @@ public sealed class ZipFileEnumerator : IFileEnumerator
             .Select(x => x.FullName.Replace('\\', '/').TrimStart('/'))
             .Where(x => x.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             .Select(x => x[prefix.Length..])
-            .Where(x => x.IndexOf('/') > 0)
-            .Select(x => x[..x.IndexOf('/')])
+            .Where(x => x.IndexOf('/') > 0 || (FileSourceFactory.IsPdf(x) && !x.Contains('/')))
+            .Select(x => x.Contains('/') ? x[..x.IndexOf('/')] : x)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(x => Path.Combine(_zipPath, prefix.Replace('/', '\\'), x))
             .ToArray();

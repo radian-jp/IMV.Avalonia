@@ -7,7 +7,7 @@ using static RadianTools.UI.Imaging.RsImage;
 namespace RadianTools.UI.IO;
 
 /// <summary>
-/// 開いた PDF や TIFF など、複数のページがあるファイル。内容はメモリに読み込まれ、ファイルは開いたままにならない。
+/// 開いた PDF や TIFF など、複数のページがあるファイル。内容はメモリに読み込まれ、ファイルは開いたままにならない。ZIP の中のファイルも扱える。
 /// 複数のスレッドから同時にページの画像を作成でき、参照がなくなると解放される。
 /// </summary>
 public sealed class PagedDocument : IDisposable
@@ -24,48 +24,56 @@ public sealed class PagedDocument : IDisposable
 
     private readonly DocumentHandle _handle;
 
-    /// <summary>ファイルのパス</summary>
+    /// <summary>元のファイル</summary>
+    public IFileEntry Source { get; }
+
+    /// <summary>フォルダとして扱うときのパス</summary>
     public string FilePath { get; }
 
     /// <summary>開いたときのファイルのサイズ</summary>
     public long Length { get; }
 
-    /// <summary>開いたときのファイルの更新日時</summary>
+    /// <summary>開いたときのファイルの更新日時（ZIP の中の場合は、ZIP の更新日時）</summary>
     public DateTime LastWriteTimeUtc { get; }
 
     public int PageCount { get; }
 
     /// <exception cref="IOException">読み込めない場合</exception>
     /// <exception cref="InvalidDataException">壊れている場合や、パスワード付きなど、対応していない場合</exception>
-    public PagedDocument(string filePath)
+    public PagedDocument(IFileEntry source)
     {
-        FilePath = filePath;
+        Source = source;
+        FilePath = GetFolderPath(source);
 
         // 読み込み中に更新された場合に、古い内容を新しい日時で扱わないよう、先に取得する
-        var info = new FileInfo(filePath);
-        Length = info.Length;
-        LastWriteTimeUtc = info.LastWriteTimeUtc;
+        Length = source.Length;
+        LastWriteTimeUtc = source.LastWriteTimeUtc;
 
-        _handle = DocumentHandle.Open(filePath, out var pageCount);
+        using var stream = source is DirectoryFileEntry file
+            ? file.OpenShared(bufferSize: 0)
+            : source.OpenReadAsync().GetAwaiter().GetResult();
+        _handle = DocumentHandle.Open(stream, Length, FilePath, out var pageCount);
         PageCount = pageCount;
     }
+
+    /// <summary>ZIP の中のファイルも、フォルダと同じ形のパスにする。</summary>
+    public static string GetFolderPath(IFileEntry source) => source.LogicalPath.Replace('/', '\\');
 
     /// <summary>
     /// ファイルを開く。同じファイルを使っている間は、読み込み済みのものを返すため、<see cref="Dispose"/> を呼び出さないこと。
     /// </summary>
     /// <exception cref="IOException">読み込めない場合</exception>
     /// <exception cref="InvalidDataException">壊れている場合や、パスワード付きなど、対応していない場合</exception>
-    public static PagedDocument OpenShared(string filePath)
+    public static PagedDocument OpenShared(IFileEntry source)
     {
         lock (_sharedLock)
         {
-            var info = new FileInfo(filePath);
             if (_shared?.TryGetTarget(out var shared) == true
-                && shared.FilePath.Equals(filePath, StringComparison.OrdinalIgnoreCase)
-                && info.Exists && shared.Length == info.Length && shared.LastWriteTimeUtc == info.LastWriteTimeUtc)
+                && shared.FilePath.Equals(GetFolderPath(source), StringComparison.OrdinalIgnoreCase)
+                && shared.Length == source.Length && shared.LastWriteTimeUtc == source.LastWriteTimeUtc)
                 return shared;
 
-            var document = new PagedDocument(filePath);
+            var document = new PagedDocument(source);
             _shared = new WeakReference<PagedDocument>(document);
             return document;
         }
@@ -135,9 +143,9 @@ public sealed class PagedDocument : IDisposable
             GC.AddMemoryPressure(size);
         }
 
-        public static DocumentHandle Open(string filePath, out int pageCount)
+        public static DocumentHandle Open(Stream stream, long size, string filePath, out int pageCount)
         {
-            var data = ReadFile(filePath, out var size);
+            var data = Read(stream, size, filePath);
             var result = rsimage_document_open(data, (nuint)size, out var document, out var info);
             if (result != RSIDecodeResult.Ok)
             {
@@ -149,11 +157,8 @@ public sealed class PagedDocument : IDisposable
             return new DocumentHandle(document, data, size);
         }
 
-        private static byte* ReadFile(string filePath, out long size)
+        private static byte* Read(Stream stream, long size, string filePath)
         {
-            using var stream = new FileStream(
-                filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
-            size = stream.Length;
             if (size == 0)
                 throw new InvalidDataException($"File is empty: {filePath}");
 

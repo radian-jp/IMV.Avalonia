@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 
 namespace RadianTools.UI.IO;
 
@@ -9,6 +10,14 @@ public static class TiffFile
 {
     /// <summary>調べる画像の数の上限。縮小版が多数入っているファイルで、読み込みが長引かないようにする</summary>
     private const int MaxDirectories = 64;
+
+    /// <summary>これより大きい、ZIP の中の圧縮されたファイルは、1つずつ調べる</summary>
+    private const long LargeFileSize = 32 * 1024 * 1024;
+
+    private static readonly SemaphoreSlim _largeFileSemaphore = new(1, 1);
+
+    /// <summary>ZIP の中のファイルを調べた結果</summary>
+    private static readonly ConcurrentDictionary<(string Path, long Length, DateTime LastWriteTimeUtc), bool> _results = new();
 
     private const ushort TagNewSubfileType = 254;
     private const ushort TagSubfileType = 255;
@@ -21,16 +30,51 @@ public static class TiffFile
     /// <summary>
     /// 2ページ以上あるかどうかを調べる。縮小版や、透明部分のマスクはページに数えない。
     /// </summary>
-    /// <returns>読み込めない場合や、壊れている場合は false</returns>
-    public static bool HasMultiplePages(string filePath)
+    /// <param name="entry">TIFF ファイル（ZIP の中のものも可）</param>
+    /// <param name="maxBufferSize">ZIP の中の圧縮されたファイルを、メモリに展開するサイズの上限（バイト単位）</param>
+    /// <returns>読み込めない場合や、壊れている場合、上限を超える場合は false</returns>
+    public static bool HasMultiplePages(IFileEntry entry, long maxBufferSize = long.MaxValue)
     {
         try
         {
-            using var stream = new FileStream(
-                filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 1024);
-            return HasMultiplePages(stream);
+            if (entry is DirectoryFileEntry file)
+            {
+                using var fileStream = file.OpenShared(bufferSize: 1024);
+                return HasMultiplePages(fileStream);
+            }
+
+            // 圧縮されている場合は、ページの情報の位置まで展開する必要があるため、結果を覚えておく
+            var key = (entry.LogicalPath, entry.Length, entry.LastWriteTimeUtc);
+            if (_results.TryGetValue(key, out var result))
+                return result;
+
+            using var stream = entry.OpenReadAsync().GetAwaiter().GetResult();
+            if (stream.CanSeek)
+            {
+                result = HasMultiplePages(stream);
+            }
+            else
+            {
+                // メモリを使いすぎないよう、大きいファイルは1つずつ調べる
+                var isLarge = entry.Length > LargeFileSize;
+                if (isLarge)
+                    _largeFileSemaphore.Wait();
+                try
+                {
+                    using var buffered = new SeekableBufferedStream(stream, entry.Length, maxBufferSize);
+                    result = HasMultiplePages(buffered);
+                }
+                finally
+                {
+                    if (isLarge)
+                        _largeFileSemaphore.Release();
+                }
+            }
+
+            _results[key] = result;
+            return result;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             return false;
         }

@@ -23,4 +23,8 @@ public sealed class DirectoryFileEntry : IFileEntry
         Stream stream = File.OpenRead(_filePath);
         return Task.FromResult(stream);
     }
+
+    /// <summary>ほかのアプリによる書き込みや移動を妨げずに開く。</summary>
+    internal Stream OpenShared(int bufferSize)
+        => new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize);
 }

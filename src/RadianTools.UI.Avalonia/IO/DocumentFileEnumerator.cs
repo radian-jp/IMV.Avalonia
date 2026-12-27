@@ -3,10 +3,13 @@ using RadianTools.UI.Logging;
 namespace RadianTools.UI.IO;
 
 /// <summary>
-/// PDF や、複数ページの TIFF のページを、フォルダ内のファイルのように列挙するクラス
+/// PDF や、複数ページの TIFF（ZIP の中のものを含む）のページを、フォルダ内のファイルのように列挙するクラス
 /// </summary>
-public sealed class DocumentFileEnumerator(string filePath) : IFileEnumerator
+public sealed class DocumentFileEnumerator(IFileEntry source) : IFileEnumerator
 {
+    /// <summary>元のファイル</summary>
+    public IFileEntry Source => source;
+
     /// <summary>
     /// ページを列挙する。壊れている場合や、パスワード付きなどで開けない場合は、空になる。
     /// </summary>
@@ -15,7 +18,7 @@ public sealed class DocumentFileEnumerator(string filePath) : IFileEnumerator
         PagedDocument document;
         try
         {
-            document = PagedDocument.OpenShared(filePath);
+            document = PagedDocument.OpenShared(source);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -31,5 +34,5 @@ public sealed class DocumentFileEnumerator(string filePath) : IFileEnumerator
     /// <summary>
     /// ファイルを開かずに、最初のページを取得する。
     /// </summary>
-    public IFileEntry GetFirstPage() => DocumentPageEntry.CreateFirstPage(filePath);
+    public IFileEntry GetFirstPage() => DocumentPageEntry.CreateFirstPage(source);
 }

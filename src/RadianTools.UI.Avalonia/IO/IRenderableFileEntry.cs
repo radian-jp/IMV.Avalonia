@@ -9,8 +9,8 @@ namespace RadianTools.UI.IO;
 /// </summary>
 public interface IRenderableFileEntry : IFileEntry
 {
-    /// <summary>元のファイルのパス</summary>
-    string SourcePath { get; }
+    /// <summary>元のファイル</summary>
+    IFileEntry Source { get; }
 
     /// <summary>
     /// 別スレッドで画像を作成する。

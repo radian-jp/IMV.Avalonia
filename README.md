@@ -24,7 +24,7 @@ Windows 用の画像・動画ビューアーです。フォルダツリーとサ
 | 画像 | jpg、jpeg、png、gif、bmp、tif、tiff、webp、dds、avif |
 | 動画 | mp4、avi、wmv、mov、mpeg、mpg |
 | 圧縮ファイル | zip |
-| 文書 | pdf（パスワード付きと、zip の中のものを除く） |
+| 文書 | pdf（パスワード付きを除く） |
 
 ## ビルド
 

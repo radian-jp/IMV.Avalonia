@@ -17,38 +17,40 @@ public sealed class DocumentPageEntry : IRenderableFileEntry
     private readonly PagedDocument? _document;
     private readonly int _index;
 
-    public string SourcePath { get; }
-    public string DisplayName => GetDisplayName(_index);
-    public string LogicalPath => $"{SourcePath}/{DisplayName}";
-    public long Length => _document?.Length ?? new FileInfo(SourcePath).Length;
+    /// <inheritdoc/>
+    public IFileEntry Source { get; }
 
-    /// <summary>元のファイルの更新日時</summary>
-    public DateTime LastWriteTimeUtc => _document?.LastWriteTimeUtc ?? File.GetLastWriteTimeUtc(SourcePath);
+    public string DisplayName => GetDisplayName(_index);
+    public string LogicalPath => $"{PagedDocument.GetFolderPath(Source)}/{DisplayName}";
+    public long Length => _document?.Length ?? Source.Length;
+
+    /// <summary>元のファイルの更新日時（ZIP の中の場合は、ZIP の更新日時）</summary>
+    public DateTime LastWriteTimeUtc => _document?.LastWriteTimeUtc ?? Source.LastWriteTimeUtc;
 
     /// <param name="index">ページの番号（0 から）</param>
     internal DocumentPageEntry(PagedDocument document, int index)
     {
         _document = document;
         _index = index;
-        SourcePath = document.FilePath;
+        Source = document.Source;
     }
 
-    private DocumentPageEntry(string filePath)
+    private DocumentPageEntry(IFileEntry source)
     {
-        SourcePath = filePath;
+        Source = source;
     }
 
     /// <summary>
     /// ファイルを開かずに、最初のページの項目を作る。ファイルは画像を作成するときだけ開く。
     /// </summary>
-    internal static DocumentPageEntry CreateFirstPage(string filePath) => new(filePath);
+    internal static DocumentPageEntry CreateFirstPage(IFileEntry source) => new(source);
 
     /// <param name="index">ページの番号（0 から）</param>
     internal static string GetDisplayName(int index) => $"ページ {index + 1}";
 
     /// <summary>元のファイルを開く。</summary>
     public Task<Stream> OpenReadAsync(CancellationToken token = default)
-        => Task.FromResult<Stream>(File.OpenRead(SourcePath));
+        => Source.OpenReadAsync(token);
 
     /// <inheritdoc/>
     public async Task<Bitmap?> RenderAsync(Size? maxSize, CancellationToken token = default)
@@ -65,7 +67,7 @@ public sealed class DocumentPageEntry : IRenderableFileEntry
             {
                 return await Task.Run(() =>
                 {
-                    using var document = new PagedDocument(SourcePath);
+                    using var document = new PagedDocument(Source);
                     return document.RenderPage(_index, maxSize);
                 }, token).ConfigureAwait(false);
             }

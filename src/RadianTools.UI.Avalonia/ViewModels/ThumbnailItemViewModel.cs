@@ -12,7 +12,7 @@ public class ThumbnailItemViewModel : ViewModelBase
 
     public IFileEntry? FileEntry { get; set; }
 
-    /// <summary>フォルダ（ZIPファイルとPDFファイルを含む）の場合のフルパス。ファイルの場合は null。</summary>
+    /// <summary>フォルダ（ZIPとPDFを含む）の場合のフルパス。ファイルの場合は null。</summary>
     public string? FolderPath { get; set; }
 
     public bool IsFolder => FolderPath != null;
