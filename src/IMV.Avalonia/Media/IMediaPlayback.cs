@@ -3,7 +3,7 @@ using Avalonia.Media.Imaging;
 namespace IMV.Media;
 
 /// <summary>
-/// 操作バーで操作できる、動画または GIF アニメーション1本分のループ再生。
+/// 操作バーで操作できる、動画またはアニメーション1本分のループ再生。
 /// </summary>
 public interface IMediaPlayback : IDisposable
 {

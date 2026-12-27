@@ -49,10 +49,10 @@ public partial class MediaViewerControl : UserControl
                     return;
             }
 
-            if (Path.GetExtension(item.DisplayName).Equals(".gif", StringComparison.OrdinalIgnoreCase))
+            if (await AnimationPlayback.MayBeAnimationAsync(item.DisplayName, item.FileEntry, token))
             {
-                // アニメーションでない GIF は、通常の画像として表示する
-                if (await TryShowGifAsync(item.FileEntry, token))
+                // アニメーションでない場合は、通常の画像として表示する
+                if (await TryShowAnimationAsync(item.FileEntry, token))
                     return;
             }
 
@@ -123,26 +123,26 @@ public partial class MediaViewerControl : UserControl
     }
 
     /// <summary>
-    /// GIF アニメーションを再生する。アニメーションでない場合は false を返す。
+    /// GIF または WebP のアニメーションを再生する。アニメーションでない場合は false を返す。
     /// </summary>
-    private async Task<bool> TryShowGifAsync(IFileEntry entry, CancellationToken token)
+    private async Task<bool> TryShowAnimationAsync(IFileEntry entry, CancellationToken token)
     {
         var data = await entry.ReadAllBytesAsync(token);
         token.ThrowIfCancellationRequested();
         if (data == null)
             return false;
 
-        var gif = await GifPlayback.OpenAsync(data, token);
-        if (gif == null)
+        var animation = await AnimationPlayback.OpenAsync(data, token);
+        if (animation == null)
             return false;
 
         if (token.IsCancellationRequested)
         {
-            gif.Dispose();
+            animation.Dispose();
             return true;
         }
 
-        StartPlayback(gif);
+        StartPlayback(animation);
         return true;
     }
 

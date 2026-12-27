@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using RadianTools.UI.IO;
 using RadianTools.UI.Logging;
 using SkiaSharp;
 using System.Diagnostics;
@@ -8,13 +9,13 @@ using System.Diagnostics;
 namespace IMV.Media;
 
 /// <summary>
-/// GIF アニメーション1本分のループ再生。
+/// GIF または WebP のアニメーション1本分のループ再生。
 /// 全フレームを保持するとメモリを大量に使うため、表示するフレームをその都度展開する。
 /// </summary>
 /// <remarks>展開以外は、すべて UI スレッドで動作する。</remarks>
-public sealed class GifPlayback : IMediaPlayback
+public sealed class AnimationPlayback : IMediaPlayback
 {
-    // 間隔が 0 や 10ms の GIF は、主要なブラウザーに合わせて 100ms で再生する
+    // 間隔が 0 や 10ms のものは、主要なブラウザーに合わせて 100ms で再生する
     private const int MinDelay = 10;
     private const int DefaultDelay = 100;
 
@@ -56,9 +57,31 @@ public sealed class GifPlayback : IMediaPlayback
     public TimeSpan Duration => _starts[^1];
 
     /// <summary>
-    /// GIF を開く。アニメーションでない場合や、読み取れない場合は null を返す。
+    /// アニメーションの可能性があるファイルかどうかを調べる。
+    /// WebP の多くは静止画のため、全体を読み込まずに先頭だけで判定する。
     /// </summary>
-    public static async Task<GifPlayback?> OpenAsync(byte[] data, CancellationToken token)
+    public static async Task<bool> MayBeAnimationAsync(string fileName, IFileEntry entry, CancellationToken token)
+    {
+        var extension = Path.GetExtension(fileName);
+        if (extension.Equals(".gif", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (!extension.Equals(".webp", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        // アニメーションは必ず拡張形式 (VP8X) で、フラグの 0x02 が立っている
+        var header = new byte[21];
+        await using var stream = await entry.OpenReadAsync(token);
+        var length = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, token);
+        return length == header.Length
+            && header.AsSpan(0, 4).SequenceEqual("RIFF"u8)
+            && header.AsSpan(8, 8).SequenceEqual("WEBPVP8X"u8)
+            && (header[20] & 0x02) != 0;
+    }
+
+    /// <summary>
+    /// アニメーションを開く。アニメーションでない場合や、読み取れない場合は null を返す。
+    /// </summary>
+    public static async Task<AnimationPlayback?> OpenAsync(byte[] data, CancellationToken token)
     {
         var decoded = await Task.Run(() =>
         {
@@ -79,7 +102,7 @@ public sealed class GifPlayback : IMediaPlayback
         if (decoded == null)
             return null;
 
-        var playback = new GifPlayback(decoded.Item1, decoded.Item2);
+        var playback = new AnimationPlayback(decoded.Item1, decoded.Item2);
         try
         {
             await Task.Run(() => playback.Decode(0), token);
@@ -93,7 +116,7 @@ public sealed class GifPlayback : IMediaPlayback
         }
     }
 
-    private GifPlayback(SKCodec codec, SKCodecFrameInfo[] frames)
+    private AnimationPlayback(SKCodec codec, SKCodecFrameInfo[] frames)
     {
         _codec = codec;
         _frames = frames;
@@ -261,7 +284,7 @@ public sealed class GifPlayback : IMediaPlayback
     }
 
     /// <summary>
-    /// 指定したフレームを <see cref="_pixels"/> に展開する。GIF は前のフレームとの差分のため、途中のフレームも順に展開する。
+    /// 指定したフレームを <see cref="_pixels"/> に展開する。前のフレームとの差分で記録されているため、途中のフレームも順に展開する。
     /// </summary>
     private void Decode(int target)
     {
@@ -309,7 +332,7 @@ public sealed class GifPlayback : IMediaPlayback
             // 壊れたフレームは、展開できたところまでを表示して続ける
             var result = _codec.GetPixels(_info, (IntPtr)pixels, _info.RowBytes, new SKCodecOptions(index, prior));
             if (result != SKCodecResult.Success)
-                Logger.Shared.Debug($"GIF frame {index}: {result}");
+                Logger.Shared.Debug($"Animation frame {index}: {result}");
         }
 
         _decodedIndex = index;
