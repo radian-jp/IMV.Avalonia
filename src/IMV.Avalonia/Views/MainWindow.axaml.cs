@@ -45,7 +45,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         thumbnailList.ImageFactory = IMVImageFactory.Shared;
-        thumbnailList.ContextMenu = new ImageContextMenu(thumbnailList, () => thumbnailList.SelectedImage);
+        thumbnailList.ContextMenu = new ImageContextMenu(thumbnailList, () => thumbnailList.SelectedItem);
 
         DataContext = _vm;
 

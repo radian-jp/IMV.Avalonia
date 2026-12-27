@@ -12,7 +12,7 @@ using System.Diagnostics;
 namespace IMV.Views;
 
 /// <summary>
-/// 画像の右クリックメニュー
+/// 画像とフォルダ（ZIP と PDF を含む）の右クリックメニュー
 /// </summary>
 public class ImageContextMenu : ContextMenu
 {
@@ -36,24 +36,73 @@ public class ImageContextMenu : ContextMenu
         var itemImageCopy = new MenuItem { Header = "イメージをクリップボードにコピー" };
         itemImageCopy.Click += async (_, _) => await CopyImageToClipboard();
 
+        var itemExplorer = new MenuItem { Header = "エクスプローラーで開く" };
+        itemExplorer.Click += async (_, _) => await OpenWithExplorerAsync();
+
         Items.Add(itemOpen);
+        Items.Add(itemExplorer);
         Items.Add(itemImageCopy);
 
         Opening += (_, e) =>
         {
             _vm = getItem();
             e.Cancel = _vm == null;
+
+            itemExplorer.IsVisible = _vm?.Kind == ThumbnailItemKind.Folder;
+            itemOpen.IsVisible = !itemExplorer.IsVisible;
+            itemImageCopy.IsVisible = _vm?.IsFolder == false;
         };
     }
 
-    private async Task OpenWithAssociatedAppAsync()
+    /// <summary>
+    /// フォルダをエクスプローラーで開く。エクスプローラーは、ZIP の中のフォルダも開ける。
+    /// </summary>
+    private async Task OpenWithExplorerAsync()
     {
-        var entry = _vm?.FileEntry;
-        if (entry == null)
+        if (_vm?.FolderPath is not { } folder)
             return;
 
         try
         {
+            // 見つからないフォルダを渡すと、エクスプローラーは別のフォルダを開いてしまう
+            var exists = await Task.Run(() => FileSourceFactory.Create(folder) is { Kind: FileSourceKind.ZipArchiveDirectory } zip
+                ? File.Exists(zip.RootPath)
+                : Directory.Exists(folder));
+            if (!exists)
+                return;
+
+            // カンマは区切りとして扱われるため、空白がなくても引用符で囲む
+            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            Process.Start(explorer, $"\"{folder}\"");
+        }
+        catch (Exception ex)
+        {
+            Logger.Shared.Error(ex.ToString());
+        }
+    }
+
+    /// <returns>フォルダとして扱っている PDF（ZIP の中のものを含む）や ZIP のファイル。見つからない場合は null</returns>
+    private static IFileEntry? GetFolderFile(string folder)
+    {
+        if (FileEnumeratorFactory.Create(folder) is DocumentFileEnumerator document)
+            return document.Source;
+
+        return File.Exists(folder) ? new DirectoryFileEntry(folder) : null;
+    }
+
+    private async Task OpenWithAssociatedAppAsync()
+    {
+        if (_vm is not { } item)
+            return;
+
+        try
+        {
+            var entry = item.FolderPath is { } folder
+                ? await Task.Run(() => GetFolderFile(folder))
+                : item.FileEntry;
+            if (entry == null)
+                return;
+
             // PDF などのページは元のファイルを、実ファイルはそのまま、ZIP内部などはテンポラリに展開して開く
             var source = entry is IRenderableFileEntry page ? page.Source : entry;
             var path = File.Exists(source.LogicalPath)

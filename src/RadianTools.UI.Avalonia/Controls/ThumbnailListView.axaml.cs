@@ -126,6 +126,9 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// <summary>フォルダの内容を入れ替えている間かどうか。</summary>
     private bool _isLoadingFolder;
 
+    /// <summary>選択中のアイテム（フォルダを含む）。</summary>
+    public ThumbnailItemViewModel? SelectedItem => PART_ListBox.SelectedItem as ThumbnailItemViewModel;
+
     /// <summary>選択中の画像。フォルダを選択している場合は null。</summary>
     public ThumbnailItemViewModel? SelectedImage
         => PART_ListBox.SelectedItem is ThumbnailItemViewModel { IsFolder: false } item ? item : null;
