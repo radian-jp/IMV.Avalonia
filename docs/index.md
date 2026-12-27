@@ -2,7 +2,7 @@
 
 IMV は、Windows 用の画像・動画ビューアーです。フォルダツリーとサムネイル一覧から画像を選び、2ページの見開きで表示できます。ZIP や PDF も、フォルダと同じようにそのまま開けます。
 
-![IMV のメインウィンドウと画像ウィンドウ](https://github.com/user-attachments/assets/620b5bbb-524b-40af-b31e-5ee3010bcf47)
+![IMV のメインウィンドウと画像ウィンドウ](https://github.com/user-attachments/assets/6c03276c-a803-42d6-8413-68dabccc6cf5)
 
 ## 動作環境
 
