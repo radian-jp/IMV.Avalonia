@@ -112,14 +112,14 @@
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
                                 <TextBlock Text="開ける画像の大きさの上限（MB）" />
-                                <TextBlock Classes="note" Text="展開した後の大きさで、幅 × 高さ × 4 バイトが目安です。初期値は 1024 です（16384×16384 の画像まで）。&#10;超える画像は開けず、サムネイルも作りません。増やすと、大きい画像が多いフォルダでメモリを多く使います。" />
+                                <TextBlock Classes="note" Text="展開した後の大きさで、幅 × 高さ × 4 バイトが目安です。初期値の 1024 では、16384×16384 の画像まで開けます。&#10;超える画像は開けず、サムネイルも作りません。増やすと、大きい画像が多いフォルダでメモリを多く使います。" />
                             </StackPanel>
                             <NumericUpDown x:Name="maxImage" Increment="128" />
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
                                 <TextBlock Text="画像の先読みに使うメモリの上限（MB）" />
-                                <TextBlock Classes="note" Text="画像ウィンドウで、次と前のページを先に読み込んでおきます。初期値は 512 です。0 は先に読み込みません。&#10;1枚で、幅 × 高さ × 4 バイトを使います（8000×9000 の画像は約 275MB）。" />
+                                <TextBlock Classes="note" Text="画像ウィンドウで、次と前のページを先に読み込んでおきます。初期値は 512 です。0 は先に読み込みません。&#10;1枚で、幅 × 高さ × 4 バイトを使います。8000×9000 の画像では約 275MB です。" />
                             </StackPanel>
                             <NumericUpDown x:Name="prefetchSize" Increment="128" Minimum="0" />
                         </Grid>
@@ -165,7 +165,7 @@
                                 <TextBlock
                                     x:Name="loadThreadsNote"
                                     Classes="note"
-                                    Text="推奨は 0（自動）です。この PC では {0} になります（論理プロセッサ数 {1} の半分）。&#10;増やすと速くなることがありますが、CPU の負荷も上がります。HDD やネットワーク上のフォルダで遅い場合は、1～2 をお試しください。" />
+                                    Text="推奨は 0（自動）です。この PC では、論理プロセッサ数 {1} の半分の {0} になります。&#10;増やすと速くなることがありますが、CPU の負荷も上がります。HDD やネットワーク上のフォルダで遅い場合は、1～2 をお試しください。" />
                             </StackPanel>
                             <NumericUpDown x:Name="loadThreads" Minimum="0" />
                         </Grid>
