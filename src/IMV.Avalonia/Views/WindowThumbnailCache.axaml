@@ -38,6 +38,17 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
+        <!--  並べ替えの見出し。文字の下に敷いて、見出し全体を押せるようにする  -->
+        <Style Selector="Grid.row > Button.sort">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="Grid.row > TextBlock.sort">
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
         <Style Selector="ListBoxItem">
             <Setter Property="Padding" Value="0" />
             <Setter Property="MinHeight" Value="30" />
@@ -88,18 +99,42 @@
                             Click="OnSelectAllClick"
                             IsEnabled="False"
                             ToolTip.Tip="すべて選択" />
-                        <TextBlock Grid.Column="1" Text="フォルダ" />
+                        <Button
+                            Grid.Column="1"
+                            AutomationProperties.Name="フォルダで並べ替え"
+                            Classes="sort"
+                            Click="OnSortClick"
+                            Tag="{x:Static views:ThumbnailCacheSort.Path}" />
+                        <TextBlock
+                            x:Name="pathHeader"
+                            Grid.Column="1"
+                            Classes="sort"
+                            Text="フォルダ" />
                         <TextBlock
                             Grid.Column="2"
                             Classes="number count"
                             Text="画像数" />
-                        <TextBlock
+                        <Button
                             Grid.Column="3"
-                            Classes="number size"
-                            Text="サイズ" />
+                            AutomationProperties.Name="サイズで並べ替え"
+                            Classes="sort"
+                            Click="OnSortClick"
+                            Tag="{x:Static views:ThumbnailCacheSort.Size}" />
                         <TextBlock
+                            x:Name="sizeHeader"
+                            Grid.Column="3"
+                            Classes="sort number size"
+                            Text="サイズ" />
+                        <Button
                             Grid.Column="4"
-                            Classes="date"
+                            AutomationProperties.Name="最終使用日時で並べ替え"
+                            Classes="sort"
+                            Click="OnSortClick"
+                            Tag="{x:Static views:ThumbnailCacheSort.LastAccess}" />
+                        <TextBlock
+                            x:Name="dateHeader"
+                            Grid.Column="4"
+                            Classes="sort date"
                             Text="最終使用日時" />
                     </Grid>
                 </Border>

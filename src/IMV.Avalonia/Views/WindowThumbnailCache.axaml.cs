@@ -1,10 +1,21 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Selection;
 using Avalonia.Interactivity;
 using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
 using RadianTools.UI.Interop;
 
 namespace IMV.Views;
+
+/// <summary>
+/// キャッシュ管理画面の並べ替えの基準
+/// </summary>
+public enum ThumbnailCacheSort
+{
+    Path,
+    Size,
+    LastAccess
+}
 
 /// <summary>
 /// キャッシュ管理画面の1行
@@ -22,6 +33,24 @@ public sealed class ThumbnailCacheRow(ThumbnailCacheFolder folder)
     /// </summary>
     public static string FormatSize(long size)
         => $"{(size > 0 ? Math.Max(size / 1024.0 / 1024, 0.01) : 0):N2}MB";
+
+    /// <summary>
+    /// 行を並べ替える。サイズか日時が同じ場合は、常にフォルダの順にする。
+    /// </summary>
+    public static ThumbnailCacheRow[] Sort(IEnumerable<ThumbnailCacheRow> rows, ThumbnailCacheSort sort, bool descending)
+    {
+        if (sort == ThumbnailCacheSort.Path)
+        {
+            return (descending
+                ? rows.OrderByDescending(x => x.Path, NaturalStringComparer.Shared)
+                : rows.OrderBy(x => x.Path, NaturalStringComparer.Shared)).ToArray();
+        }
+
+        long GetKey(ThumbnailCacheRow row) => sort == ThumbnailCacheSort.Size ? row.Folder.Size : row.Folder.LastAccessUtc.Ticks;
+        return (descending ? rows.OrderByDescending(GetKey) : rows.OrderBy(GetKey))
+            .ThenBy(x => x.Path, NaturalStringComparer.Shared)
+            .ToArray();
+    }
 }
 
 /// <summary>
@@ -31,6 +60,8 @@ public partial class WindowThumbnailCache : Window
 {
     private readonly string _cacheFolder = "";
     private bool _deleting;
+    private ThumbnailCacheSort _sort = ThumbnailCacheSort.Path;
+    private bool _descending;
 
     /// <summary>
     /// デザイン画面・Runtime Loader用
@@ -46,6 +77,7 @@ public partial class WindowThumbnailCache : Window
         Resources["SizeWidth"] = 96 * scale;
         Resources["DateWidth"] = 140 * scale;
         this.FitToScreen();
+        UpdateHeaders();
         cacheFolderText.Text = $"保存先: {cacheFolder}";
         Opened += async (_, _) => await LoadAsync();
     }
@@ -60,10 +92,7 @@ public partial class WindowThumbnailCache : Window
         try
         {
             var folders = await ThumbnailCacheManager.GetFoldersAsync(_cacheFolder);
-            folderList.ItemsSource = folders
-                .OrderBy(x => x.Path, NaturalStringComparer.Shared)
-                .Select(x => new ThumbnailCacheRow(x))
-                .ToArray();
+            folderList.ItemsSource = ThumbnailCacheRow.Sort(folders.Select(x => new ThumbnailCacheRow(x)), _sort, _descending);
             message.Text = folders.Count == 0 ? "キャッシュはありません" : "";
         }
         catch (Exception ex)
@@ -72,6 +101,48 @@ public partial class WindowThumbnailCache : Window
             await MessageBoxWindow.ShowError(this, $"キャッシュを読み込めませんでした。\n\n{ex.Message}", Title!);
         }
         UpdateSelection();
+    }
+
+    private void OnSortClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: ThumbnailCacheSort sort })
+            return;
+
+        // 同じ見出しなら逆順にする。サイズと日時は、大きい順と新しい順から始める
+        _descending = sort == _sort ? !_descending : sort != ThumbnailCacheSort.Path;
+        _sort = sort;
+        UpdateHeaders();
+
+        // 読み込み中の場合は、読み込んだ後に並べ替わる
+        if (folderList.ItemsSource is not ThumbnailCacheRow[] { Length: > 0 } rows)
+            return;
+
+        // 選択は、並べ替えた後の行に移す
+        var selected = folderList.SelectedItems!.OfType<ThumbnailCacheRow>().ToHashSet();
+        rows = ThumbnailCacheRow.Sort(rows, _sort, _descending);
+        folderList.ItemsSource = rows;
+        using (folderList.Selection.BatchUpdate())
+        {
+            for (var i = 0; i < rows.Length; i++)
+            {
+                if (selected.Contains(rows[i]))
+                    folderList.Selection.Select(i);
+            }
+        }
+        folderList.ScrollIntoView(0);
+        UpdateSelection();
+    }
+
+    /// <summary>
+    /// 並べ替えの基準の見出しに、向きを表示する。
+    /// </summary>
+    private void UpdateHeaders()
+    {
+        var mark = _descending ? "▼" : "▲";
+        pathHeader.Text = _sort == ThumbnailCacheSort.Path ? $"フォルダ {mark}" : "フォルダ";
+        // 右揃えのため、文字の位置が変わらないように左側に付ける
+        sizeHeader.Text = _sort == ThumbnailCacheSort.Size ? $"{mark} サイズ" : "サイズ";
+        dateHeader.Text = _sort == ThumbnailCacheSort.LastAccess ? $"最終使用日時 {mark}" : "最終使用日時";
     }
 
     private ThumbnailCacheFolder[] GetSelectedFolders()
