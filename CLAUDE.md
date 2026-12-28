@@ -12,6 +12,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 - `tests/IMV.Tests`: アプリの自動テスト。`Samples.cs` と `TestBase.cs` は、共通ライブラリのテストのものをリンクで取り込む
 - `tests/MANUAL_TESTS.md`: 手で操作して確認する項目と、確認の記録
 - `external/rsimage`: 画像デコード用 DLL のソース（Rust、サブモジュール）。通常のビルドでは不要
+- `DECISIONS.md`: ライブラリの選択などの判断と理由。検討し直す前に読み、新しく判断したら（採用しなかった場合も）追記する
 - `docs`: Web マニュアル（VitePress）。GitHub Actions の「マニュアルの公開」を手動で実行すると公開される。`npm --prefix docs run dev` で表示を確認する。
   画面の説明の枠と番号は `UiImage` で画像に重ねる（書き方は `docs/.vitepress/theme/UiImage.vue` のコメント）
 
