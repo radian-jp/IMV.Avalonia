@@ -30,6 +30,9 @@ public class IMVConfig
     /// <summary>ファイル名の行数の上限</summary>
     public const int MaxThumbnailNameLines = 10;
 
+    /// <summary>先読みに使うメモリの設定の上限（MB）</summary>
+    public const int MaxImagePrefetchMB = 16384;
+
     /// <summary>全体のフォント。空の場合は既定のフォント</summary>
     public string FontFamily { get; set; } = "";
 
@@ -90,4 +93,7 @@ public class IMVConfig
     // ImageWindow設定
     public WindowInfo ImageWindowInfo { get; set; } = new WindowInfo();
     public ImageWindowPageMode ImageWindowPageMode { get; set; } = ImageWindowPageMode.DoubleRL;
+
+    /// <summary>次と前のページの画像を先に読み込んでおくための、メモリの上限（MB）。0 は先に読み込まない</summary>
+    public int ImagePrefetchMB { get; set; } = 512;
 }

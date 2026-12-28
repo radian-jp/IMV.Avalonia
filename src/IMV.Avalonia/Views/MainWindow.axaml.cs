@@ -445,8 +445,11 @@ public partial class MainWindow : Window
             _vm.ViewState.SelectedThumbnailIndex = index;
         }
 
-        if (_imageWindow != null)
-            await _imageWindow.SetPageModeAsync(config.ImageWindowPageMode);
+        if (_imageWindow is { } imageWindow)
+        {
+            imageWindow.SetPrefetchLimit(config.ImagePrefetchMB);
+            await imageWindow.SetPageModeAsync(config.ImageWindowPageMode);
+        }
     }
 
     private async void OnManualClick(object? sender, RoutedEventArgs e) => await OpenUrlAsync(ManualUrl, "マニュアル");

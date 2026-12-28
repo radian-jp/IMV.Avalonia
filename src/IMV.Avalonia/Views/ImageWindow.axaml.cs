@@ -9,6 +9,8 @@ using IMV.Common;
 using IMV.Config;
 using IMV.Media;
 using IMV.State;
+using RadianTools.UI.Imaging;
+using RadianTools.UI.IO;
 using RadianTools.UI.ViewModels;
 
 public enum ImageWindowPageMode
@@ -83,6 +85,17 @@ public partial class ImageWindow : Window
     /// <summary><see cref="SelectedIndex"/> のページを表示し終えたかどうか。読み込み中と、途中でやめた場合は false</summary>
     private bool _isShown;
 
+    private readonly ImagePrefetcher _prefetcher = new(IMVImageFactory.Shared, 0)
+    {
+        CanPrefetch = entry => !VideoPlaybackFactory.Shared.CanOpen(entry.DisplayName)
+    };
+
+    /// <summary>最後に前のページへ移動した場合は true。先読みで、移動した方向のページを優先する</summary>
+    private bool _isMovingBack;
+
+    /// <summary>スライダーをマウスで押している間は true</summary>
+    private bool _isDragging;
+
     private int SelectedIndex
     {
         get => _imageViewState!.SelectedThumbnailIndex;
@@ -100,6 +113,7 @@ public partial class ImageWindow : Window
         // ウィンドウ状態を復元
         config.ImageWindowInfo.Restore(this);
         PageMode = config.ImageWindowPageMode;
+        SetPrefetchLimit(config.ImagePrefetchMB);
 
         _delayPageLoadTimer.Tick += OnDelayPageLoadStart;
 
@@ -110,7 +124,12 @@ public partial class ImageWindow : Window
         {
             viewer.ImageFactory = IMVImageFactory.Shared;
             viewer.PlaybackFactory = VideoPlaybackFactory.Shared;
+            viewer.Prefetcher = _prefetcher;
         }
+
+        // ドラッグ中は先読みしない。離したことは、スライダーの外でも分かるようにウィンドウで受け取る
+        PageSlider.AddHandler(PointerPressedEvent, (_, _) => _isDragging = true, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, OnPreviewPointerReleased, RoutingStrategies.Tunnel);
 
         LeftImage.ContextMenu = new ImageContextMenu(LeftImage, () => _currentLeft);
         RightImage.ContextMenu = new ImageContextMenu(RightImage, () => _currentRight);
@@ -129,6 +148,7 @@ public partial class ImageWindow : Window
         config.ImageWindowPageMode = PageMode;
         IMVConfig.Shared.Save(config);
 
+        _prefetcher.Dispose();
         LeftImage.Clear();
         RightImage.Clear();
 
@@ -141,6 +161,7 @@ public partial class ImageWindow : Window
     private void BeginDelayPageLoad(int index)
     {
         CancelPageRequests();
+        _prefetcher.Stop();
         _delayLoadPageIndex = index;
 
         // 読み込み中のページは通り過ぎたため、後から表示されないようにする
@@ -221,6 +242,7 @@ public partial class ImageWindow : Window
 
         _items = items ?? Array.Empty<ThumbnailItemViewModel>();
         _imageViewState = imageViewState;
+        _isMovingBack = false;
 
         // 範囲が狭くなると、スライダーの位置も変わる
         _updatingSlider = true;
@@ -230,6 +252,7 @@ public partial class ImageWindow : Window
         if (_items.Count == 0)
         {
             SelectedIndex = 0;
+            _prefetcher.Keep([]);
             await ClearAsync();
             UpdateTitle(0, null);
             return;
@@ -263,6 +286,52 @@ public partial class ImageWindow : Window
 
         // タイトル更新（ロード完了）
         UpdateTitle(index, pages);
+
+        StartPrefetch();
+    }
+
+    /// <summary>
+    /// 先に読み込んでおく画像の、メモリ使用量の上限を変更する。
+    /// </summary>
+    /// <param name="megabytes">0 の場合は先に読み込まない</param>
+    public void SetPrefetchLimit(int megabytes)
+    {
+        _prefetcher.MaxBytes = Math.Clamp(megabytes, 0, IMVConfig.MaxImagePrefetchMB) * 1024L * 1024;
+        StartPrefetch();
+    }
+
+    /// <summary>
+    /// 表示し終えて操作も止まっている場合に、次と前のページを先に読み込む。
+    /// </summary>
+    private void StartPrefetch()
+    {
+        if (_isShown && !_isDragging && _delayLoadPageIndex == null && _pageRequests.Next == null)
+            _ = _prefetcher.StartAsync(GetNeighborEntries(SelectedIndex));
+    }
+
+    /// <summary>
+    /// 次と前のページのファイルを、先読みで優先する順に返す。
+    /// </summary>
+    private IReadOnlyList<IFileEntry> GetNeighborEntries(int index)
+    {
+        var step = (int)PageSlider.SmallChange * (_isMovingBack ? -1 : 1);
+        return [.. GetEntries(index + step), .. GetEntries(index - step)];
+    }
+
+    private IEnumerable<IFileEntry> GetEntries(int index)
+    {
+        // 左から順に表示するため、同じ順にする
+        var pages = GetCurrentPageViewModel(index);
+        return new[] { pages.Left?.FileEntry, pages.Right?.FileEntry }.OfType<IFileEntry>();
+    }
+
+    private void OnPreviewPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_isDragging)
+            return;
+
+        _isDragging = false;
+        StartPrefetch();
     }
 
     /// <summary>
@@ -346,6 +415,7 @@ public partial class ImageWindow : Window
             return;
         }
 
+        _isMovingBack = index < SelectedIndex;
         SelectedIndex = index;
         await RefreshAsync();
     }
@@ -392,6 +462,9 @@ public partial class ImageWindow : Window
         UpdateSlider(index);
 
         var pages = GetCurrentPageViewModel(index);
+
+        // 今まで表示していた画像は、隣のページになる場合は残し、それ以外は表示が変わったときに破棄する
+        _prefetcher.Keep([.. GetEntries(index), .. GetNeighborEntries(index)]);
 
         // タイトル更新（ロード開始）
         UpdateTitle(index, pages, true);

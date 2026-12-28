@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Media.Imaging;
 using RadianTools.UI.Imaging;
 using RadianTools.UI.IO;
 using RadianTools.UI.Logging;
@@ -18,13 +17,16 @@ public partial class MediaViewerControl : UserControl
     private IMediaPlayback? _playback;
 
     /// <summary>表示中の静止画</summary>
-    private Bitmap? _image;
+    private LoadedImage? _image;
 
     /// <summary>画像を作成するファクトリ。作成した画像は、表示が終わるとこのコントロールが破棄する</summary>
     public IImageFactory ImageFactory { get; set; } = new RsImageFactory();
 
     /// <summary>動画などを開くファクトリ。null の場合は、画像とアニメーションだけを表示する。</summary>
     public IMediaPlaybackFactory? PlaybackFactory { get; set; }
+
+    /// <summary>画像の先読み。設定すると、画像をここから取り出し、表示し終えたら返す。複数のコントロールで共有できる。</summary>
+    public ImagePrefetcher? Prefetcher { get; set; }
 
     public MediaViewerControl()
     {
@@ -84,16 +86,29 @@ public partial class MediaViewerControl : UserControl
 
     private async Task ShowImageAsync(IFileEntry entry, CancellationToken token)
     {
-        var image = await ImageFactory.CreateImageFromEntryAsync(entry, token);
+        var image = Prefetcher is { } prefetcher
+            ? await prefetcher.GetAsync(entry, token)
+            : await LoadedImage.LoadAsync(ImageFactory, entry, token);
         if (token.IsCancellationRequested)
         {
-            image?.Dispose();
+            Release(image);
             return;
         }
 
         Clear();
         _image = image;
-        PART_Image.Source = image;
+        PART_Image.Source = image?.Bitmap;
+    }
+
+    private void Release(LoadedImage? image)
+    {
+        if (image == null)
+            return;
+
+        if (Prefetcher is { } prefetcher)
+            prefetcher.Return(image);
+        else
+            image.Dispose();
     }
 
     /// <summary>
@@ -107,8 +122,9 @@ public partial class MediaViewerControl : UserControl
         PART_Image.Source = null;
 
         // 大きい画像は1枚で 100MB 近くになり、GC に任せると、続けて切り替えたときに溜まっていく
-        _image?.Dispose();
+        var image = _image;
         _image = null;
+        Release(image);
     }
 
     /// <summary>

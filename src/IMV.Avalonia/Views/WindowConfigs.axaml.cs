@@ -50,6 +50,7 @@ public partial class WindowConfigs : Window
         thumbnailSize.Minimum = IMVConfig.MinThumbnailSize;
         thumbnailSize.Maximum = IMVConfig.MaxThumbnailSize;
         nameLines.Maximum = IMVConfig.MaxThumbnailNameLines;
+        prefetchSize.Maximum = IMVConfig.MaxImagePrefetchMB;
 
         // 設定済みのフォントは、この PC になくても残す
         string[] installed = [.. FontManager.Current.SystemFonts.Select(x => x.Name)];
@@ -75,6 +76,7 @@ public partial class WindowConfigs : Window
         maxHistory.Value = config.MaxHistory;
         checkUpdate.SelectedIndex = config.CheckUpdateOnStartup ? 1 : 0;
         pageMode.SelectedIndex = Math.Max(0, config.ImageWindowPageMode - ImageWindowPageMode.Single);
+        prefetchSize.Value = Math.Clamp(config.ImagePrefetchMB, 0, IMVConfig.MaxImagePrefetchMB);
         thumbnailSize.Value = Math.Clamp(config.ThumbnailSize, IMVConfig.MinThumbnailSize, IMVConfig.MaxThumbnailSize);
         nameLines.Value = Math.Clamp(config.ThumbnailNameLines, 0, IMVConfig.MaxThumbnailNameLines);
         loadThreads.Value = Math.Clamp(config.ThumbnailLoadThreads, 0, Environment.ProcessorCount);
@@ -100,6 +102,7 @@ public partial class WindowConfigs : Window
         config.FontSize = GetValue(fontSize, _original.FontSize);
         config.ThumbnailSize = GetValue(thumbnailSize, _original.ThumbnailSize);
         config.ThumbnailNameLines = GetValue(nameLines, _original.ThumbnailNameLines);
+        config.ImagePrefetchMB = GetValue(prefetchSize, _original.ImagePrefetchMB);
         config.MaxHistory = GetValue(maxHistory, _original.MaxHistory);
         config.CheckUpdateOnStartup = checkUpdate.SelectedIndex == 1;
         config.ThumbnailLoadThreads = GetValue(loadThreads, _original.ThumbnailLoadThreads);

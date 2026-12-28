@@ -111,6 +111,13 @@
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
+                                <TextBlock Text="画像の先読みに使うメモリの上限（MB）" />
+                                <TextBlock Classes="note" Text="画像ウィンドウで、次と前のページを先に読み込んでおきます。初期値は 512 です。0 は先に読み込みません。&#10;1枚で、幅 × 高さ × 4 バイトを使います（8000×9000 の画像は約 275MB）。" />
+                            </StackPanel>
+                            <NumericUpDown x:Name="prefetchSize" Increment="128" Minimum="0" />
+                        </Grid>
+                        <Grid Classes="item" ColumnDefinitions="*,Auto">
+                            <StackPanel>
                                 <TextBlock Text="アドレス履歴の最大件数" />
                             </StackPanel>
                             <NumericUpDown x:Name="maxHistory" Maximum="1000" Minimum="1" />
