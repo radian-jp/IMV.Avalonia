@@ -14,7 +14,8 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 - `external/rsimage`: 画像デコード用 DLL のソース（Rust、サブモジュール）。通常のビルドでは不要
 - `DECISIONS.md`: ライブラリの選択などの判断と理由。検討し直す前に読み、新しく判断したら（採用しなかった場合も）追記する
 - `docs`: Web マニュアル（VitePress）。GitHub Actions の「マニュアルの公開」を手動で実行すると公開される。`npm --prefix docs run dev` で表示を確認する。
-  画面の説明の枠と番号は `UiImage` で画像に重ねる（書き方は `docs/.vitepress/theme/UiImage.vue` のコメント）
+  画面の説明の枠と番号は `UiImage` で画像に重ねる（書き方は `docs/.vitepress/theme/UiImage.vue` のコメント）。
+  最初のページの画像 `docs/public/overview.png` は、README でも使う
 
 ### PDF と複数ページの TIFF の扱い
 
