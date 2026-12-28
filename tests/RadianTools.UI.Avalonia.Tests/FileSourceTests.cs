@@ -62,6 +62,50 @@ public class FileSourceTests : TestBase
         }
     }
 
+    /// <summary>壊れた画像も読める範囲で表示するため、.NET の版に関係なく、エラーにせずに読み取る。</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task 内容が壊れたZIPも読み込む(bool compress)
+    {
+        var random = new Random(1);
+        var data = Enumerable.Range(0, 100_000).Select(_ => (byte)random.Next(64)).ToArray();
+        var zip = Samples.Zip(Encoding.UTF8, ("a.bin", data, compress));
+        zip[zip.Length / 2] ^= 0xFF;
+        var entry = FileEnumeratorFactory.Create(WriteFile("a.zip", zip)).Enumerate().Single();
+
+        var actual = new byte[data.Length];
+        await using var stream = await entry.OpenReadAsync();
+        await stream.ReadExactlyAsync(actual);
+        CollectionAssert.AreNotEqual(data, actual);
+        CollectionAssert.AreEqual(data[..40_000], actual[..40_000]);
+    }
+
+    [TestMethod]
+    public async Task 記録された大きさを超えて展開しない()
+    {
+        // ZIP の目次に記録された、展開後の大きさだけを書き換える
+        var zip = Samples.Zip(Encoding.UTF8, ("a.bin", new byte[1_000_000], true));
+        var directory = BitConverter.ToInt32(zip, zip.Length - 6);
+        BitConverter.GetBytes(1000).CopyTo(zip, directory + 24);
+
+        var entry = FileEnumeratorFactory.Create(WriteFile("a.zip", zip)).Enumerate().Single();
+        Assert.AreEqual(1000, entry.Length);
+        Assert.HasCount(1000, (await entry.ReadAllBytesAsync())!);
+    }
+
+    [TestMethod]
+    public async Task 多数の項目のあるZIP()
+    {
+        // 名前の長さを変え、目次の中で項目の位置がずれないことを確かめる
+        var files = Enumerable.Range(0, 3000)
+            .Select(i => (Name: $"{new string('x', i % 90)}{i}.bin", Data: BitConverter.GetBytes(i * 7919), Compress: i % 2 == 0))
+            .ToArray();
+        var entries = FileEnumeratorFactory.Create(WriteFile("a.zip", Samples.Zip(Encoding.UTF8, files))).Enumerate().ToArray();
+        foreach (var i in new[] { 0, 1, 1498, 1499, 2998, 2999 })
+            CollectionAssert.AreEqual(files[i].Data, await entries[i].ReadAllBytesAsync(), files[i].Name);
+    }
+
     [TestMethod]
     public async Task 拡張情報の付いた無圧縮のZIP()
     {
