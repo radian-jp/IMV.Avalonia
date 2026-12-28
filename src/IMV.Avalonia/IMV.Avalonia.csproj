@@ -10,7 +10,7 @@
     <Company>RadianTools</Company>
     <Authors>radian</Authors>
     <ApplicationIcon>icon\imv.ico</ApplicationIcon>
-    <Version>0.0.10</Version>
+    <Version>0.0.11</Version>
     <Product>IMV</Product>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- LibVLC は容量が大きいため、使用する x64 版だけを出力する -->
