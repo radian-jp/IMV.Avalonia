@@ -40,6 +40,9 @@
             <Setter Property="Background" Value="#5CB8FF" />
             <Setter Property="Foreground" Value="White" />
         </Style>
+        <Style Selector="TextBlock.addressError">
+            <Setter Property="Foreground" Value="#FF9A9A" />
+        </Style>
         <Style Selector="StackPanel.sideBar Button.toolButton">
             <Setter Property="Height" Value="32" />
         </Style>
@@ -203,7 +206,7 @@
                 Grid.Column="2"
                 Margin="8,0,4,0"
                 VerticalAlignment="Center"
-                Foreground="#FF9A9A"
+                Classes="addressError"
                 IsVisible="False" />
             <Button
                 x:Name="clearHistoryButton"

@@ -3,6 +3,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using IMV.State;
 using RadianTools.UI.Common;
+using RadianTools.UI.IO;
 
 public partial class MainWindowViewModel : ObservableObject
 {
@@ -19,7 +20,8 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnSelectedFolderChanged(IFolderItem? value)
     {
         // ツリーの選択が外れても、一覧は開いたままにする
-        if (value != null)
+        // スマートフォンの中は、先に読み込む必要があるため、メインウィンドウで開く
+        if (value != null && !PortableDevices.IsPortablePath(value.FilePath))
             CurrentFolder = value.FilePath;
     }
 }

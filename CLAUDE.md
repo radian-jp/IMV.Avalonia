@@ -30,6 +30,14 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
   「.pdf」などで終わる名前のフォルダとは、`ZipDocumentFinder` で ZIP の中を調べて区別する
 - パスワード付きの PDF は対象外
 
+### スマートフォン（MTP）の扱い
+
+- ドライブとして見えず、`File` や `Directory` では読めない。`PortableDevices` が「PC\機器の名前\…」の形のパスで扱い、
+  `PortableShell` がシェルの機能で読む。パスを扱う処理では、`PortableDevices.IsPortablePath` の場合を分ける
+- 機器とのやり取りは時間がかかる。UI スレッドで待たないよう、`PortableDevices.Open` を別スレッドで呼んでから一覧に表示する
+- 動画、PDF、ZIP、複数ページの TIFF の2ページ目以降は対象外
+- テストでは、`FakePortableShell` に置き換える
+
 ### 実行時に作られるファイル
 
 | 種類 | 場所 | 扱うクラス |

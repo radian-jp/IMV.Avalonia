@@ -46,7 +46,8 @@ public class ImageContextMenu : ContextMenu
         Opening += (_, e) =>
         {
             _vm = getItem();
-            e.Cancel = _vm == null;
+            // スマートフォンの中のフォルダは、使える項目がない
+            e.Cancel = _vm == null || PortableDevices.IsPortablePath(_vm.FolderPath);
 
             itemExplorer.IsVisible = _vm?.Kind == ThumbnailItemKind.Folder;
             itemOpen.IsVisible = !itemExplorer.IsVisible;

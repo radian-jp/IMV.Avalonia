@@ -6,6 +6,8 @@ using Avalonia.VisualTree;
 using RadianTools.UI.Windows;
 using RadianTools.UI.Collections;
 using RadianTools.UI.Common;
+using RadianTools.UI.IO;
+using RadianTools.UI.Logging;
 using RadianTools.UI.ViewModels;
 using System.Collections.ObjectModel;
 
@@ -82,7 +84,7 @@ public partial class FolderTreeView : UserControl, IDisposable
     public event EventHandler<FolderItemEventArgs>? SelectedItemChanged;
 
     /// <summary>
-    /// ドライブの増減や名前の変化を、ツリーに反映した後に発生するイベント。
+    /// ドライブや機器の増減と、名前の変化を、ツリーに反映した後に発生するイベント。
     /// </summary>
     public event EventHandler<DrivesChangedEventArgs>? DrivesChanged;
 
@@ -147,7 +149,11 @@ public partial class FolderTreeView : UserControl, IDisposable
         if (change.Property == SelectedItemProperty)
             OnSelectedItemChanged();
         else if (change.Property == RootModeProperty)
+        {
             CreateRootItems();
+            if (_driveWatcher != null)
+                _updateDevicesTask = UpdateDevicesAsync(++_updateDrivesVersion);
+        }
     }
 
     private void OnSelectedItemChanged()
@@ -170,8 +176,15 @@ public partial class FolderTreeView : UserControl, IDisposable
         if (string.IsNullOrEmpty(filePath))
             return null;
 
+        // 機器は、ツリーを作った後で追加される
+        if (PortableDevices.IsPortablePath(filePath))
+        {
+            await _updateDevicesTask;
+            token.ThrowIfCancellationRequested();
+        }
+
         // 「ピクチャ」などの特殊フォルダは対象にしない
-        var drives = GetDrives().ToArray();
+        var drives = GetDrives().Concat(GetDevices()).ToArray();
 
         // 再帰的にパスを探索
         return await SearchChildFromFilePathAsync(filePath, drives, token);
@@ -181,10 +194,15 @@ public partial class FolderTreeView : UserControl, IDisposable
     private IEnumerable<FolderTreeItemViewModel> GetDrives()
         => _rootItems.Where(x => x.FilePath.Length > 0 && Path.GetPathRoot(x.FilePath) == x.FilePath);
 
-    #region ドライブの増減
+    /// <summary>ツリーの最上位にある、スマートフォンなどの機器を取得します。ドライブのすぐ後に並びます。</summary>
+    private IEnumerable<FolderTreeItemViewModel> GetDevices()
+        => _rootItems.Where(x => PortableDevices.IsPortablePath(x.FilePath));
+
+    #region ドライブと機器の増減
 
     private DriveChangeWatcher? _driveWatcher;
     private int _updateDrivesVersion;
+    private Task _updateDevicesTask = Task.CompletedTask;
 
     /// <inheritdoc/>
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -195,6 +213,7 @@ public partial class FolderTreeView : UserControl, IDisposable
         {
             _driveWatcher = new DriveChangeWatcher(topLevel);
             _driveWatcher.Changed += OnDriveChanged;
+            _updateDevicesTask = UpdateDevicesAsync(_updateDrivesVersion);
         }
     }
 
@@ -214,6 +233,8 @@ public partial class FolderTreeView : UserControl, IDisposable
     private async void OnDriveChanged(object? sender, EventArgs e)
     {
         var version = ++_updateDrivesVersion;
+        _updateDevicesTask = UpdateDevicesAsync(version);
+
         IFolderItem[] items;
         try
         {
@@ -227,15 +248,41 @@ public partial class FolderTreeView : UserControl, IDisposable
         }
 
         if (version == _updateDrivesVersion && !_disposed)
-            UpdateDrives(items);
+            UpdateRootItems(GetDrives().ToArray(), items, 0);
     }
 
     /// <summary>
-    /// ドライブの一覧を、文字と名前で今のツリーと比べ、変化した分だけを反映します。変化のないドライブの展開や選択は保たれます。
+    /// 接続中の機器をツリーに反映します。写真の読み込みなどで待たされることがあるため、ドライブとは別に行います。
     /// </summary>
-    private void UpdateDrives(IReadOnlyList<IFolderItem> items)
+    private async Task UpdateDevicesAsync(int version)
     {
-        var removed = GetDrives().Where(x => !items.Any(item => IsSame(x, item))).ToArray();
+        var factory = _factory;
+        IFolderItem[] items;
+        try
+        {
+            items = await Task.Run(() => factory.GetDeviceItems().ToArray());
+        }
+        catch (Exception ex)
+        {
+            // 機器のドライバーによって様々なエラーがありえる。機器が使えないだけで、ほかの操作は続けられるようにする
+            Logger.Shared.Error(ex.ToString());
+            return;
+        }
+
+        if (version == _updateDrivesVersion && !_disposed)
+            UpdateRootItems(GetDevices().ToArray(), items, GetDrives().Count());
+    }
+
+    /// <summary>
+    /// ドライブまたは機器の一覧を、パスと名前で今のツリーと比べ、変化した分だけを反映します。変化のないものの展開や選択は保たれます。
+    /// </summary>
+    /// <param name="current">今のツリーにあるもの</param>
+    /// <param name="items">新しい一覧</param>
+    /// <param name="start">ツリーの最上位で、一覧の先頭になる位置</param>
+    private void UpdateRootItems(
+        IReadOnlyList<FolderTreeItemViewModel> current, IReadOnlyList<IFolderItem> items, int start)
+    {
+        var removed = current.Where(x => !items.Any(item => IsSame(x, item))).ToArray();
         foreach (var drive in removed)
         {
             // 配下を選択したまま取り除くと、残ったアイテムが選択されることがあるため、先に解除する
@@ -246,23 +293,25 @@ public partial class FolderTreeView : UserControl, IDisposable
             drive.Dispose();
         }
 
-        // ドライブは先頭に並び、残っているドライブの順番は変わらないため、違う位置に挿入していく
+        // 続けて並び、残っているものの順番は変わらないため、違う位置に挿入していく
         var added = false;
         for (int i = 0; i < items.Count; i++)
         {
-            if (i < _rootItems.Count && IsSame(_rootItems[i], items[i]))
+            var index = start + i;
+            if (index < _rootItems.Count && IsSame(_rootItems[index], items[i]))
             {
                 items[i].Dispose();
                 continue;
             }
 
-            _rootItems.Insert(i, new FolderTreeItemViewModel(_factory, items[i], null));
+            _rootItems.Insert(index, new FolderTreeItemViewModel(_factory, items[i], null));
             added = true;
         }
 
         if (removed.Length > 0 || added)
             DrivesChanged?.Invoke(this, new DrivesChangedEventArgs(
-                items.Select(x => x.FilePath).ToArray(), removed.Select(x => x.FilePath).ToArray()));
+                GetDrives().Concat(GetDevices()).Select(x => x.FilePath).ToArray(),
+                removed.Select(x => x.FilePath).ToArray()));
 
         static bool IsSame(FolderTreeItemViewModel vm, IFolderItem item)
             => vm.FilePath == item.FilePath && vm.Name == item.DisplayName;
@@ -477,7 +526,7 @@ public partial class FolderTreeView : UserControl, IDisposable
 /// <summary>
 /// ドライブ変更イベントの引数クラス。
 /// </summary>
-/// <param name="Drives">現在のドライブのルートパス（ツリーに並んでいる順）</param>
+/// <param name="Drives">現在のドライブと機器のルートパス（ツリーに並んでいる順）</param>
 /// <param name="Removed">ツリーから取り除いたドライブのルートパス。名前が変わって入れ替えたドライブも含む</param>
 public record DrivesChangedEventArgs(IReadOnlyList<string> Drives, IReadOnlyList<string> Removed);
 

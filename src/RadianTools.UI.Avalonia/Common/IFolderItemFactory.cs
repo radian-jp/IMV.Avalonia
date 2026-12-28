@@ -37,6 +37,11 @@ public interface IFolderItemFactory
     IEnumerable<IFolderItem> GetDriveItems();
 
     /// <summary>
+    /// スマートフォンなど、ドライブとして見えない機器のアイテム取得。時間がかかるため <see cref="GetRootItems"/> には含まれない
+    /// </summary>
+    IEnumerable<IFolderItem> GetDeviceItems();
+
+    /// <summary>
     /// ダミーアイテム取得
     /// </summary>
     IFolderItem GetDummyItem();

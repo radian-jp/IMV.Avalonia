@@ -36,6 +36,12 @@ public class WindowsFolderItemFactory : IFolderItemFactory
     }
 
     /// <summary>
+    /// スマートフォンなど、ドライブとして見えない機器を取得します。
+    /// </summary>
+    public IEnumerable<IFolderItem> GetDeviceItems()
+        => IO.PortableDevices.GetDevices().Select(x => new PortableFolderItem(null, x.Path, x.Item));
+
+    /// <summary>
     /// 遅延読み込み用のダミーアイテムを生成します。
     /// </summary>
     public IFolderItem GetDummyItem()

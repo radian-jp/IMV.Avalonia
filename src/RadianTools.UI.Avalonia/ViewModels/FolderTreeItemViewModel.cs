@@ -3,6 +3,7 @@
 using Avalonia.Threading;
 using RadianTools.UI.Common;
 using RadianTools.UI.Interop;
+using RadianTools.UI.IO;
 using System.Collections.ObjectModel;
 using System.IO;
 
@@ -102,6 +103,14 @@ public class FolderTreeItemViewModel : ViewModelBase, IDisposable
         catch
         {
             // アクセス権限エラー等を想定、特に処理はしない
+        }
+
+        // スマートフォンは、ロックを解除してファイル転送を許可するまで中身が見えない。もう一度開けるように、読み込む前の状態に戻す
+        if (folders.Length == 0 && PortableDevices.GetDevicePath(FilePath) == FilePath && !_loadCts.IsCancellationRequested)
+        {
+            _loadTask = null;
+            IsExpanded = false;
+            return;
         }
 
         // 「読み込み中」のダミーアイテムを削除

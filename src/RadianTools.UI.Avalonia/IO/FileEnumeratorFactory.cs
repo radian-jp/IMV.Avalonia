@@ -25,6 +25,7 @@ public static class FileEnumeratorFactory
         return spec.Kind switch
         {
             FileSourceKind.Directory => new DirectoryFileEnumerator(spec.RootPath),
+            FileSourceKind.Portable => new PortableFileEnumerator(spec.RootPath),
             FileSourceKind.ZipArchive => new ZipFileEnumerator(spec.RootPath, ""),
             FileSourceKind.ZipArchiveDirectory => new ZipFileEnumerator(spec.RootPath, spec.InnerPath ?? ""),
             FileSourceKind.Document when spec.InnerPath == null => new DocumentFileEnumerator(new DirectoryFileEntry(spec.RootPath)),

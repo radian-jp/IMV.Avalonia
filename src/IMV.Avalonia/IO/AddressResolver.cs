@@ -35,10 +35,13 @@ public static class AddressResolver
     /// <summary>
     /// 完全なパスを解決する。入力文字列と違い、環境変数などの置き換えは行わない。ディスクやネットワークへのアクセスを伴う。
     /// </summary>
-    /// <param name="path">完全なパス</param>
+    /// <param name="path">完全なパス。スマートフォンなどの中のパス（<see cref="PortableDevices"/>）も可</param>
     /// <returns>解決結果。見つからない場合は null</returns>
     public static AddressTarget? ResolvePath(string path)
     {
+        if (PortableDevices.IsPortablePath(path))
+            return PortableDevices.Open(path) is var (folder, fileName) ? new AddressTarget(folder, fileName) : null;
+
         try
         {
             if (Directory.Exists(path))
@@ -69,6 +72,10 @@ public static class AddressResolver
     private static string? Normalize(string? input)
     {
         var path = Environment.ExpandEnvironmentVariables(input ?? "").Trim().Trim('"').Trim();
+
+        // 「PC\スマートフォンの名前\…」の形
+        if (PortableDevices.IsPortablePath(path))
+            return Path.TrimEndingDirectorySeparator(path);
 
         // 「C:」はカレントフォルダではなくドライブのルートとして扱う
         if (path.Length == 2 && path[1] == ':')

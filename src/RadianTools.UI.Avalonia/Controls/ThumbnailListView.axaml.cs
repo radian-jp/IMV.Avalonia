@@ -557,7 +557,8 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// <param name="maxBufferSize">ZIP 内の圧縮されたファイルを、メモリに展開するサイズの上限（バイト単位）</param>
     private static async Task<bool> CheckMultiPageAsync(ThumbnailItemViewModel item, long maxBufferSize = long.MaxValue)
     {
-        if (item.Kind != ThumbnailItemKind.File || item.FileEntry is not { } file || !TiffFile.IsTiff(file.DisplayName))
+        // 機器の中の TIFF は、フォルダとして開けないため、最初のページだけを表示する
+        if (item.Kind != ThumbnailItemKind.File || item.FileEntry is not { } file || file is PortableFileEntry || !TiffFile.IsTiff(file.DisplayName))
             return item.Kind == ThumbnailItemKind.MultiPageImage;
 
         if (!await Task.Run(() => TiffFile.HasMultiplePages(file, maxBufferSize)).ConfigureAwait(false))
@@ -566,6 +567,8 @@ public partial class ThumbnailListView : UserControl, IDisposable
         await SafeDispatcher.InvokeAsync(() => item.Kind = ThumbnailItemKind.MultiPageImage);
         return true;
     }
+
+    private static readonly RsImageFactory _stillImageFactory = new();
 
     private void LoadEntries()
     {
@@ -594,6 +597,10 @@ public partial class ThumbnailListView : UserControl, IDisposable
             if (!ImageFactory.CanCreate(file))
                 continue;
 
+            // 機器の中の動画は、全体を読み込む必要があるため対象にしない
+            if (file is PortableFileEntry && !_stillImageFactory.CanCreate(file))
+                continue;
+
             var item = new ThumbnailItemViewModel { FileEntry = file };
             _items.Add(item);
             _entries.Add(item);
@@ -606,6 +613,10 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// </summary>
     private IFileEntry? FindFirstImage(string folder, CancellationToken token)
     {
+        // 機器の中では、フォルダを調べている間、写真の読み込みが待たされるため、探さない
+        if (PortableDevices.IsPortablePath(folder))
+            return null;
+
         var maxDepth = Math.Max(1, MaxSearchDepth);
         List<string> folders = [folder];
 

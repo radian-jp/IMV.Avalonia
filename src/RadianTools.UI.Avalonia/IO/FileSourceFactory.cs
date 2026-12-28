@@ -14,6 +14,10 @@ public static class FileSourceFactory
         if (string.IsNullOrWhiteSpace(folder))
             throw new ArgumentException("Folder is empty.", nameof(folder));
 
+        // 機器の中の ZIP などは開けないため、名前では区別しない
+        if (PortableDevices.IsPortablePath(folder))
+            return new FileSourceSpec(FileSourceKind.Portable, folder, null);
+
         var normalized = folder.Replace('\\', '/');
 
         var zipIndex = normalized.IndexOf(".zip/", StringComparison.OrdinalIgnoreCase);

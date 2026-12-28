@@ -29,7 +29,8 @@ public class STAThreadPool : IDisposable
 
     public async Task<T> RunAsync<T>(Func<CancellationToken, T> func, CancellationToken token)
     {
-        var tcs = new TaskCompletionSource<T>();
+        // 待っている側の続きの処理が、このプールのスレッドで実行されないようにする
+        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         if (token.IsCancellationRequested)
         {

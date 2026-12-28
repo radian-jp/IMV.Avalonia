@@ -11,7 +11,10 @@ public enum FileSourceKind
     ZipArchiveDirectory,
 
     /// <summary>PDF や、複数ページの TIFF（ZIP の中のものを含む）</summary>
-    Document
+    Document,
+
+    /// <summary>スマートフォンなど、ドライブとして見えない機器の中のフォルダ</summary>
+    Portable
 }
 
 public interface IFileEntry

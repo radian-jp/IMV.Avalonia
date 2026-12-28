@@ -284,7 +284,20 @@ public partial class MainWindow : Window
     private async void OnSelectedFolderChanged(object? sender, FolderItemEventArgs e)
     {
         // 選択が外れただけの場合は、一覧と同じく、開いていた画像のままにする
-        if (_imageWindow == null || _navigating || e.Item == null)
+        if (_navigating || e.Item == null)
+            return;
+
+        if (PortableDevices.IsPortablePath(e.Item.FilePath))
+        {
+            await OpenPortableFolderAsync(e.Item.FilePath);
+            return;
+        }
+
+        // スマートフォンの読み込み中に、一覧に表示しているフォルダを選び直した場合も、読み込みの結果で上書きしない
+        _navigateVersion++;
+        ResetAddress();
+
+        if (_imageWindow == null)
             return;
 
         // このイベントはバインディングより先に発生するため、一覧を新しいフォルダに切り替えてから表示する
@@ -292,6 +305,63 @@ public partial class MainWindow : Window
         _vm.ViewState.SelectedThumbnailIndex = 0;
 
         await _imageWindow.ShowImagesAsync(thumbnailList.Items, _vm.ViewState);
+    }
+
+    /// <summary>
+    /// ツリーで選択された、スマートフォンなどの中のフォルダを開く。読み込みに時間がかかるため、別スレッドで読み込んでから表示する。
+    /// </summary>
+    private async Task OpenPortableFolderAsync(string folder)
+    {
+        var version = ++_navigateVersion;
+        var target = await ResolveAsync(() => AddressResolver.ResolvePath(folder), version);
+        if (version != _navigateVersion || !IsVisible)
+            return;
+
+        if (target == null)
+        {
+            ShowAddressError("読み込めませんでした");
+            return;
+        }
+
+        // キーで選択を続けて動かせるよう、フォーカスはツリーに残す
+        if (string.Equals(_vm.CurrentFolder, target.Folder, StringComparison.OrdinalIgnoreCase))
+            thumbnailList.Reload();
+        else
+            _vm.CurrentFolder = target.Folder;
+        ResetAddress();
+        ShowDeviceLocked(target.Folder);
+        _vm.ViewState.SelectedThumbnailIndex = 0;
+
+        if (_imageWindow != null)
+            await _imageWindow.ShowImagesAsync(thumbnailList.Items, _vm.ViewState);
+    }
+
+    /// <summary>
+    /// スマートフォンを開いて何も見えない場合に、必要な操作を表示する。
+    /// </summary>
+    private void ShowDeviceLocked(string folder)
+    {
+        if (PortableDevices.GetDevicePath(folder) == folder
+            && thumbnailList.Items.Count == 0
+            && !FileEnumeratorFactory.Create(folder).EnumerateFolders().Any())
+            ShowAddressError("ロックを解除し、USB の用途を「ファイル転送」にしてください");
+    }
+
+    /// <summary>
+    /// 開くフォルダを、別スレッドで求める。時間がかかる場合は、読み込み中であることを表示する。
+    /// </summary>
+    /// <param name="version">始めたときの <see cref="_navigateVersion"/></param>
+    private async Task<AddressTarget?> ResolveAsync(Func<AddressTarget?> resolve, int version)
+    {
+        var task = Task.Run(resolve);
+        if (await Task.WhenAny(task, Task.Delay(500)) != task && version == _navigateVersion && IsVisible)
+        {
+            ShowAddressError("読み込んでいます…");
+
+            // エラーと同じ色では表示しない
+            addressError.Foreground = addressBox.Foreground;
+        }
+        return await task;
     }
 
     /// <summary>
@@ -303,7 +373,7 @@ public partial class MainWindow : Window
             return;
 
         // 開いているフォルダのドライブに変化がなければ、そのままにする
-        var drive = Path.GetPathRoot(folder);
+        var drive = PortableDevices.GetDevicePath(folder) ?? Path.GetPathRoot(folder);
         if (!e.Removed.Contains(drive, StringComparer.OrdinalIgnoreCase))
             return;
 
@@ -491,6 +561,7 @@ public partial class MainWindow : Window
 
     private void ShowAddressError(string? message)
     {
+        addressError.ClearValue(TextBlock.ForegroundProperty);
         addressError.Text = message;
         addressError.IsVisible = message != null;
     }
@@ -553,7 +624,7 @@ public partial class MainWindow : Window
     {
         // 応答の遅いドライブやネットワークで画面が固まらないよう、存在確認は別スレッドで行う
         var version = ++_navigateVersion;
-        var target = await Task.Run(resolve);
+        var target = await ResolveAsync(resolve, version);
         if (version != _navigateVersion || !IsVisible)
             return;
 
@@ -576,8 +647,8 @@ public partial class MainWindow : Window
     /// </summary>
     private async void OnFolderInvoked(object? sender, FolderInvokedEventArgs e)
     {
-        // PDF などは読み込みに時間がかかることがあるため、別スレッドで読み込んでから開く
-        if (FileSourceFactory.IsDocument(e.FolderPath))
+        // PDF やスマートフォンの中は、読み込みに時間がかかることがあるため、別スレッドで読み込んでから開く
+        if (FileSourceFactory.IsDocument(e.FolderPath) || PortableDevices.IsPortablePath(e.FolderPath))
         {
             await NavigateAsync(() => AddressResolver.ResolvePath(e.FolderPath));
             return;
@@ -620,6 +691,8 @@ public partial class MainWindow : Window
             ShowAddressError(FileSourceFactory.IsPdf(target.Folder)
                 ? "開けない PDF です（破損しているか、パスワード付きなど）"
                 : "開けない画像です（破損しているなど）");
+        else
+            ShowDeviceLocked(target.Folder);
 
         // ツリーの読み込みには時間がかかることがあるため、一覧を開いた後に選択を合わせる
         var treeTask = entry?.TreePath == null
@@ -739,6 +812,9 @@ public partial class MainWindow : Window
         var folder = _vm.CurrentFolder;
         if (string.IsNullOrEmpty(folder) || IsVirtualFolder(folder))
             return null;
+
+        if (PortableDevices.IsPortablePath(folder))
+            return PortableDevices.GetParent(folder);
 
         return Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder));
     }
