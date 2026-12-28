@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media.Imaging;
 using RadianTools.UI.Imaging;
 using RadianTools.UI.IO;
 using RadianTools.UI.Logging;
@@ -16,7 +17,10 @@ public partial class MediaViewerControl : UserControl
 {
     private IMediaPlayback? _playback;
 
-    /// <summary>画像を作成するファクトリ</summary>
+    /// <summary>表示中の静止画</summary>
+    private Bitmap? _image;
+
+    /// <summary>画像を作成するファクトリ。作成した画像は、表示が終わるとこのコントロールが破棄する</summary>
     public IImageFactory ImageFactory { get; set; } = new RsImageFactory();
 
     /// <summary>動画などを開くファクトリ。null の場合は、画像とアニメーションだけを表示する。</summary>
@@ -82,9 +86,13 @@ public partial class MediaViewerControl : UserControl
     {
         var image = await ImageFactory.CreateImageFromEntryAsync(entry, token);
         if (token.IsCancellationRequested)
+        {
+            image?.Dispose();
             return;
+        }
 
         Clear();
+        _image = image;
         PART_Image.Source = image;
     }
 
@@ -97,6 +105,10 @@ public partial class MediaViewerControl : UserControl
         _playback?.Dispose();
         _playback = null;
         PART_Image.Source = null;
+
+        // 大きい画像は1枚で 100MB 近くになり、GC に任せると、続けて切り替えたときに溜まっていく
+        _image?.Dispose();
+        _image = null;
     }
 
     /// <summary>

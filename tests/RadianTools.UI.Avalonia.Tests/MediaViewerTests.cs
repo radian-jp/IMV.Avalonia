@@ -63,6 +63,21 @@ public class MediaViewerTests : TestBase
     });
 
     [TestMethod]
+    public Task 表示し終えた画像をすぐに破棄する() => RunOnUI(async () =>
+    {
+        var viewer = new MediaViewerControl();
+        await viewer.ShowAsync(Png(this));
+        var first = (Bitmap)ImageOf(viewer).Source!;
+        await viewer.ShowAsync(Png(this));
+        var second = (Bitmap)ImageOf(viewer).Source!;
+        Assert.Throws<ObjectDisposedException>(() => first.Size);
+        Assert.AreEqual(new Size(10, 10), second.Size, "表示中の画像は破棄しない");
+
+        viewer.Clear();
+        Assert.Throws<ObjectDisposedException>(() => second.Size);
+    });
+
+    [TestMethod]
     public Task 動画を表示し次の表示で破棄する() => RunOnUI(async () =>
     {
         var playback = new FakePlayback();

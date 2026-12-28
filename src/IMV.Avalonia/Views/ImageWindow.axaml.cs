@@ -68,10 +68,20 @@ public partial class ImageWindow : Window
     private ThumbnailItemViewModel? _currentRight;
     private bool _initialized = false;
 
+    /// <summary>スライダーのドラッグや、続けての操作で、通り過ぎるページを読み込まないための待ち</summary>
     private readonly DispatcherTimer _delayPageLoadTimer =
         new() { Interval = TimeSpan.FromMilliseconds(100) };
 
-    private int _delayLoadPageIndex = -1;
+    /// <summary>操作が止まるのを待っているページ。待っていない場合は null</summary>
+    private int? _delayLoadPageIndex;
+
+    private readonly PageRequestQueue _pageRequests;
+
+    /// <summary>プログラムからスライダーを動かしている間は true</summary>
+    private bool _updatingSlider;
+
+    /// <summary><see cref="SelectedIndex"/> のページを表示し終えたかどうか。読み込み中と、途中でやめた場合は false</summary>
+    private bool _isShown;
 
     private int SelectedIndex
     {
@@ -82,6 +92,7 @@ public partial class ImageWindow : Window
     public ImageWindow()
     {
         InitializeComponent();
+        _pageRequests = new PageRequestQueue(SetPageIndexAsync);
 
         // 設定の読み込み
         var config = IMVConfig.Shared.Load();
@@ -109,7 +120,7 @@ public partial class ImageWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
-        _delayPageLoadTimer.Stop();
+        CancelPageRequests();
         _loadCts?.Cancel();
 
         // 現在の状態を Config オブジェクトに格納
@@ -124,27 +135,78 @@ public partial class ImageWindow : Window
         base.OnClosing(e);
     }
 
+    /// <summary>
+    /// 操作が止まってから、ページを表示する。
+    /// </summary>
     private void BeginDelayPageLoad(int index)
     {
+        CancelPageRequests();
         _delayLoadPageIndex = index;
 
-        // タイトル更新（ロード開始）
-        var pages = GetCurrentPageViewModel(index);
-        UpdateTitle(index, pages, true);
+        // 読み込み中のページは通り過ぎたため、後から表示されないようにする
+        if (!_isShown)
+            _loadCts?.Cancel();
 
-        _delayPageLoadTimer.Stop();
+        // タイトル更新（ロード開始）
+        UpdateTitle(index, GetCurrentPageViewModel(index), true);
+
         _delayPageLoadTimer.Start();
+    }
+
+    /// <summary>
+    /// 表示を待っているページを取り消す。
+    /// </summary>
+    /// <returns>待っていたページ。ない場合は null</returns>
+    private int? CancelPageRequests()
+    {
+        var index = _delayLoadPageIndex ?? _pageRequests.Next;
+        _delayPageLoadTimer.Stop();
+        _delayLoadPageIndex = null;
+        _pageRequests.Clear();
+        return index;
+    }
+
+    /// <summary>
+    /// キーやホイールでページを移動する。待たずに表示を始めるが、前のページを読み込んでいる間は、操作が止まるのを待つ。
+    /// </summary>
+    /// <param name="direction">次へは 1、前へは -1</param>
+    private async Task MovePageAsync(int direction)
+    {
+        // 続けて操作した場合は、表示を待っているページから数える
+        var current = (int)PageSlider.Value;
+        var index = Math.Clamp(current + direction * (int)PageSlider.SmallChange, 0, Math.Max(0, _items.Count - 1));
+        if (index == current)
+            return;
+
+        UpdateSlider(index);
+        if (!_isShown)
+        {
+            BeginDelayPageLoad(index);
+            return;
+        }
+
+        CancelPageRequests();
+        UpdateTitle(index, GetCurrentPageViewModel(index), true);
+        await _pageRequests.RequestAsync(index);
+    }
+
+    /// <summary>
+    /// スライダーをページに合わせる。同じページの範囲にある場合は、ドラッグ中のつまみを引き戻さないよう、そのままにする。
+    /// </summary>
+    private void UpdateSlider(int index)
+    {
+        if ((int)PageSlider.Value == index)
+            return;
+
+        _updatingSlider = true;
+        PageSlider.Value = index;
+        _updatingSlider = false;
     }
 
     private async void OnDelayPageLoadStart(object? sender, EventArgs e)
     {
-        _delayPageLoadTimer.Stop();
-
-        var page = Interlocked.Exchange(ref _delayLoadPageIndex, -1);
-        if (page < 0)
-            return;
-
-        await SetPageIndexAsync(page);
+        if (CancelPageRequests() is { } page)
+            await _pageRequests.RequestAsync(page);
     }
 
     /// <summary>
@@ -154,9 +216,16 @@ public partial class ImageWindow : Window
         IReadOnlyList<ThumbnailItemViewModel> items,
         ImageViewState imageViewState)
     {
+        // 前の一覧のページを、新しい一覧で表示しない
+        CancelPageRequests();
+
         _items = items ?? Array.Empty<ThumbnailItemViewModel>();
         _imageViewState = imageViewState;
+
+        // 範囲が狭くなると、スライダーの位置も変わる
+        _updatingSlider = true;
         PageSlider.Maximum = (int)_items.Count - 1;
+        _updatingSlider = false;
 
         if (_items.Count == 0)
         {
@@ -183,9 +252,11 @@ public partial class ImageWindow : Window
         await LeftImage.ShowAsync(left?.FileEntry, token);
         await RightImage.ShowAsync(right?.FileEntry, token);
 
-        // 古い結果なら破棄
-        if (version != _loadVersion)
+        // 古い結果と、途中でやめた結果なら破棄
+        if (version != _loadVersion || token.IsCancellationRequested)
             return;
+
+        _isShown = true;
 
         _currentLeft = left;
         _currentRight = right;
@@ -268,8 +339,12 @@ public partial class ImageWindow : Window
         if (_items.Count == 0)
             return;
 
-        if (SelectedIndex == index)
+        if (SelectedIndex == index && _isShown)
+        {
+            // 移動した後、読み込む前に元のページに戻った場合。タイトルだけが移動先のものになっている
+            UpdateTitle(index, GetCurrentPageViewModel(index));
             return;
+        }
 
         SelectedIndex = index;
         await RefreshAsync();
@@ -309,11 +384,12 @@ public partial class ImageWindow : Window
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         _loadCts = new CancellationTokenSource();
+        _isShown = false;
 
         var index = SelectedIndex;
 
         // スライダー位置の同期
-        PageSlider.Value = index;
+        UpdateSlider(index);
 
         var pages = GetCurrentPageViewModel(index);
 
@@ -335,11 +411,11 @@ public partial class ImageWindow : Window
         switch (e.Key)
         {
             case Key.Right:
-                PageSlider.Value += PageSlider.SmallChange;
+                _ = MovePageAsync(1);
                 break;
 
             case Key.Left:
-                PageSlider.Value -= PageSlider.SmallChange;
+                _ = MovePageAsync(-1);
                 break;
 
             case Key.Escape:
@@ -360,10 +436,7 @@ public partial class ImageWindow : Window
         if (e.Delta.Y == 0)
             return;
 
-        if (e.Delta.Y > 0)
-            PageSlider.Value -= PageSlider.SmallChange;
-        else
-            PageSlider.Value += PageSlider.SmallChange;
+        _ = MovePageAsync(e.Delta.Y > 0 ? -1 : 1);
 
         e.Handled = true;
     }
@@ -399,6 +472,10 @@ public partial class ImageWindow : Window
             return;
 
         PageMode = mode;
+
+        // 移動先のページを待っている場合は、そのページから表示する
+        if (CancelPageRequests() is { } page)
+            SelectedIndex = page;
         await RefreshAsync();
     }
 
@@ -409,9 +486,14 @@ public partial class ImageWindow : Window
 
     private void PageSlider_ValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (!_initialized || !IsVisible)
+        if (!_initialized || !IsVisible || _updatingSlider)
             return;
 
-        BeginDelayPageLoad((int)e.NewValue);
+        // 止めている間のわずかな動きで、読み込みをやり直さない
+        var index = (int)e.NewValue;
+        if (index == (_delayLoadPageIndex ?? _pageRequests.Next ?? _imageViewState?.SelectedThumbnailIndex))
+            return;
+
+        BeginDelayPageLoad(index);
     }
 }
