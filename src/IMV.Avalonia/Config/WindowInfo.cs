@@ -96,6 +96,19 @@ public class WindowInfo
         }
     }
 
+    /// <summary>
+    /// 全画面表示のウィンドウを、画面と同じ位置とサイズに合わせる。
+    /// </summary>
+    public static void FitToScreen(Window window)
+    {
+        const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
+        if (window.Screens.ScreenFromWindow(window) is { Bounds: var bounds } &&
+            window.TryGetPlatformHandle() is { HandleDescriptor: "HWND", Handle: var hwnd })
+        {
+            SetWindowPos(hwnd, IntPtr.Zero, bounds.X, bounds.Y, bounds.Width, bounds.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+
     #region 通常表示時の位置とサイズ（枠を含む、物理ピクセル）
 
     private static PixelRect? GetNormalBounds(Window window)
@@ -165,6 +178,10 @@ public class WindowInfo
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowPlacement(IntPtr hWnd, in WindowPlacement placement);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
     #endregion
 }

@@ -95,11 +95,13 @@
 
     <Grid RowDefinitions="38,*">
 
-        <!--  上部情報バー  -->
+        <!--  上部情報バー（全画面表示では、マウスを画面の上端に動かしたときだけ、画像に重ねて表示する）  -->
         <Grid
+            x:Name="TopBar"
             Grid.Row="0"
             Background="#2D2D2D"
-            ColumnDefinitions="Auto,*">
+            ColumnDefinitions="Auto,*,Auto"
+            ZIndex="1">
 
             <StackPanel Grid.Column="0" Orientation="Horizontal">
 
@@ -154,6 +156,29 @@
                 Minimum="0"
                 SmallChange="1"
                 ValueChanged="PageSlider_ValueChanged" />
+
+            <Button
+                x:Name="FullScreenButton"
+                Grid.Column="2"
+                Height="32"
+                Margin="5,0,3,0"
+                Padding="7,0"
+                Background="Transparent"
+                Click="FullScreenButton_Click"
+                Focusable="False"
+                ToolTip.Tip="全画面表示（F11）">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon
+                        Width="16"
+                        Height="16"
+                        Data="M2,2 H9 V4.5 H4.5 V9 H2 Z M15,2 H22 V9 H19.5 V4.5 H15 Z M2,15 H4.5 V19.5 H9 V22 H2 Z M19.5,15 H22 V22 H15 V19.5 H19.5 Z" />
+                    <TextBlock
+                        x:Name="FullScreenButtonText"
+                        VerticalAlignment="Center"
+                        IsVisible="False"
+                        Text="全画面を終了" />
+                </StackPanel>
+            </Button>
         </Grid>
 
         <!--  画像表示  -->
@@ -176,5 +201,27 @@
                 <controls:MediaViewerControl x:Name="RightImage" />
             </Border>
         </Grid>
+
+        <!--  全画面表示にした直後に出す、戻り方の案内  -->
+        <Border
+            x:Name="FullScreenHint"
+            Grid.Row="0"
+            Grid.RowSpan="2"
+            Margin="0,60,0,0"
+            Padding="24,14"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Background="#D9202020"
+            BorderBrush="#777"
+            BorderThickness="1"
+            CornerRadius="6"
+            IsHitTestVisible="False"
+            IsVisible="False"
+            ZIndex="1">
+            <TextBlock
+                FontSize="18"
+                Foreground="White"
+                Text="全画面表示　Esc または F11 で戻る" />
+        </Border>
     </Grid>
 </Window>

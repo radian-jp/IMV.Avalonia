@@ -1,5 +1,6 @@
 namespace IMV.Views;
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -96,6 +97,18 @@ public partial class ImageWindow : Window
     /// <summary>スライダーをマウスで押している間は true</summary>
     private bool _isDragging;
 
+    /// <summary>最後に全画面表示にしたときの、その前の状態</summary>
+    private WindowInfo? _infoBeforeFullScreen;
+
+    /// <summary>全画面表示かどうか。全画面表示から最小化している間も true</summary>
+    private bool _isFullScreen;
+
+    /// <summary>全画面表示の、戻り方の案内を消すまでの時間</summary>
+    private readonly DispatcherTimer _fullScreenHintTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+
+    /// <summary>押したままの Esc か F11。押し続けたときの繰り返しで、全画面表示の終了に続けて閉じないようにする</summary>
+    private Key? _heldKey;
+
     private int SelectedIndex
     {
         get => _imageViewState!.SelectedThumbnailIndex;
@@ -119,6 +132,12 @@ public partial class ImageWindow : Window
 
         // フォーカス中のコントロールより先にキー操作を処理する
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, _) => _heldKey = null, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => _heldKey = null;
+
+        _fullScreenHintTimer.Tick += (_, _) => HideFullScreenHint();
+        AddHandler(PointerMovedEvent, (_, e) => UpdateTopBar(e.GetPosition(this).Y), RoutingStrategies.Tunnel);
+        PointerExited += (_, _) => UpdateTopBar(null);
 
         foreach (var viewer in new[] { LeftImage, RightImage })
         {
@@ -141,10 +160,14 @@ public partial class ImageWindow : Window
     {
         CancelPageRequests();
         _loadCts?.Cancel();
+        _fullScreenHintTimer.Stop();
 
         // 現在の状態を Config オブジェクトに格納
         var config = IMVConfig.Shared.Load();
-        config.ImageWindowInfo = WindowInfo.FromWindow(this);
+        // 全画面表示のまま閉じても、次は元の大きさで開く
+        config.ImageWindowInfo = _isFullScreen && _infoBeforeFullScreen != null
+            ? _infoBeforeFullScreen
+            : WindowInfo.FromWindow(this);
         config.ImageWindowPageMode = PageMode;
         IMVConfig.Shared.Save(config);
 
@@ -331,8 +354,94 @@ public partial class ImageWindow : Window
             return;
 
         _isDragging = false;
+        UpdateTopBar(e.GetPosition(this).Y);
         StartPrefetch();
     }
+
+    #region 全画面表示
+
+    /// <summary>
+    /// 全画面表示と、その前の状態を切り替える。
+    /// </summary>
+    private void ToggleFullScreen()
+    {
+        if (_isFullScreen)
+        {
+            WindowState = _infoBeforeFullScreen?.State ?? WindowState.Normal;
+            return;
+        }
+
+        _infoBeforeFullScreen = WindowInfo.FromWindow(this);
+        WindowState = WindowState.FullScreen;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        // Windows の操作で状態が変わることもあるため、変わった結果に合わせる
+        if (change.Property != WindowStateProperty || !_initialized || WindowState == WindowState.Minimized)
+            return;
+
+        var fullScreen = WindowState == WindowState.FullScreen;
+        if (fullScreen != _isFullScreen)
+        {
+            _isFullScreen = fullScreen;
+            ApplyFullScreenLayout(fullScreen);
+        }
+        else if (fullScreen)
+        {
+            // 最小化から戻すと、枠の分だけ画面からはみ出すため、合わせ直す
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (WindowState == WindowState.FullScreen)
+                    WindowInfo.FitToScreen(this);
+            });
+        }
+    }
+
+    private void ApplyFullScreenLayout(bool fullScreen)
+    {
+        TopBar.IsVisible = !fullScreen;
+        FullScreenButtonText.IsVisible = fullScreen;
+        ToolTip.SetTip(FullScreenButton, fullScreen ? null : "全画面表示（F11）");
+
+        // 画像を画面いっぱいに広げる。上部のバーは重ねて表示し、出し入れしても画像の大きさを変えない
+        Grid.SetRow(ImageGrid, fullScreen ? 0 : 1);
+        Grid.SetRowSpan(ImageGrid, fullScreen ? 2 : 1);
+        foreach (var border in ImageGrid.Children.OfType<Border>())
+            border.BorderThickness = new Thickness(fullScreen ? 0 : 1);
+
+        HideFullScreenHint();
+        if (fullScreen)
+        {
+            FullScreenHint.IsVisible = true;
+            _fullScreenHintTimer.Start();
+        }
+    }
+
+    private void HideFullScreenHint()
+    {
+        _fullScreenHintTimer.Stop();
+        FullScreenHint.IsVisible = false;
+    }
+
+    /// <summary>
+    /// 全画面表示のとき、マウスの位置に合わせて上部のバーを出し入れする。
+    /// </summary>
+    /// <param name="y">マウスの縦の位置。ウィンドウの外の場合は null</param>
+    private void UpdateTopBar(double? y)
+    {
+        if (!_isFullScreen || _isDragging)
+            return;
+
+        // 上端に着いたら表示し、操作中に消えないよう、バーから少し離れるまでは残す
+        TopBar.IsVisible = y <= (TopBar.IsVisible ? 60 : 4);
+    }
+
+    private void FullScreenButton_Click(object? sender, RoutedEventArgs e) => ToggleFullScreen();
+
+    #endregion
 
     /// <summary>
     /// ページモードレイアウト反映
@@ -481,14 +590,30 @@ public partial class ImageWindow : Window
         if (e.KeyModifiers.HasFlag(KeyModifiers.Alt))
             return;
 
+        if (e.Key is Key.Escape or Key.F11)
+        {
+            e.Handled = true;
+            if (_heldKey == e.Key)
+                return;
+            _heldKey = e.Key;
+        }
+
         switch (e.Key)
         {
+            case Key.F11:
+                ToggleFullScreen();
+                break;
+
             case Key.Right:
                 _ = MovePageAsync(1);
                 break;
 
             case Key.Left:
                 _ = MovePageAsync(-1);
+                break;
+
+            case Key.Escape when _isFullScreen:
+                ToggleFullScreen();
                 break;
 
             case Key.Escape:
