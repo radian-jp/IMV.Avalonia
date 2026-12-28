@@ -7,21 +7,45 @@ public class ArrayPoolStream : Stream
     public byte[] Buffer => _buffer;
     private byte[] _buffer;
 
-    public override bool CanRead => true;
+    private bool _disposed;
 
-    public override bool CanSeek => true;
+    public override bool CanRead => !_disposed;
 
-    public override bool CanWrite => true;
+    public override bool CanSeek => !_disposed;
 
-    public override long Length => Buffer != null ? _length : 0;
+    public override bool CanWrite => !_disposed;
+
+    public override long Length
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _length;
+        }
+    }
     private int _length;
 
     public override long Position
     {
-        get => _position;
-        set => _position = value;
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _position;
+        }
+        set
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            _position = value;
+        }
     }
     private long _position;
+
+    /// <summary>今の位置から末尾までのバイト数。Position は末尾より後ろにもできるため、その場合は 0 とする。</summary>
+    private int Remaining => (int)Math.Max(0, _length - _position);
+
+    /// <summary>今の位置から始まる、指定した大きさの範囲。</summary>
+    private Span<byte> GetRange(int size) => size == 0 ? default : _buffer.AsSpan((int)_position, size);
 
     private ArrayPool<byte> _pool;
 
@@ -50,33 +74,30 @@ public class ArrayPoolStream : Stream
 
     public override int Read(Span<byte> buffer)
     {
-        if (Buffer == null)
-            return 0;
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var readSize = (int)Math.Min(_length - _position, buffer.Length);
-        Buffer.AsSpan((int)_position, readSize).CopyTo(buffer);
+        var readSize = Math.Min(Remaining, buffer.Length);
+        GetRange(readSize).CopyTo(buffer);
         _position += readSize;
         return readSize;
     }
 
     public override int Read(byte[] buffer, int offset, int count)
     {
-        if (Buffer == null)
-            return 0;
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (buffer.Length < offset + count)
             throw new ArgumentException("The size of the buffer is smaller than the offset + count.");
 
-        var readSize = (int)Math.Min(_length - _position, count);
-        Buffer.AsSpan((int)_position, readSize).CopyTo(buffer.AsSpan(offset));
+        var readSize = Math.Min(Remaining, count);
+        GetRange(readSize).CopyTo(buffer.AsSpan(offset));
         _position += readSize;
         return readSize;
     }
 
     public override long Seek(long offset, SeekOrigin origin)
     {
-        if (Buffer == null)
-            return 0;
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
         long newPos;
         switch (origin)
@@ -114,30 +135,39 @@ public class ArrayPoolStream : Stream
 
     public override void Write(ReadOnlySpan<byte> buffer)
     {
-        var writeSize = (int)Math.Min(_length - _position, buffer.Length);
-        buffer.Slice(0, writeSize).CopyTo(Buffer.AsSpan((int)_position));
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var writeSize = Math.Min(Remaining, buffer.Length);
+        buffer.Slice(0, writeSize).CopyTo(GetRange(writeSize));
         _position += writeSize;
     }
 
     public override void Write(byte[] buffer, int offset, int count)
     {
-        if (Buffer == null)
-            return;
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (buffer.Length < offset + count)
             throw new ArgumentException("The size of the buffer is smaller than the offset + count.");
 
-        var writeSize = (int)Math.Min(_length - _position, count);
-        buffer.AsSpan(offset, writeSize).CopyTo(Buffer.AsSpan((int)_position));
+        var writeSize = Math.Min(Remaining, count);
+        buffer.AsSpan(offset, writeSize).CopyTo(GetRange(writeSize));
         _position += writeSize;
     }
 
     protected override void Dispose(bool disposing)
     {
+        _disposed = true;
         var buf = Interlocked.Exchange(ref _buffer, Array.Empty<byte>());
         if (buf.Length > 0)
             _pool.Return(buf);
     }
 
-    public Span<byte> Span => Buffer.AsSpan(0, _length);
+    public Span<byte> Span
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _buffer.AsSpan(0, _length);
+        }
+    }
 }
