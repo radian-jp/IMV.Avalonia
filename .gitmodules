@@ -1,3 +1,6 @@
 [submodule "external/rsimage"]
 	path = external/rsimage
 	url = https://github.com/radian-jp/rsimage.git
+[submodule "external/Cpp2CS"]
+	path = external/Cpp2CS
+	url = https://github.com/radian-jp/Cpp2CS.git

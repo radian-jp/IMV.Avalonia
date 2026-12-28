@@ -47,7 +47,7 @@ dotnet build IMV.Avalonia.slnx -p:Platform=x64
 
 Visual Studio では `IMV.Avalonia.slnx` を開き、プラットフォームを `x64` にしてビルドします。
 
-画像デコード用の DLL（`rsimage.dll`、`dav1d.dll`）は、ビルド済みのものを `src/RadianTools.UI.Avalonia` に含めています。アプリをビルドするだけなら、以下の環境は必要ありません。
+画像デコード用の DLL（`rsimage.dll`、`dav1d.dll`）は、ビルド済みのものを `src/RadianTools.UI.Avalonia` に含めています。Win32 の定義も、出力済みのものを含めています。アプリをビルドするだけなら、サブモジュールや、以下の環境は必要ありません。
 
 ### テスト
 
@@ -176,6 +176,25 @@ rsimage をビルドし、`rsimage.dll` と、vcpkg の `dav1d.dll` を `src/Rad
 | `pkg-config was not found` | pkg-config をインストールし、PowerShell を開き直す |
 | `dav1d was not found` | `pkg-config --modversion dav1d` の結果と、環境変数 `PKG_CONFIG_PATH` を確認する |
 | `turbojpeg-sys` のビルドに失敗する | NASM と CMake が入っているか確認する。それでも失敗する場合は、環境変数 `CMAKE_GENERATOR` に `NMake Makefiles` を設定する |
+
+## Win32 の定義の更新
+
+Win32 や COM の定義（`Interop/CppTypes.cs`）は、サブモジュール `external/Cpp2CS` の [Cpp2CS](https://github.com/radian-jp/Cpp2CS) で出力しています。Visual Studio の「C++ によるデスクトップ開発」ワークロードが必要です。
+
+1. `src/RadianTools.UI.Avalonia/Interop/CppTypes.config.json` に、使いたい関数や定数などを加える（書き方は Cpp2CS の README を参照）
+2. バッチファイルを実行する。サブモジュールが未取得の場合は、自動で取得する
+
+```powershell
+.\src\RadianTools.UI.Avalonia\update_cpptypes.bat
+```
+
+出力は、入っている Windows SDK の版によって変わることがあります。`CppTypes.cs` の差分を確認してからコミットします。
+
+Cpp2CS を最新版にする場合は、先にサブモジュールを更新し、`external/Cpp2CS` の変更も一緒にコミットします。
+
+```powershell
+git submodule update --init --remote external/Cpp2CS
+```
 
 ## ライセンス
 

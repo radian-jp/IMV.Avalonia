@@ -1,0 +1,135 @@
+{
+  "AccessModifier": "public",
+  "Namespace": "RadianTools.UI.Interop",
+  "GenerateComUtilityType": true,
+  "Includes": [
+    "<sdkddkver.h>",
+    "<initguid.h>",
+    "<shlobj_core.h>",
+    "<shellapi.h>",
+    "<shlwapi.h>",
+    "<commoncontrols.h>",
+    "<knownfolders.h>",
+    "<shlguid.h>",
+    "<propkey.h>",
+    "<dbt.h>",
+    "<PortableDevice.h>"
+  ],
+  "ComInterfaces": [
+    "IImageList",
+    "IKnownFolderManager",
+    "IShellItem2"
+  ],
+  "Structs": [
+    "DEV_BROADCAST_DEVICEINTERFACE_W",
+    "SHChangeNotifyEntry"
+  ],
+  "OutputFile": "./CppTypes.cs",
+  "ConstantsAllow": {
+    "RuleType": "startsWith",
+    "SearchList": [
+      "MAX_PATH",
+      "SFGAO_",
+      "SHGFI_",
+      "SHIL_",
+      "FOLDERID_",
+      "CLSID_",
+      "IID_",
+      "BHID_Stream",
+      "GUID_DEVINTERFACE_WPD",
+      "PKEY_FileName",
+      "PKEY_Size",
+      "PKEY_DateModified",
+      "DBT_DEV",
+      "DIB_RGB_COLORS",
+      "SHCNE_MEDIA",
+      "SHCNE_DRIVE",
+      "SHCNRF_",
+      "SWP_",
+      "WM_DEVICECHANGE",
+      "SICHINTF",
+      "GETPROPERTYSTOREFLAGS",
+      "FFFP_MODE",
+      "GPFIDL",
+      "KF_CATEGORY",
+      "KF_DEFINITION_FLAGS",
+      "KF_REDIRECT_FLAGS",
+      "SHCONTF",
+      "SHGDNF",
+      "SIGDN"
+    ]
+  },
+  "Replace": {
+    "ExactList": [
+      {
+        "Before": "GPFIDL_FLAGS",
+        "After": "GPFIDL"
+      },
+      {
+        "Before": "PROPVARIANT",
+        "After": "void"
+      }
+    ]
+  },
+  "DllImport": {
+    "UseLibraryImport": true,
+    "UnicodeOnly": true,
+    "DllInfos": [
+      {
+        "DllName": "shell32.dll",
+        "FindExact": [
+          "SHBindToObject",
+          "SHCreateItemFromIDList",
+          "SHCreateItemWithParent",
+          "SHGetPathFromIDListEx",
+          "SHGetFileInfoW",
+          "SHGetImageList",
+          "SHGetKnownFolderIDList",
+          "SHGetNameFromIDList",
+          "SHChangeNotifyRegister",
+          "SHChangeNotifyDeregister",
+          "ILCombine",
+          "ILCreateFromPathW",
+          "ILGetSize",
+          "ILIsEqual"
+        ]
+      },
+      {
+        "DllName": "shlwapi.dll",
+        "FindExact": [
+          "StrCmpLogicalW"
+        ]
+      },
+      {
+        "DllName": "gdi32.dll",
+        "FindExact": [
+          "DeleteObject",
+          "GetDIBits"
+        ]
+      },
+      {
+        "DllName": "user32.dll",
+        "FindExact": [
+          "GetIconInfo",
+          "GetDC",
+          "ReleaseDC",
+          "RegisterDeviceNotificationW",
+          "UnregisterDeviceNotification",
+          "RegisterWindowMessageW",
+          "GetWindowPlacement",
+          "SetWindowPlacement",
+          "SetWindowPos"
+        ]
+      }
+    ]
+  },
+  "MakeValueType": {
+    "IntPtrValues": [
+      "HANDLE",
+      "HBITMAP",
+      "HDC",
+      "HWND",
+      "HICON"
+    ]
+  }
+}
