@@ -1,5 +1,5 @@
 <UserControl
-    x:Class="IMV.Views.VideoControlBar"
+    x:Class="RadianTools.UI.Controls.MediaControlBar"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
@@ -17,7 +17,7 @@
         </Style>
     </UserControl.Styles>
 
-    <!--  スライダーの見た目は ImageWindow のテーマに従う  -->
+    <!--  スライダーの見た目は 配置したウィンドウのテーマに従う  -->
     <Border Padding="6,3" Background="#E62D2D2D">
         <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
 

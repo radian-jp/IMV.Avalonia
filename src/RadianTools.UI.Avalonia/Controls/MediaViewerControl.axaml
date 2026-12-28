@@ -1,8 +1,8 @@
 <UserControl
-    x:Class="IMV.Views.MediaViewerControl"
+    x:Class="RadianTools.UI.Controls.MediaViewerControl"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:IMV.Views">
+    xmlns:local="using:RadianTools.UI.Controls">
 
     <!--  Background がないと、画像の外側でマウス操作を受け取れない  -->
     <Panel Background="Transparent">
@@ -14,7 +14,7 @@
             Stretch="Uniform" />
 
         <!--  動画とアニメーションの操作バー（その上でマウスを動かすと表示する）  -->
-        <local:VideoControlBar x:Name="PART_VideoControls" VerticalAlignment="Bottom" />
+        <local:MediaControlBar x:Name="PART_ControlBar" VerticalAlignment="Bottom" />
 
     </Panel>
 </UserControl>

@@ -1,8 +1,8 @@
-using IMV.Media;
 using RadianTools.UI.IO;
+using RadianTools.UI.Media;
 using SkiaSharp;
 
-namespace IMV.Tests;
+namespace RadianTools.UI.Tests;
 
 /// <summary>アニメーションの判定と再生</summary>
 [TestClass]

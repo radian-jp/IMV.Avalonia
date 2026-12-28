@@ -4,6 +4,7 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using LibVLCSharp.Shared;
 using RadianTools.UI.Logging;
+using RadianTools.UI.Media;
 using System.Runtime.InteropServices;
 
 namespace IMV.Media;
@@ -128,6 +129,13 @@ public sealed class VideoPlayback : IMediaPlayback
     }
 
     public bool HasVolume => true;
+
+    // すべての動画で共通の音量を操作する
+    int IMediaPlayback.Volume
+    {
+        get => Volume;
+        set => Volume = value;
+    }
 
     public void Play() => _player.Play(_media);
 

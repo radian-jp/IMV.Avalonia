@@ -27,6 +27,8 @@ public sealed class VideoImageFactory : IImageFactory
         return factory != null;
     }
 
+    public bool ReadsPartially(string fileName) => true;
+
     public Task<Bitmap?> CreateThumbnailAsync(string fileName, Stream image, Size thumbnailSize, CancellationToken cancellationToken)
         => CreateAsync(fileName, image, PixelSize.FromSize(thumbnailSize, 1), cancellationToken);
 

@@ -1,20 +1,26 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using IMV.Common;
-using IMV.IO;
-using IMV.Media;
 using RadianTools.UI.Imaging;
-using RadianTools.UI.ViewModels;
 using RadianTools.UI.IO;
 using RadianTools.UI.Logging;
+using RadianTools.UI.Media;
 
-namespace IMV.Views;
+namespace RadianTools.UI.Controls;
 
+/// <summary>
+/// 画像、アニメーション（GIF、WebP）、動画を1つ表示するコントロール。
+/// 動画の再生には、<see cref="PlaybackFactory"/> の設定が必要。
+/// </summary>
 public partial class MediaViewerControl : UserControl
 {
-    private readonly IImageFactory _imageFactory = IMVImageFactory.Shared;
     private IMediaPlayback? _playback;
+
+    /// <summary>画像を作成するファクトリ</summary>
+    public IImageFactory ImageFactory { get; set; } = new RsImageFactory();
+
+    /// <summary>動画などを開くファクトリ。null の場合は、画像とアニメーションだけを表示する。</summary>
+    public IMediaPlaybackFactory? PlaybackFactory { get; set; }
 
     public MediaViewerControl()
     {
@@ -24,18 +30,21 @@ public partial class MediaViewerControl : UserControl
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        PART_VideoControls.NotifyPointerActivity();
+        PART_ControlBar.NotifyPointerActivity();
     }
 
+    /// <summary>
+    /// ファイルを表示する。null の場合は、表示を消す。
+    /// </summary>
     public async Task ShowAsync(
-        ThumbnailItemViewModel? item,
+        IFileEntry? entry,
         CancellationToken token = default)
     {
         // 新しいページの表示が始まっている場合、古い結果で上書きしない
         if (token.IsCancellationRequested)
             return;
 
-        if (item?.FileEntry == null)
+        if (entry == null)
         {
             Clear();
             return;
@@ -43,20 +52,20 @@ public partial class MediaViewerControl : UserControl
 
         try
         {
-            if (VideoImageFactory.IsVideo(item.DisplayName))
+            if (PlaybackFactory is { } factory && factory.CanOpen(entry.DisplayName))
             {
-                if (await TryShowVideoAsync(item.FileEntry, token))
+                if (await TryShowPlaybackAsync(factory, entry, token))
                     return;
             }
 
-            if (await AnimationPlayback.MayBeAnimationAsync(item.DisplayName, item.FileEntry, token))
+            if (await AnimationPlayback.MayBeAnimationAsync(entry.DisplayName, entry, token))
             {
                 // アニメーションでない場合は、通常の画像として表示する
-                if (await TryShowAnimationAsync(item.FileEntry, token))
+                if (await TryShowAnimationAsync(entry, token))
                     return;
             }
 
-            await ShowImageAsync(item, token);
+            await ShowImageAsync(entry, token);
         }
         catch (OperationCanceledException)
         {
@@ -69,9 +78,9 @@ public partial class MediaViewerControl : UserControl
         }
     }
 
-    private async Task ShowImageAsync(ThumbnailItemViewModel item, CancellationToken token)
+    private async Task ShowImageAsync(IFileEntry entry, CancellationToken token)
     {
-        var image = await _imageFactory.CreateImageFromEntryAsync(item, token);
+        var image = await ImageFactory.CreateImageFromEntryAsync(entry, token);
         if (token.IsCancellationRequested)
             return;
 
@@ -79,9 +88,12 @@ public partial class MediaViewerControl : UserControl
         PART_Image.Source = image;
     }
 
+    /// <summary>
+    /// 再生を終了し、表示を消す。
+    /// </summary>
     public void Clear()
     {
-        PART_VideoControls.SetVideo(null);
+        PART_ControlBar.SetMedia(null);
         _playback?.Dispose();
         _playback = null;
         PART_Image.Source = null;
@@ -90,36 +102,20 @@ public partial class MediaViewerControl : UserControl
     /// <summary>
     /// 動画を再生する。再生できない場合は false を返す（呼び出し元で1フレームを静止画として表示する）。
     /// </summary>
-    private async Task<bool> TryShowVideoAsync(IFileEntry entry, CancellationToken token)
+    private async Task<bool> TryShowPlaybackAsync(IMediaPlaybackFactory factory, IFileEntry entry, CancellationToken token)
     {
-        VideoPlayback? video = null;
+        IMediaPlayback? playback = null;
         try
         {
-            // ZIP 内などの動画はテンポラリに展開して再生する。（削除はアプリ終了時）
-            // 展開の失敗やキャンセルは TempFileManager に記憶され、次から開けなくなるため token は渡さない
-            var path = File.Exists(entry.LogicalPath)
-                ? entry.LogicalPath
-                : await TempFileManager.Shared.CreateFromEntryAsync(entry);
-
             var screen = TopLevel.GetTopLevel(this)?.Screens?.ScreenFromVisual(this);
-            video = await VideoPlayback.OpenAsync(path, screen?.Bounds.Size ?? new PixelSize(1920, 1080), token);
+            playback = await factory.OpenAsync(entry, screen?.Bounds.Size ?? new PixelSize(1920, 1080), token);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Logger.Shared.Error(ex.ToString());
         }
 
-        if (video == null)
-            return false;
-
-        if (token.IsCancellationRequested)
-        {
-            video.Dispose();
-            return true;
-        }
-
-        StartPlayback(video);
-        return true;
+        return playback != null && StartPlayback(playback, token);
     }
 
     /// <summary>
@@ -133,24 +129,23 @@ public partial class MediaViewerControl : UserControl
             return false;
 
         var animation = await AnimationPlayback.OpenAsync(data, token);
-        if (animation == null)
-            return false;
+        return animation != null && StartPlayback(animation, token);
+    }
 
+    /// <summary>
+    /// 再生を始める。開いている間にキャンセルされた場合は、表示を変えずに破棄する。
+    /// </summary>
+    private bool StartPlayback(IMediaPlayback playback, CancellationToken token)
+    {
         if (token.IsCancellationRequested)
         {
-            animation.Dispose();
+            playback.Dispose();
             return true;
         }
 
-        StartPlayback(animation);
-        return true;
-    }
-
-    private void StartPlayback(IMediaPlayback playback)
-    {
         Clear();
         _playback = playback;
-        PART_VideoControls.SetVideo(playback);
+        PART_ControlBar.SetMedia(playback);
 
         // 最初のフレームが届くまでは何も表示しない
         playback.FrameUpdated += () =>
@@ -161,5 +156,6 @@ public partial class MediaViewerControl : UserControl
             PART_Image.InvalidateVisual();
         };
         playback.Play();
+        return true;
     }
 }

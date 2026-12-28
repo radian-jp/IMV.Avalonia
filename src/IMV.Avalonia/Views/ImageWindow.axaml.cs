@@ -5,7 +5,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
+using IMV.Common;
 using IMV.Config;
+using IMV.Media;
 using IMV.State;
 using RadianTools.UI.ViewModels;
 
@@ -93,6 +95,12 @@ public partial class ImageWindow : Window
         // フォーカス中のコントロールより先にキー操作を処理する
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
 
+        foreach (var viewer in new[] { LeftImage, RightImage })
+        {
+            viewer.ImageFactory = IMVImageFactory.Shared;
+            viewer.PlaybackFactory = VideoPlaybackFactory.Shared;
+        }
+
         LeftImage.ContextMenu = new ImageContextMenu(LeftImage, () => _currentLeft);
         RightImage.ContextMenu = new ImageContextMenu(RightImage, () => _currentRight);
 
@@ -172,8 +180,8 @@ public partial class ImageWindow : Window
         var left = pages.Left;
         var right = pages.Right;
 
-        await LeftImage.ShowAsync(left, token);
-        await RightImage.ShowAsync(right, token);
+        await LeftImage.ShowAsync(left?.FileEntry, token);
+        await RightImage.ShowAsync(right?.FileEntry, token);
 
         // 古い結果なら破棄
         if (version != _loadVersion)

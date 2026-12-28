@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Threading;
 using Microsoft.Data.Sqlite;
 using System.Text;
 
@@ -16,10 +17,21 @@ public static class TestSetup
         // 文字コード 932 の ZIP を作るために使用
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
-        AppBuilder.Configure<Application>()
-            .UseSkia()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
-            .SetupWithoutStarting();
+        // コントロールのテストでも使えるよう、専用のスレッドを UI スレッドにする
+        using var ready = new ManualResetEventSlim();
+        var thread = new Thread(() =>
+        {
+            AppBuilder.Configure<Application>()
+                .UseSkia()
+                .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                .SetupWithoutStarting();
+            Dispatcher.UIThread.Post(ready.Set);
+            Dispatcher.UIThread.MainLoop(CancellationToken.None);
+        })
+        { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.IsTrue(ready.Wait(TimeSpan.FromSeconds(30)));
     }
 }
 

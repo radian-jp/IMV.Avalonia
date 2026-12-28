@@ -150,6 +150,6 @@ public class ImageContextMenu : ContextMenu
         if (item?.FileEntry == null)
             return null;
 
-        return await _imageFactory.CreateImageFromEntryAsync(item, CancellationToken.None);
+        return await _imageFactory.CreateImageFromEntryAsync(item.FileEntry, CancellationToken.None);
     }
 }

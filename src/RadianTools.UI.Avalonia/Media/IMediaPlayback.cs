@@ -1,6 +1,6 @@
 using Avalonia.Media.Imaging;
 
-namespace IMV.Media;
+namespace RadianTools.UI.Media;
 
 /// <summary>
 /// 操作バーで操作できる、動画またはアニメーション1本分のループ再生。
@@ -15,6 +15,9 @@ public interface IMediaPlayback : IDisposable
 
     /// <summary>音量の操作に対応しているかどうか。</summary>
     bool HasVolume { get; }
+
+    /// <summary>音量（0～100）。<see cref="HasVolume"/> が false の場合は使用しない。</summary>
+    int Volume { get => 0; set { } }
 
     /// <summary>一時停止中かどうか。</summary>
     bool IsPaused { get; }

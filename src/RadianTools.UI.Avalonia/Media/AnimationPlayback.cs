@@ -6,7 +6,7 @@ using RadianTools.UI.Logging;
 using SkiaSharp;
 using System.Diagnostics;
 
-namespace IMV.Media;
+namespace RadianTools.UI.Media;
 
 /// <summary>
 /// GIF または WebP のアニメーション1本分のループ再生。

@@ -2,28 +2,28 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using IMV.Media;
+using RadianTools.UI.Media;
 
-namespace IMV.Views;
+namespace RadianTools.UI.Controls;
 
 /// <summary>
 /// 動画とアニメーションの操作バー（再生・一時停止・停止・シーク・音量）
 /// </summary>
-public partial class VideoControlBar : UserControl
+public partial class MediaControlBar : UserControl
 {
     // マウスを動かさなくなってから隠すまでの時間
     private static readonly TimeSpan HideDelay = TimeSpan.FromSeconds(2.5);
 
-    // シーク直後は LibVLC がまだ古い位置を返すため、その間はつまみを戻さない
+    // シーク直後は、再生側（LibVLC など）がまだ古い位置を返すことがあるため、その間はつまみを戻さない
     private static readonly TimeSpan SeekSettleTime = TimeSpan.FromMilliseconds(500);
 
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
-    private IMediaPlayback? _video;
+    private IMediaPlayback? _media;
     private DateTime _lastActivity;
     private DateTime _lastSeek;
     private bool _updating;
 
-    public VideoControlBar()
+    public MediaControlBar()
     {
         InitializeComponent();
         IsVisible = false;
@@ -33,21 +33,21 @@ public partial class VideoControlBar : UserControl
     /// <summary>
     /// 操作対象の動画またはアニメーションを設定する。null で解除して隠す。
     /// </summary>
-    public void SetVideo(IMediaPlayback? video)
+    public void SetMedia(IMediaPlayback? media)
     {
-        _video = video;
-        VolumeIcon.IsVisible = VolumeSlider.IsVisible = video?.HasVolume == true;
+        _media = media;
+        VolumeIcon.IsVisible = VolumeSlider.IsVisible = media?.HasVolume == true;
         _lastSeek = default;
-        if (video == null)
+        if (media == null)
             Hide();
     }
 
     /// <summary>
-    /// 動画の上でマウスが動いたときに呼び出し、しばらくの間バーを表示する。
+    /// 表示部分の上でマウスが動いたときに呼び出し、しばらくの間バーを表示する。
     /// </summary>
     public void NotifyPointerActivity()
     {
-        if (_video == null)
+        if (_media == null)
             return;
 
         _lastActivity = DateTime.UtcNow;
@@ -79,21 +79,21 @@ public partial class VideoControlBar : UserControl
 
     private void UpdateView()
     {
-        if (_video == null)
+        if (_media == null)
             return;
 
         _updating = true;
         try
         {
-            PlayIcon.IsVisible = _video.IsPaused;
-            PauseIcon.IsVisible = !_video.IsPaused;
-            ToolTip.SetTip(PlayPauseButton, _video.IsPaused ? "再生" : "一時停止");
-            VolumeSlider.Value = VideoPlayback.Volume;
+            PlayIcon.IsVisible = _media.IsPaused;
+            PauseIcon.IsVisible = !_media.IsPaused;
+            ToolTip.SetTip(PlayPauseButton, _media.IsPaused ? "再生" : "一時停止");
+            VolumeSlider.Value = _media.Volume;
 
             if (DateTime.UtcNow - _lastSeek > SeekSettleTime)
-                SeekSlider.Value = _video.Position;
+                SeekSlider.Value = _media.Position;
 
-            var duration = _video.Duration;
+            var duration = _media.Duration;
             TimeText.Text = $"{Format(duration * SeekSlider.Value)} / {Format(duration)}";
         }
         finally
@@ -107,31 +107,31 @@ public partial class VideoControlBar : UserControl
 
     private void PlayPauseButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (_video == null)
+        if (_media == null)
             return;
 
-        if (_video.IsPaused)
-            _video.Resume();
+        if (_media.IsPaused)
+            _media.Resume();
         else
-            _video.Pause();
+            _media.Pause();
         UpdateView();
     }
 
     private void StopButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (_video == null)
+        if (_media == null)
             return;
 
-        _video.Rewind();
+        _media.Rewind();
         MoveSeekSlider(0);
     }
 
     private void SeekSlider_ValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_updating || _video == null)
+        if (_updating || _media == null)
             return;
 
-        _video.Position = e.NewValue;
+        _media.Position = e.NewValue;
         MoveSeekSlider(e.NewValue);
     }
 
@@ -146,7 +146,7 @@ public partial class VideoControlBar : UserControl
 
     private void VolumeSlider_ValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        if (!_updating)
-            VideoPlayback.Volume = (int)Math.Round(e.NewValue);
+        if (!_updating && _media != null)
+            _media.Volume = (int)Math.Round(e.NewValue);
     }
 }

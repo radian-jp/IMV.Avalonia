@@ -2,6 +2,7 @@
     x:Class="IMV.Views.ImageWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:RadianTools.UI.Controls"
     xmlns:local="using:IMV.Views"
     Title="Image Viewer"
     Width="1200"
@@ -165,14 +166,14 @@
                 Grid.Column="0"
                 BorderBrush="#444"
                 BorderThickness="1">
-                <local:MediaViewerControl x:Name="LeftImage" />
+                <controls:MediaViewerControl x:Name="LeftImage" />
             </Border>
 
             <Border
                 Grid.Column="1"
                 BorderBrush="#444"
                 BorderThickness="1">
-                <local:MediaViewerControl x:Name="RightImage" />
+                <controls:MediaViewerControl x:Name="RightImage" />
             </Border>
         </Grid>
     </Grid>
