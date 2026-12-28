@@ -1,11 +1,15 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using RadianTools.UI.ViewModels;
 
 namespace IMV.State;
 
-public partial class ImageViewState : ObservableObject
+public class ImageViewState : ViewModelBase
 {
     public static ImageViewState Shared { get; } = new();
 
-    [ObservableProperty]
+    public int SelectedThumbnailIndex
+    {
+        get => _selectedThumbnailIndex;
+        set => SetProperty(ref _selectedThumbnailIndex, value);
+    }
     private int _selectedThumbnailIndex = -1;
 }

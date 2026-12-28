@@ -637,6 +637,10 @@ public static partial class User32
 {
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial BOOL DestroyIcon(HICON hIcon);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial HDC GetDC(HWND hWnd);
 
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]

@@ -110,6 +110,7 @@
       {
         "DllName": "user32.dll",
         "FindExact": [
+          "DestroyIcon",
           "GetIconInfo",
           "GetDC",
           "ReleaseDC",

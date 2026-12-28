@@ -5,7 +5,6 @@
 | Avalonia | 12.2.2 | MIT | Avalonia_license.txt, Avalonia_NOTICE.md |
 | .NET ランタイム | 10.0 | MIT | dotnet_license.txt, dotnet_THIRD-PARTY-NOTICES.txt |
 | ANGLE (Avalonia.Angle.Windows.Natives) | 2.1.27548.20260419 | BSD 系 | ANGLE_license.txt |
-| CommunityToolkit.Mvvm | 8.4.2 | MIT | CommunityToolkit.Mvvm_license.txt |
 | HarfBuzzSharp | 8.3.1.3 | MIT | HarfBuzzSharp_license.txt, SkiaSharp_THIRD-PARTY-NOTICES.txt |
 | LibVLC (VideoLAN.LibVLC.Windows) | 3.0.24 | LGPL-2.1-or-later | LibVLC_license.txt, LibVLC_AUTHORS.txt |
 | LibVLCSharp | 3.10.2 | LGPL-2.1-or-later | LibVLCSharp_license.txt |

@@ -3,20 +3,16 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
-using System.Text;
 
 public sealed class ZipFileEnumerator : IFileEnumerator
 {
     private readonly string _zipPath;
     private readonly string _innerFolder;
-    private readonly Encoding _encoding;
 
     public ZipFileEnumerator(string zipPath, string innerFolder)
     {
         _zipPath = zipPath;
         _innerFolder = Normalize(innerFolder);
-        _encoding = ZipEntryNameEncodingSelector.GetEncoding(zipPath);
     }
 
     public IEnumerable<IFileEntry> Enumerate()
@@ -24,8 +20,7 @@ public sealed class ZipFileEnumerator : IFileEnumerator
         if (!File.Exists(_zipPath))
             yield break;
 
-        using var fs = File.OpenRead(_zipPath);
-        using var archive = new ZipArchive(fs, ZipArchiveMode.Read, leaveOpen: false, _encoding);
+        using var archive = ZipArchiveOpener.Open(_zipPath);
 
         foreach (var entry in archive.Entries)
         {
@@ -35,7 +30,7 @@ public sealed class ZipFileEnumerator : IFileEnumerator
             if (!IsTarget(entry.FullName))
                 continue;
 
-            yield return new ZipFileEntry(_zipPath, entry.Length, entry.FullName, _encoding);
+            yield return new ZipFileEntry(_zipPath, entry.Length, entry.FullName);
         }
     }
 
@@ -44,8 +39,7 @@ public sealed class ZipFileEnumerator : IFileEnumerator
         if (!File.Exists(_zipPath))
             return [];
 
-        using var fs = File.OpenRead(_zipPath);
-        using var archive = new ZipArchive(fs, ZipArchiveMode.Read, leaveOpen: false, _encoding);
+        using var archive = ZipArchiveOpener.Open(_zipPath);
 
         // フォルダ自体のエントリがないZIPもあるため、ファイルのパスからも求める
         var prefix = _innerFolder.Length == 0 ? "" : _innerFolder + "/";

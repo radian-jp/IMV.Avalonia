@@ -142,9 +142,6 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// <summary>ロード処理に使用する CancellationTokenSource。</summary>
     private CancellationTokenSource? _loadCts;
 
-    /// <summary>ロード処理のバージョン番号（キャンセル判定用）。</summary>
-    private int _loadVersion;
-
     /// <summary>並列ロード数を制御する Semaphore。</summary>
     private SemaphoreSlim _loadSemaphore;
 
@@ -682,7 +679,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
     /// <summary>
     /// 指定インデックス範囲（可視範囲）内のサムネイルをロードします。
-    /// 既存のロード処理はキャンセルされ、新しいバージョンで再実行されます。
+    /// 既存のロード処理はキャンセルされます。
     /// </summary>
     /// <param name="startIndex">開始インデックス（0 以上）。</param>
     /// <param name="endIndex">終了インデックス（startIndex 以上）。</param>
@@ -701,12 +698,11 @@ public partial class ThumbnailListView : UserControl, IDisposable
         startIndex = Math.Max(0, startIndex);
         endIndex = Math.Min(_entries.Count - 1, endIndex);
 
-        // 既存のロードをキャンセルし、新しいバージョンで開始
+        // 既存のロードをキャンセルし、新しく開始
         var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token);
         CancelLoading(linkedCts);
 
         var linkedToken = linkedCts.Token;
-        var version = _loadVersion;
 
         // サムネイル未生成のアイテムをターゲットとして抽出
         var targets = _entries
@@ -721,28 +717,26 @@ public partial class ThumbnailListView : UserControl, IDisposable
         var cache = GetThumbnailFactory();
 
         // 各アイテムに対してサムネイルロードタスクを生成し、並列実行
-        var tasks = targets.Select(item => LoadThumbnailAsync(item, size, cache, linkedToken, version));
+        var tasks = targets.Select(item => LoadThumbnailAsync(item, size, cache, linkedToken));
         await Task.WhenAll(tasks).ConfigureAwait(false);
     }
 
     /// <summary>
     /// 指定アイテムのサムネイルを生成します。
-    /// Semaphore で並列数を制御し、キャンセル・バージョンチェックを行います。
+    /// Semaphore で並列数を制御し、キャンセルされていないかを確認します。
     /// </summary>
     /// <param name="item">サムネイルを生成するアイテム。</param>
     /// <param name="size">サムネイルサイズ。</param>
     /// <param name="cache">キャッシュ。使わない場合は null。</param>
     /// <param name="token">キャンセル用の <see cref="CancellationToken"/>.</param>
-    /// <param name="version">当前ロードバージョン。</param>
     private async Task LoadThumbnailAsync(
         ThumbnailItemViewModel item,
         Size size,
         ThumbnailFactory? cache,
-        CancellationToken token,
-        int version)
+        CancellationToken token)
     {
-        // Dispose 済み、キャンセル、またはバージョン不一致の場合は終了
-        if (_disposed || token.IsCancellationRequested || version != _loadVersion)
+        // Dispose や、別の読み込みの開始でも、キャンセルされる
+        if (token.IsCancellationRequested)
             return;
 
         try
@@ -753,7 +747,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
             try
             {
                 // セマフォ取得後にも再度チェック
-                if (_disposed || token.IsCancellationRequested || version != _loadVersion)
+                if (token.IsCancellationRequested)
                     return;
 
                 await CheckMultiPageAsync(item, MaxBufferSize).ConfigureAwait(false);
@@ -784,8 +778,8 @@ public partial class ThumbnailListView : UserControl, IDisposable
                         cache!.Add(key, thumbnail, Stopwatch.GetElapsedTime(startTime), cached.IsSkipped);
                 }
 
-                // 再度キャンセル・バージョンチェック
-                if (_disposed || token.IsCancellationRequested || version != _loadVersion)
+                // 再度キャンセルを確認
+                if (token.IsCancellationRequested)
                     return;
 
                 // 開けない PDF などは、表示するたびに読み込み直さない
@@ -797,10 +791,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
                     // Dispatcher で UI 側にセット
                     await SafeDispatcher.InvokeAsync(() =>
                     {
-                        if (version != _loadVersion)
-                            return;
-
-                        if (!_disposed && item.Thumbnail == null)
+                        if (!token.IsCancellationRequested && item.Thumbnail == null)
                             item.Thumbnail = thumbnail;
                     });
                 }
@@ -855,12 +846,11 @@ public partial class ThumbnailListView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// 現在のロード処理をキャンセルし、バージョン番号をインクリメントします。
+    /// 現在のロード処理をキャンセルし、新しいものに入れ替えます。
     /// </summary>
     /// <param name="newCts">新しいCancellationTokenSource</param>
     private void CancelLoading(CancellationTokenSource? newCts)
     {
-        Interlocked.Increment(ref _loadVersion);
         var oldCts = Interlocked.Exchange(ref _loadCts, newCts);
         if (oldCts == null)
             return;

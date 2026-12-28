@@ -1,8 +1,6 @@
 ﻿namespace RadianTools.UI.IO;
 
 using System.IO;
-using System.IO.Compression;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -10,18 +8,16 @@ public sealed class ZipFileEntry : IFileEntry
 {
     private readonly string _zipPath;
     private readonly string _entryFullName;
-    private readonly Encoding _encoding;
 
     public string DisplayName { get; }
     public string LogicalPath => $"{_zipPath}/{_entryFullName}";
     public long Length { get; }
     public DateTime LastWriteTimeUtc => File.GetLastWriteTimeUtc(_zipPath);
 
-    public ZipFileEntry(string zipPath, long length, string entryFullName, Encoding encoding)
+    public ZipFileEntry(string zipPath, long length, string entryFullName)
     {
         _zipPath = zipPath;
         _entryFullName = entryFullName;
-        _encoding = encoding;
         Length = length;
         DisplayName = Path.GetFileName(entryFullName);
     }
@@ -31,7 +27,7 @@ public sealed class ZipFileEntry : IFileEntry
     /// </summary>
     public Task<Stream> OpenReadAsync(CancellationToken token = default)
     {
-        var archive = new ZipArchive(File.OpenRead(_zipPath), ZipArchiveMode.Read, leaveOpen: false, _encoding);
+        var archive = ZipArchiveOpener.Open(_zipPath);
         var entry = archive.GetEntry(_entryFullName)
             ?? throw new FileNotFoundException(_entryFullName);
 

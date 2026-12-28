@@ -1,5 +1,3 @@
-using System.IO.Compression;
-
 namespace RadianTools.UI.IO;
 
 /// <summary>
@@ -47,12 +45,11 @@ internal static class ZipDocumentFinder
                 && last.Length == info.Length && last.LastWriteTimeUtc == info.LastWriteTimeUtc)
                 return last;
 
-            var encoding = ZipEntryNameEncodingSelector.GetEncoding(zipPath);
-            using var archive = new ZipArchive(File.OpenRead(zipPath), ZipArchiveMode.Read, leaveOpen: false, encoding);
+            using var archive = ZipArchiveOpener.Open(zipPath);
 
             var entries = new Dictionary<string, ZipFileEntry>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in archive.Entries.Where(x => FileSourceFactory.HasDocumentExtension(x.FullName)))
-                entries.TryAdd(Normalize(entry.FullName), new ZipFileEntry(zipPath, entry.Length, entry.FullName, encoding));
+                entries.TryAdd(Normalize(entry.FullName), new ZipFileEntry(zipPath, entry.Length, entry.FullName));
 
             return _last = new Index(zipPath, info.Length, info.LastWriteTimeUtc, entries);
         }

@@ -40,6 +40,23 @@ public class FileSourceTests : TestBase
     }
 
     [TestMethod]
+    public void ZIPの項目ごとに文字コードが違うファイル名()
+    {
+        // 2つの名前は、どちらも 10 バイト。1つ目だけを UTF-8 に書き換え、そのことを示すフラグを立てる
+        var data = Samples.Zip(Encoding.GetEncoding(932), ("AAAAAA.jpg", [1], true), ("写真ソ.jpg", [2], true));
+        var before = "AAAAAA.jpg"u8;
+        var local = data.AsSpan().IndexOf(before);
+        var central = data.AsSpan().LastIndexOf(before);
+        "表紙.jpg"u8.CopyTo(data.AsSpan(local));
+        "表紙.jpg"u8.CopyTo(data.AsSpan(central));
+        data[local - 30 + 7] |= 0x08;
+        data[central - 46 + 9] |= 0x08;
+
+        var entries = FileEnumeratorFactory.Create(WriteFile("a.zip", data)).Enumerate();
+        CollectionAssert.AreEqual(new[] { "表紙.jpg", "写真ソ.jpg" }, entries.Select(x => x.DisplayName).ToArray());
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public async Task ZIPの中のファイルを読み込む(bool compress)

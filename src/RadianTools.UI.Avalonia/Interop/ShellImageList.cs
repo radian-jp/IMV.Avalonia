@@ -21,6 +21,9 @@ public class ShellImageList
         _converter = converter;
     }
 
+    /// <summary>
+    /// アイコンのハンドルを取得する。使い終わったら DestroyIcon で破棄すること。
+    /// </summary>
     public HICON GetHIcon(int iconIndex)
     {
         unsafe
@@ -40,7 +43,10 @@ public class ShellImageList
         ICONINFO iconInfo;
         unsafe
         {
-            if (!User32.GetIconInfo(hIcon, &iconInfo))
+            // GetIconInfo は画像の複製を返すため、アイコンはすぐに破棄してよい
+            var succeeded = User32.GetIconInfo(hIcon, &iconInfo);
+            User32.DestroyIcon(hIcon);
+            if (!succeeded)
                 throw new Win32Exception($"IImageList.GetIconInfo failed.");
 
             var hdc = User32.GetDC(HWND.Null);

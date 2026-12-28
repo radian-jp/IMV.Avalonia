@@ -2,7 +2,6 @@
 
 using RadianTools.UI.IO;
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.IO;
 using System.Threading;
 
@@ -18,13 +17,20 @@ public sealed class TempFileManager
     public static TempFileManager Shared { get; } = new TempFileManager();
 
     public TempFileManager()
+        : this(Path.Combine(Path.GetTempPath(), TempFolderName, Environment.ProcessId.ToString()))
     {
-        var pid = Process.GetCurrentProcess().Id;
-        _root = Path.Combine(Path.GetTempPath(), TempFolderName, pid.ToString());
+    }
 
+    /// <param name="root">展開先のフォルダ</param>
+    internal TempFileManager(string root)
+    {
+        _root = root;
         Directory.CreateDirectory(_root);
     }
 
+    /// <summary>
+    /// ファイルを展開する。展開済みの場合はそのパスを返す。失敗した場合やキャンセルした場合は、次に呼び出したときに展開し直す。
+    /// </summary>
     public async Task<string> CreateFromEntryAsync(
         IFileEntry entry,
         CancellationToken token = default)
@@ -33,20 +39,29 @@ public sealed class TempFileManager
 
         while (true)
         {
-            var lazy = _cache.GetOrAdd(
-                key,
-                _ => new Lazy<Task<string>>(
-                    () => CreateFileFromEntryAsync(entry, token),
-                    LazyThreadSafetyMode.ExecutionAndPublication));
+            var created = new Lazy<Task<string>>(() => CreateFileFromEntryAsync(entry, token));
+            var lazy = _cache.GetOrAdd(key, created);
 
-            var path = await lazy.Value;
+            try
+            {
+                var path = await lazy.Value;
+                if (File.Exists(path))
+                    return path;
+            }
+            catch (OperationCanceledException) when (lazy != created && !token.IsCancellationRequested)
+            {
+                // 同じファイルを先に展開していた側がキャンセルした場合は、展開し直す
+            }
+            catch
+            {
+                Forget();
+                throw;
+            }
 
-            if (File.Exists(path))
-                return path;
+            // 展開したファイルが消えていた場合も、展開し直す
+            Forget();
 
-            // 消えていた場合はキャッシュ破棄
-            _cache.TryRemove(
-                new KeyValuePair<string, Lazy<Task<string>>>(key, lazy));
+            void Forget() => _cache.TryRemove(KeyValuePair.Create(key, lazy));
         }
     }
 
@@ -59,12 +74,19 @@ public sealed class TempFileManager
 
         await using var source = await entry.OpenReadAsync(token);
 
-        await using (var fs = File.Create(path))
+        // 途中で失敗したファイルも、終了時に削除できるようにする
+        _files.Add(path);
+        try
         {
+            await using var fs = File.Create(path);
             await source.CopyToAsync(fs, token);
         }
-
-        _files.Add(path);
+        catch
+        {
+            // 途中までのファイルを残さない。削除できなくても、元のエラーを伝える
+            try { File.Delete(path); } catch { }
+            throw;
+        }
 
         return path;
     }

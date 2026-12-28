@@ -64,7 +64,7 @@ public partial class ImageWindow : Window
     }
     private ImageWindowPageMode _pageMode = ImageWindowPageMode.NotSet;
 
-    private int _loadVersion;
+    /// <summary>表示中のページの読み込み。別のページを表示するときにキャンセルする</summary>
     private CancellationTokenSource? _loadCts;
     private ImageViewState? _imageViewState;
     private ThumbnailItemViewModel? _currentLeft;
@@ -287,11 +287,8 @@ public partial class ImageWindow : Window
     /// <summary>
     /// 画像更新
     /// </summary>
-    private async Task UpdateImagesAsync(int index, CurrentPages pages)
+    private async Task UpdateImagesAsync(int index, CurrentPages pages, CancellationToken token)
     {
-        var token = _loadCts?.Token ?? CancellationToken.None;
-        var version = _loadVersion;
-
         var left = pages.Left;
         var right = pages.Right;
 
@@ -299,7 +296,7 @@ public partial class ImageWindow : Window
         await RightImage.ShowAsync(right?.FileEntry, token);
 
         // 古い結果と、途中でやめた結果なら破棄
-        if (version != _loadVersion || token.IsCancellationRequested)
+        if (token.IsCancellationRequested)
             return;
 
         _isShown = true;
@@ -558,8 +555,7 @@ public partial class ImageWindow : Window
     /// </summary>
     private async Task RefreshAsync()
     {
-        //バージョンを更新し、以前のロードをキャンセル
-        Interlocked.Increment(ref _loadVersion);
+        // 以前のロードをキャンセル
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         _loadCts = new CancellationTokenSource();
@@ -578,7 +574,7 @@ public partial class ImageWindow : Window
         // タイトル更新（ロード開始）
         UpdateTitle(index, pages, true);
 
-        await UpdateImagesAsync(index, pages);
+        await UpdateImagesAsync(index, pages, _loadCts.Token);
     }
 
     /// <summary>
