@@ -23,6 +23,10 @@
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="RadianTools.UI.Avalonia.Tests" />
+  </ItemGroup>
+
   <!-- 画像デコード用のネイティブDLL（x64） -->
   <ItemGroup>
     <None Update="dav1d.dll" CopyToOutputDirectory="PreserveNewest" />

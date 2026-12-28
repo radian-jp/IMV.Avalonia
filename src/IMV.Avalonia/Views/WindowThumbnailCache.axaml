@@ -20,7 +20,17 @@
             <Setter Property="Margin" Value="8,0" />
         </Style>
         <Style Selector="Grid.row > TextBlock.number">
-            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="TextAlignment" Value="Right" />
+        </Style>
+        <!--  幅は、文字の大きさに合わせて WindowThumbnailCache.axaml.cs で設定する  -->
+        <Style Selector="Grid.row > TextBlock.count">
+            <Setter Property="Width" Value="{DynamicResource CountWidth}" />
+        </Style>
+        <Style Selector="Grid.row > TextBlock.size">
+            <Setter Property="Width" Value="{DynamicResource SizeWidth}" />
+        </Style>
+        <Style Selector="Grid.row > TextBlock.date">
+            <Setter Property="Width" Value="{DynamicResource DateWidth}" />
         </Style>
         <Style Selector="Grid.row > CheckBox">
             <Setter Property="MinWidth" Value="0" />
@@ -30,7 +40,7 @@
         </Style>
         <Style Selector="ListBoxItem">
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Height" Value="30" />
+            <Setter Property="MinHeight" Value="30" />
             <Setter Property="BorderBrush" Value="#383838" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
         </Style>
@@ -69,10 +79,10 @@
                 <Border Background="#2B2B2B" DockPanel.Dock="Top">
                     <!--  右側は、スクロールバーの幅だけ空ける  -->
                     <Grid
-                        Height="32"
+                        MinHeight="32"
                         Margin="0,0,16,0"
                         Classes="row"
-                        ColumnDefinitions="36,*,80,100,140">
+                        ColumnDefinitions="36,*,Auto,Auto,Auto">
                         <CheckBox
                             x:Name="selectAll"
                             Click="OnSelectAllClick"
@@ -81,13 +91,16 @@
                         <TextBlock Grid.Column="1" Text="フォルダ" />
                         <TextBlock
                             Grid.Column="2"
-                            Classes="number"
+                            Classes="number count"
                             Text="画像数" />
                         <TextBlock
                             Grid.Column="3"
-                            Classes="number"
+                            Classes="number size"
                             Text="サイズ" />
-                        <TextBlock Grid.Column="4" Text="最終使用日時" />
+                        <TextBlock
+                            Grid.Column="4"
+                            Classes="date"
+                            Text="最終使用日時" />
                     </Grid>
                 </Border>
                 <Panel>
@@ -100,7 +113,7 @@
                         SelectionMode="Multiple,Toggle">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="views:ThumbnailCacheRow">
-                                <Grid Classes="row" ColumnDefinitions="36,*,80,100,140">
+                                <Grid Classes="row" ColumnDefinitions="36,*,Auto,Auto,Auto">
                                     <CheckBox
                                         Focusable="False"
                                         IsChecked="{Binding $parent[ListBoxItem].IsSelected, Mode=OneWay}"
@@ -112,13 +125,16 @@
                                         ToolTip.Tip="{Binding Path}" />
                                     <TextBlock
                                         Grid.Column="2"
-                                        Classes="number"
+                                        Classes="number count"
                                         Text="{Binding ImageCount}" />
                                     <TextBlock
                                         Grid.Column="3"
-                                        Classes="number"
+                                        Classes="number size"
                                         Text="{Binding Size}" />
-                                    <TextBlock Grid.Column="4" Text="{Binding LastAccess}" />
+                                    <TextBlock
+                                        Grid.Column="4"
+                                        Classes="date"
+                                        Text="{Binding LastAccess}" />
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

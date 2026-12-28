@@ -52,6 +52,7 @@ public class ConfigTests : TestBase
         // 後から追加した項目は、既定値になる
         Assert.IsEmpty(config.AddressHistory);
         Assert.AreEqual(0, config.ThumbnailLoadThreads);
+        Assert.AreEqual(("", 14, 120, 2), (config.FontFamily, config.FontSize, config.ThumbnailSize, config.ThumbnailNameLines));
     }
 
     [TestMethod]
@@ -60,6 +61,14 @@ public class ConfigTests : TestBase
         var config = Load("{}");
         Assert.AreEqual(20, config.MaxHistory);
         Assert.AreEqual(new ThumbnailCacheInfo(), config.ThumbnailCacheInfo);
+    }
+
+    [TestMethod]
+    public void フォントとサムネイルの設定を保存して読み込む()
+    {
+        var source = new IMVConfig { FontFamily = "游ゴシック", FontSize = 18, ThumbnailSize = 180, ThumbnailNameLines = 0 };
+        var config = Load(JsonSerializer.Serialize(source, IMVConfigJsonContext.ConfigTypeInfo));
+        Assert.AreEqual(("游ゴシック", 18, 180, 0), (config.FontFamily, config.FontSize, config.ThumbnailSize, config.ThumbnailNameLines));
     }
 
     [TestMethod]

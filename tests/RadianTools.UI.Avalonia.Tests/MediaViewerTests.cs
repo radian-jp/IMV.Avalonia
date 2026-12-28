@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using Avalonia.Threading;
 using RadianTools.UI.Controls;
 using RadianTools.UI.IO;
 using RadianTools.UI.Media;
@@ -47,10 +46,6 @@ public class MediaViewerTests : TestBase
         => test.Entry("a.png", Samples.Image(SKEncodedImageFormat.Png, 10, 10, SKColors.Red));
 
     private static Image ImageOf(MediaViewerControl viewer) => viewer.FindControl<Image>("PART_Image")!;
-
-    /// <summary>コントロールは UI スレッドだけで扱えるため、そこで実行する。</summary>
-    private static Task RunOnUI(Func<Task> action)
-        => Dispatcher.UIThread.InvokeAsync(action).WaitAsync(TimeSpan.FromSeconds(30));
 
     [TestMethod]
     public Task 動画の処理がなくても画像とアニメーションを表示する() => RunOnUI(async () =>

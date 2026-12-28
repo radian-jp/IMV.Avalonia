@@ -136,16 +136,15 @@
                     </ToolTip.Tip>
                     <StackPanel>
                         <Panel>
-                            <Image
-                                Width="{Binding #root.ThumbnailWidth}"
-                                Height="{Binding #root.ThumbnailHeight}"
+                            <controls:ThumbnailImage
+                                Width="{Binding #root.ItemWidth}"
+                                Height="{Binding #root.ItemHeight}"
                                 RenderOptions.BitmapInterpolationMode="HighQuality"
-                                Source="{Binding Thumbnail}"
-                                Stretch="Uniform" />
+                                Source="{Binding Thumbnail}" />
 
                             <!--  フォルダやPDFなどの種類を示すアイコン  -->
                             <Image
-                                Height="25"
+                                Height="{Binding #root.KindIconHeight}"
                                 Margin="2"
                                 HorizontalAlignment="Left"
                                 VerticalAlignment="Top"
@@ -153,13 +152,14 @@
                                 Stretch="Uniform" />
                         </Panel>
 
-                        <!--  TextHeight に2行分収まる FontSize にする  -->
+                        <!--  名前。行の高さは、フォントによらず文字の大きさから決める  -->
                         <TextBlock
-                            Width="{Binding #root.ThumbnailWidth}"
+                            Width="{Binding #root.ItemWidth}"
                             Height="{Binding #root.TextHeight}"
                             Margin="3,0,0,0"
                             ClipToBounds="True"
-                            FontSize="12"
+                            FontSize="{Binding #root.NameFontSize}"
+                            LineHeight="{Binding #root.NameLineHeight}"
                             Text="{Binding DisplayName}"
                             TextWrapping="Wrap" />
                     </StackPanel>

@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using IMV.Config;
 using IMV.Views;
 
 namespace IMV;
@@ -15,5 +17,25 @@ public partial class App : Application
             desktop.MainWindow = new MainWindow();
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// 全体のフォントを設定する。テーマの値を置き換えるため、表示中の画面にもすぐに反映される。
+    /// </summary>
+    public static void ApplyFont(IMVConfig config)
+    {
+        if (Current is not { } app)
+            return;
+
+        if (string.IsNullOrWhiteSpace(config.FontFamily))
+            app.Resources.Remove("ContentControlThemeFontFamily");
+        else
+            app.Resources["ContentControlThemeFontFamily"] = new FontFamily(config.FontFamily);
+
+        var size = Math.Clamp(config.FontSize, IMVConfig.MinFontSize, IMVConfig.MaxFontSize);
+        app.Resources["ControlContentThemeFontSize"] = (double)size;
+
+        // 説明やツールチップなどの小さい文字
+        app.Resources["ToolTipContentThemeFontSize"] = size * 12.0 / 14.0;
     }
 }

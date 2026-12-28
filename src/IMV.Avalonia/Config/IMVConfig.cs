@@ -21,6 +21,27 @@ public class IMVConfig
     public WindowInfo MainWindowInfo { get; set; } = new WindowInfo();
     public double TreeColumnWidth { get; set; } = 250;
 
+    /// <summary>全体のフォントの大きさの範囲</summary>
+    public const int MinFontSize = 9, MaxFontSize = 24;
+
+    /// <summary>サムネイルの大きさの範囲</summary>
+    public const int MinThumbnailSize = 32, MaxThumbnailSize = 512;
+
+    /// <summary>ファイル名の行数の上限</summary>
+    public const int MaxThumbnailNameLines = 10;
+
+    /// <summary>全体のフォント。空の場合は既定のフォント</summary>
+    public string FontFamily { get; set; } = "";
+
+    /// <summary>全体のフォントの大きさ。画面の拡大率に合わせて拡大される</summary>
+    public int FontSize { get; set; } = 14;
+
+    /// <summary>サムネイルの幅と高さ。画面の拡大率によらない、画面のピクセル単位</summary>
+    public int ThumbnailSize { get; set; } = 120;
+
+    /// <summary>サムネイルの下に表示するファイル名の行数。0 は表示しない</summary>
+    public int ThumbnailNameLines { get; set; } = 2;
+
     /// <summary>終了時に開いていたフォルダ。「ごみ箱」など、実際のフォルダがない場合は空</summary>
     public string LastFolder { get; set; } = "";
 

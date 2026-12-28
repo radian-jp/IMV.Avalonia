@@ -31,8 +31,8 @@ public partial class ThumbnailListView : UserControl, IDisposable
     public static readonly StyledProperty<double> ThumbnailHeightProperty =
         AvaloniaProperty.Register<ThumbnailListView, double>(nameof(ThumbnailHeight), 120.0);
 
-    public static readonly StyledProperty<double> TextHeightProperty =
-        AvaloniaProperty.Register<ThumbnailListView, double>(nameof(TextHeight), 35.0);
+    public static readonly StyledProperty<int> NameLinesProperty =
+        AvaloniaProperty.Register<ThumbnailListView, int>(nameof(NameLines), 2);
 
     public static readonly StyledProperty<string?> FolderProperty =
         AvaloniaProperty.Register<ThumbnailListView, string?>(nameof(Folder));
@@ -59,25 +59,25 @@ public partial class ThumbnailListView : UserControl, IDisposable
         set => SetValue(CacheInfoProperty, value);
     }
 
-    /// <summary>サムネイルの幅。</summary>
+    /// <summary>サムネイルの幅。画面の拡大率によらない、画面のピクセル単位。</summary>
     public double ThumbnailWidth
     {
         get => GetValue(ThumbnailWidthProperty);
         set => SetValue(ThumbnailWidthProperty, value);
     }
 
-    /// <summary>サムネイルの高さ。</summary>
+    /// <summary>サムネイルの高さ。画面の拡大率によらない、画面のピクセル単位。</summary>
     public double ThumbnailHeight
     {
         get => GetValue(ThumbnailHeightProperty);
         set => SetValue(ThumbnailHeightProperty, value);
     }
 
-    /// <summary>ファイル名表示部の高さ。</summary>
-    public double TextHeight
+    /// <summary>ファイル名を表示する行数。0 の場合は表示しない。</summary>
+    public int NameLines
     {
-        get => GetValue(TextHeightProperty);
-        set => SetValue(TextHeightProperty, value);
+        get => GetValue(NameLinesProperty);
+        set => SetValue(NameLinesProperty, value);
     }
 
     /// <summary>表示するフォルダ（ZIP、PDF、複数ページのTIFFも可）。</summary>
@@ -190,6 +190,10 @@ public partial class ThumbnailListView : UserControl, IDisposable
             UpdateSemaphore();
         else if (change.Property == CacheInfoProperty)
             ResetThumbnailFactory();
+        else if (change.Property == ThumbnailWidthProperty || change.Property == ThumbnailHeightProperty)
+            ResetThumbnails();
+        else if (change.Property == NameLinesProperty || change.Property == FontSizeProperty)
+            UpdateItemLayout();
     }
 
     /// <summary>
@@ -278,6 +282,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
         _scrollStopTimer.Stop();
         try
         {
+            RestoreAnchor();
             await LoadVisibleItemsAsync();
         }
         catch (OperationCanceledException)
@@ -291,6 +296,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
     private async Task ReloadFolderAsync()
     {
         CancelLoading(null);
+        _anchorIndex = null;
         ResetScrollToTop();
         LoadFolder();
 
@@ -867,11 +873,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
         _loadSemaphore = GetCurrentSemaphore();
 
         // 中断した読み込みを、新しいスレッド数で再開する
-        if (_initialized)
-        {
-            _scrollStopTimer.Stop();
-            _scrollStopTimer.Start();
-        }
+        RestartLoading();
     }
 
     /// <summary>
@@ -977,10 +979,11 @@ public partial class ThumbnailListView : UserControl, IDisposable
             text.FontSize,
             foreground: null,
             textWrapping: text.TextWrapping,
-            maxWidth: text.Bounds.Width);
+            maxWidth: text.Bounds.Width,
+            lineHeight: text.LineHeight);
 
-        // フォントによる行の高さのわずかなはみ出しは無視する
-        return layout.Height > text.Bounds.Height + 4;
+        // 端数の処理によるわずかなはみ出しは無視する
+        return layout.Height > text.Bounds.Height + 1;
     }
 
     /// <summary>

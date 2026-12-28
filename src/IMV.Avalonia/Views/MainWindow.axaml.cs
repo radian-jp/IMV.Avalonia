@@ -97,6 +97,10 @@ public partial class MainWindow : Window
     /// </summary>
     private void ApplyConfig(IMVConfig config)
     {
+        App.ApplyFont(config);
+        thumbnailList.ThumbnailWidth = thumbnailList.ThumbnailHeight =
+            Math.Clamp(config.ThumbnailSize, IMVConfig.MinThumbnailSize, IMVConfig.MaxThumbnailSize);
+        thumbnailList.NameLines = Math.Clamp(config.ThumbnailNameLines, 0, IMVConfig.MaxThumbnailNameLines);
         _history.MaxCount = config.MaxHistory;
         thumbnailList.LoadThreads = config.ThumbnailLoadThreads > 0
             ? config.ThumbnailLoadThreads

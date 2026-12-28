@@ -41,6 +41,11 @@ public partial class WindowThumbnailCache : Window
     public WindowThumbnailCache(string cacheFolder) : this()
     {
         _cacheFolder = cacheFolder;
+        var scale = DialogLayout.GetFontScale(this);
+        Resources["CountWidth"] = 70 * scale;
+        Resources["SizeWidth"] = 96 * scale;
+        Resources["DateWidth"] = 140 * scale;
+        this.FitToScreen();
         cacheFolderText.Text = $"保存先: {cacheFolder}";
         Opened += async (_, _) => await LoadAsync();
     }

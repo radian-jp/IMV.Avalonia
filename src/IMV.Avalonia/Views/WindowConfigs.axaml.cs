@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using IMV.Config;
 using RadianTools.UI.Controls;
@@ -25,6 +26,9 @@ public enum WindowConfigsResult
 /// </summary>
 public partial class WindowConfigs : Window
 {
+    /// <summary>フォントを指定しない場合に表示する名前</summary>
+    private const string DefaultFontName = "（既定）";
+
     /// <summary>表示したときの設定</summary>
     private readonly IMVConfig _original = new();
 
@@ -40,6 +44,24 @@ public partial class WindowConfigs : Window
         loadThreads.Maximum = Environment.ProcessorCount;
         loadThreadsNote.Text = string.Format(loadThreadsNote.Text!, ThumbnailListView.DefaultLoadThreads, Environment.ProcessorCount);
         cacheFolder.PlaceholderText = IMVConfig.DefaultThumbnailCacheFolder;
+
+        fontSize.Minimum = IMVConfig.MinFontSize;
+        fontSize.Maximum = IMVConfig.MaxFontSize;
+        thumbnailSize.Minimum = IMVConfig.MinThumbnailSize;
+        thumbnailSize.Maximum = IMVConfig.MaxThumbnailSize;
+        nameLines.Maximum = IMVConfig.MaxThumbnailNameLines;
+
+        // 設定済みのフォントは、この PC になくても残す
+        string[] installed = [.. FontManager.Current.SystemFonts.Select(x => x.Name)];
+        fontFamily.ItemsSource = installed
+            .Append(config.FontFamily)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.CurrentCultureIgnoreCase)
+            .Prepend(DefaultFontName)
+            .ToArray();
+        Resources["InputWidth"] = 190 * Math.Max(1.0, DialogLayout.GetFontScale(this));
+        this.FitToScreen();
         ShowConfig(config);
     }
 
@@ -47,8 +69,13 @@ public partial class WindowConfigs : Window
     {
         var cache = config.ThumbnailCacheInfo;
 
+        fontFamily.SelectedItem = fontFamily.Items.OfType<string>()
+            .FirstOrDefault(x => x.Equals(config.FontFamily, StringComparison.OrdinalIgnoreCase)) ?? DefaultFontName;
+        fontSize.Value = Math.Clamp(config.FontSize, IMVConfig.MinFontSize, IMVConfig.MaxFontSize);
         maxHistory.Value = config.MaxHistory;
         pageMode.SelectedIndex = Math.Max(0, config.ImageWindowPageMode - ImageWindowPageMode.Single);
+        thumbnailSize.Value = Math.Clamp(config.ThumbnailSize, IMVConfig.MinThumbnailSize, IMVConfig.MaxThumbnailSize);
+        nameLines.Value = Math.Clamp(config.ThumbnailNameLines, 0, IMVConfig.MaxThumbnailNameLines);
         loadThreads.Value = Math.Clamp(config.ThumbnailLoadThreads, 0, Environment.ProcessorCount);
         searchDepth.Value = config.MaxThumbnailSearchDepth;
         bufferSize.Value = config.MaxThumbnailBufferMB;
@@ -68,6 +95,10 @@ public partial class WindowConfigs : Window
     {
         var cache = _original.ThumbnailCacheInfo;
 
+        config.FontFamily = fontFamily.SelectedItem is string name && name != DefaultFontName ? name : "";
+        config.FontSize = GetValue(fontSize, _original.FontSize);
+        config.ThumbnailSize = GetValue(thumbnailSize, _original.ThumbnailSize);
+        config.ThumbnailNameLines = GetValue(nameLines, _original.ThumbnailNameLines);
         config.MaxHistory = GetValue(maxHistory, _original.MaxHistory);
         config.ThumbnailLoadThreads = GetValue(loadThreads, _original.ThumbnailLoadThreads);
         config.MaxThumbnailSearchDepth = GetValue(searchDepth, _original.MaxThumbnailSearchDepth);
@@ -98,7 +129,7 @@ public partial class WindowConfigs : Window
     {
         var result = await MessageBoxWindow.ShowOKCancel(
             this,
-            "この画面の設定をすべて初期状態に戻します。よろしいですか？\n\n戻した設定はすぐに反映されます。",
+            "すべてのタブの設定を初期状態に戻します。よろしいですか？\n\n戻した設定はすぐに反映されます。",
             "初期状態に戻す",
             MessageBoxDefaultButton.Button2);
         if (result != DialogResult.OK)
@@ -134,6 +165,7 @@ public partial class WindowConfigs : Window
             if (config.ThumbnailCacheInfo.Enabled &&
                 await GetFolderErrorAsync(config.GetResolvedThumbnailCacheInfo().Folder) is { } error)
             {
+                tabs.SelectedItem = cacheTab;
                 await MessageBoxWindow.ShowError(this, $"キャッシュの保存先のフォルダを使用できません。\n\n{error}", "設定");
                 return;
             }

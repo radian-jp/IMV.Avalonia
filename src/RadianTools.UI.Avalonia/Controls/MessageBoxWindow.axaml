@@ -15,7 +15,6 @@
     CanResize="False"
     WindowDecorations="None"
     Background="Transparent"
-    FontSize="14"
     KeyDown="OnKeyDown"
     Opened="OnOpened">
 
@@ -27,7 +26,6 @@
         </Style>
 
         <Style Selector="Button">
-            <Setter Property="FontFamily" Value="Yu Gothic UI"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="MinWidth" Value="80"/>
             <Setter Property="Padding" Value="12,4"/>
@@ -194,7 +192,6 @@
                     Classes="title-text"
                     Grid.Column="0"
                     Text="メッセージボックス"
-                    FontFamily="Yu Gothic UI"
                     FontWeight="SemiBold"
                     VerticalAlignment="Center"
                     Margin="12,0"/>
@@ -235,8 +232,7 @@
                             x:Name="MessageText"
                             Text="ここにメッセージが表示されます。デザイン確認用の仮文字列です。"
                             TextWrapping="Wrap"
-                            VerticalAlignment="Center"
-                            FontFamily="Yu Gothic UI"/>
+                            VerticalAlignment="Center"/>
 
                     </ScrollViewer>
                 </Grid>

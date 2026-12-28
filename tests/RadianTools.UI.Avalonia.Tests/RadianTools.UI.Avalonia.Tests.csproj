@@ -18,6 +18,8 @@
     <!-- 画面を出さずに Bitmap を扱うために使用。Avalonia 本体と同じ版にする -->
     <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
     <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
+    <!-- 一覧などのコントロールを、アプリと同じ見た目で組み立てるために使用 -->
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
   </ItemGroup>
 
   <!-- ライブラリだけでテストできることを保つため、アプリは参照しない -->

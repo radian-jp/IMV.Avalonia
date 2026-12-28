@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Microsoft.Data.Sqlite;
 using System.Text;
@@ -25,6 +26,7 @@ public static class TestSetup
                 .UseSkia()
                 .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
                 .SetupWithoutStarting();
+            Application.Current!.Styles.Add(new FluentTheme());
             Dispatcher.UIThread.Post(ready.Set);
             Dispatcher.UIThread.MainLoop(CancellationToken.None);
         })
@@ -52,6 +54,10 @@ public abstract class TestBase
         SqliteConnection.ClearAllPools();
         Directory.Delete(Folder, recursive: true);
     }
+
+    /// <summary>コントロールは UI スレッドだけで扱えるため、そこで実行する。</summary>
+    protected static Task RunOnUI(Func<Task> action)
+        => Dispatcher.UIThread.InvokeAsync(action).WaitAsync(TimeSpan.FromSeconds(30));
 
     /// <summary>一時フォルダにファイルを作り、完全なパスを返す。</summary>
     protected string WriteFile(string relativePath, byte[]? data = null)
