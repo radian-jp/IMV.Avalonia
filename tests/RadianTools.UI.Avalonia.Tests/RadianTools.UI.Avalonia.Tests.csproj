@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- 名前空間に Avalonia を含めない理由は、RadianTools.UI.Avalonia.csproj を参照 -->
+    <RootNamespace>RadianTools.UI.Tests</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Platforms>AnyCPU;x64</Platforms>
+    <IsPackable>false</IsPackable>
+    <!-- ほかの OS 用のファイル（合計 600MB 近く）を出力しない -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.5.3" />
+    <!-- 画面を出さずに Bitmap を扱うために使用。Avalonia 本体と同じ版にする -->
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
+  </ItemGroup>
+
+  <!-- ライブラリだけでテストできることを保つため、アプリは参照しない -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RadianTools.UI.Avalonia\RadianTools.UI.Avalonia.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -54,8 +54,10 @@ Visual Studio では `IMV.Avalonia.slnx` を開き、プラットフォームを
 画面を使わずに確認できる処理（アドレスの解釈、ZIP・PDF・TIFF の判定と読み込み、画像とアニメーションの展開、サムネイルのキャッシュ、フォルダの履歴、設定ファイルの形式）は、自動テストで確認できます。
 
 ```powershell
-dotnet test tests/IMV.Tests/IMV.Tests.csproj
+dotnet test IMV.Avalonia.slnx
 ```
+
+テストは、共通ライブラリ用（`tests/RadianTools.UI.Avalonia.Tests`）とアプリ用（`tests/IMV.Tests`）に分かれています。上のコマンドで、両方を実行します。
 
 Visual Studio では、「テスト エクスプローラー」から実行します。
 

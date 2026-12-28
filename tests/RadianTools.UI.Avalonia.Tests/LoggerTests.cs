@@ -1,6 +1,6 @@
 using RadianTools.UI.Logging;
 
-namespace IMV.Tests;
+namespace RadianTools.UI.Tests;
 
 [TestClass]
 public class LoggerTests : TestBase

@@ -5,7 +5,7 @@ using System.Text;
 
 [assembly: DoNotParallelize]
 
-namespace IMV.Tests;
+namespace RadianTools.UI.Tests;
 
 [TestClass]
 public static class TestSetup
@@ -24,7 +24,7 @@ public static class TestSetup
 }
 
 /// <summary>
-/// テストごとに一時フォルダを用意する。利用者の設定ファイルやキャッシュには触れないよう、ファイルは必ずこの中に作る。
+/// テストごとに一時フォルダを用意する。IMV.Tests でも使用する。利用者の設定ファイルやキャッシュには触れないよう、ファイルは必ずこの中に作る。
 /// </summary>
 public abstract class TestBase
 {
@@ -32,7 +32,7 @@ public abstract class TestBase
 
     [TestInitialize]
     public void CreateFolder()
-        => Folder = Directory.CreateTempSubdirectory("IMV.Tests_").FullName;
+        => Folder = Directory.CreateTempSubdirectory("RadianTools.Tests_").FullName;
 
     [TestCleanup]
     public void DeleteFolder()

@@ -22,4 +22,11 @@
     <ProjectReference Include="..\..\src\RadianTools.UI.Avalonia\RadianTools.UI.Avalonia.csproj" />
   </ItemGroup>
 
+  <!-- テストの土台とサンプルは、共通ライブラリのテストと同じものを使用する -->
+  <ItemGroup>
+    <Compile Include="..\RadianTools.UI.Avalonia.Tests\Samples.cs" Link="Samples.cs" />
+    <Compile Include="..\RadianTools.UI.Avalonia.Tests\TestBase.cs" Link="TestBase.cs" />
+    <Using Include="RadianTools.UI.Tests" />
+  </ItemGroup>
+
 </Project>

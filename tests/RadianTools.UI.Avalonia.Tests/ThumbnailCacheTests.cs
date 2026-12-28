@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 using RadianTools.UI.Imaging;
 using SkiaSharp;
 
-namespace IMV.Tests;
+namespace RadianTools.UI.Tests;
 
 /// <summary>サムネイルのキャッシュ。保存先は、必ずテスト用の一時フォルダにする</summary>
 [TestClass]

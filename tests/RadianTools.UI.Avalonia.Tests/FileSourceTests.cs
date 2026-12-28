@@ -3,7 +3,7 @@ using RadianTools.UI.IO;
 using SkiaSharp;
 using System.Text;
 
-namespace IMV.Tests;
+namespace RadianTools.UI.Tests;
 
 /// <summary>ZIP、PDF、TIFF の判定と列挙</summary>
 [TestClass]

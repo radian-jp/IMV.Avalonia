@@ -5,10 +5,10 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace IMV.Tests;
+namespace RadianTools.UI.Tests;
 
 /// <summary>
-/// テスト用のファイルの内容を作る
+/// テスト用のファイルの内容を作る。IMV.Tests でも使用する
 /// </summary>
 internal static class Samples
 {
