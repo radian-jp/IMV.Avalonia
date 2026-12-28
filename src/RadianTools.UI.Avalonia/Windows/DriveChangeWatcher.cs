@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
+using RadianTools.UI.Interop;
 using System.Runtime.InteropServices;
+using static RadianTools.UI.Interop.Constants;
 
 namespace RadianTools.UI.Windows;
 
@@ -10,25 +12,10 @@ namespace RadianTools.UI.Windows;
 /// <remarks>
 /// USB メモリを「取り出し」で切り離した場合は、実際に抜くまで WM_DEVICECHANGE が届かないため、シェルの変更通知も受け取る。
 /// </remarks>
-internal sealed class DriveChangeWatcher : IDisposable
+internal sealed unsafe class DriveChangeWatcher : IDisposable
 {
-    private const uint WM_DEVICECHANGE = 0x0219;
-    private const int DBT_DEVICEARRIVAL = 0x8000;
-    private const int DBT_DEVICEREMOVECOMPLETE = 0x8004;
-    private const int DBT_DEVTYP_VOLUME = 2;
-    private const int DBT_DEVTYP_DEVICEINTERFACE = 5;
-
-    /// <summary>スマートフォンなど、ドライブとして見えない機器（GUID_DEVINTERFACE_WPD）</summary>
-    private static readonly Guid PortableDeviceInterface = new("6AC27878-A6FA-4155-BA85-F98F491D4F33");
-
-    private const int SHCNRF_ShellLevel = 0x0002;
-    private const int SHCNE_MEDIAINSERTED = 0x0020;
-    private const int SHCNE_MEDIAREMOVED = 0x0040;
-    private const int SHCNE_DRIVEREMOVED = 0x0080;
-    private const int SHCNE_DRIVEADD = 0x0100;
-
     /// <summary>シェルの変更通知を受け取るためのメッセージ</summary>
-    private static readonly uint WM_SHELLCHANGE = RegisterWindowMessageW("RadianTools.UI.DriveChangeWatcher");
+    private static readonly uint WM_SHELLCHANGE = RegisterMessage("RadianTools.UI.DriveChangeWatcher");
 
     /// <summary>1回の抜き差しで通知が続けて届くことがあるため、最後の通知から少し待つ</summary>
     private static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(500);
@@ -36,7 +23,7 @@ internal sealed class DriveChangeWatcher : IDisposable
     private readonly TopLevel _topLevel;
     private readonly DispatcherTimer _timer;
     private readonly uint _shellNotifyId;
-    private readonly IntPtr _deviceNotify;
+    private readonly void* _deviceNotify;
     private string _drives = GetDrives();
 
     /// <param name="topLevel">通知を受け取るウィンドウ</param>
@@ -53,23 +40,23 @@ internal sealed class DriveChangeWatcher : IDisposable
         if (topLevel.TryGetPlatformHandle() is { HandleDescriptor: "HWND" } handle)
         {
             // PIDL が null の場合は、デスクトップ以下のすべてが対象になる
-            var entry = new SHChangeNotifyEntry { Recursive = 1 };
-            _shellNotifyId = SHChangeNotifyRegister(
+            var entry = new SHChangeNotifyEntry { fRecursive = new BOOL(true) };
+            _shellNotifyId = Shell32.SHChangeNotifyRegister(
                 handle.Handle,
-                SHCNRF_ShellLevel,
-                SHCNE_MEDIAINSERTED | SHCNE_MEDIAREMOVED | SHCNE_DRIVEREMOVED | SHCNE_DRIVEADD,
+                (int)SHCNRF_ShellLevel,
+                (int)(SHCNE_MEDIAINSERTED | SHCNE_MEDIAREMOVED | SHCNE_DRIVEREMOVED | SHCNE_DRIVEADD),
                 WM_SHELLCHANGE,
                 1,
-                in entry);
+                &entry);
 
-            // ドライブと違い、登録しないと通知が届かない
-            var filter = new DevBroadcastDeviceInterface
+            // スマートフォンなどは、ドライブと違い、登録しないと通知が届かない
+            var filter = new DEV_BROADCAST_DEVICEINTERFACE_W
             {
-                Size = Marshal.SizeOf<DevBroadcastDeviceInterface>(),
-                DeviceType = DBT_DEVTYP_DEVICEINTERFACE,
-                ClassGuid = PortableDeviceInterface
+                dbcc_size = (uint)sizeof(DEV_BROADCAST_DEVICEINTERFACE_W),
+                dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE,
+                dbcc_classguid = Guids.GUID_DEVINTERFACE_WPD
             };
-            _deviceNotify = RegisterDeviceNotificationW(handle.Handle, in filter, 0);
+            _deviceNotify = User32.RegisterDeviceNotificationW((void*)handle.Handle, &filter, 0);
         }
     }
 
@@ -81,9 +68,9 @@ internal sealed class DriveChangeWatcher : IDisposable
     {
         _timer.Stop();
         if (_shellNotifyId != 0)
-            SHChangeNotifyDeregister(_shellNotifyId);
-        if (_deviceNotify != IntPtr.Zero)
-            UnregisterDeviceNotification(_deviceNotify);
+            Shell32.SHChangeNotifyDeregister(_shellNotifyId);
+        if (_deviceNotify != null)
+            User32.UnregisterDeviceNotification(_deviceNotify);
         Win32Properties.RemoveWndProcHookCallback(_topLevel, WndProc);
         if (_topLevel is WindowBase window)
             window.Activated -= OnActivated;
@@ -93,9 +80,9 @@ internal sealed class DriveChangeWatcher : IDisposable
     {
         // lParam の先頭は DEV_BROADCAST_HDR（サイズ、種類の順）
         if (msg == WM_DEVICECHANGE
-            && (int)wParam is DBT_DEVICEARRIVAL or DBT_DEVICEREMOVECOMPLETE
+            && (uint)wParam is DBT_DEVICEARRIVAL or DBT_DEVICEREMOVECOMPLETE
             && lParam != IntPtr.Zero
-            && Marshal.ReadInt32(lParam, sizeof(int)) is DBT_DEVTYP_VOLUME or DBT_DEVTYP_DEVICEINTERFACE)
+            && (uint)Marshal.ReadInt32(lParam, sizeof(int)) is DBT_DEVTYP_VOLUME or DBT_DEVTYP_DEVICEINTERFACE)
         {
             Restart();
         }
@@ -129,39 +116,9 @@ internal sealed class DriveChangeWatcher : IDisposable
 
     private static string GetDrives() => string.Concat(Environment.GetLogicalDrives());
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct SHChangeNotifyEntry
+    private static uint RegisterMessage(string name)
     {
-        public IntPtr Pidl;
-        public int Recursive;
+        fixed (char* pName = name)
+            return User32.RegisterWindowMessageW(pName);
     }
-
-    /// <summary>DEV_BROADCAST_DEVICEINTERFACE_W</summary>
-    [StructLayout(LayoutKind.Sequential)]
-    private struct DevBroadcastDeviceInterface
-    {
-        public int Size;
-        public int DeviceType;
-        public int Reserved;
-        public Guid ClassGuid;
-        public int Name;
-    }
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern uint RegisterWindowMessageW(string name);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr RegisterDeviceNotificationW(IntPtr recipient, in DevBroadcastDeviceInterface filter, uint flags);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool UnregisterDeviceNotification(IntPtr handle);
-
-    [DllImport("shell32.dll")]
-    private static extern uint SHChangeNotifyRegister(
-        IntPtr hWnd, int sources, int events, uint message, int count, in SHChangeNotifyEntry entries);
-
-    [DllImport("shell32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SHChangeNotifyDeregister(uint id);
 }

@@ -2,7 +2,8 @@ namespace IMV.Config;
 
 using Avalonia;
 using Avalonia.Controls;
-using System.Runtime.InteropServices;
+using RadianTools.UI.Interop;
+using static RadianTools.UI.Interop.Constants;
 
 /// <summary>
 /// ウィンドウの位置・サイズ・状態。
@@ -101,11 +102,10 @@ public class WindowInfo
     /// </summary>
     public static void FitToScreen(Window window)
     {
-        const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
         if (window.Screens.ScreenFromWindow(window) is { Bounds: var bounds } &&
             window.TryGetPlatformHandle() is { HandleDescriptor: "HWND", Handle: var hwnd })
         {
-            SetWindowPos(hwnd, IntPtr.Zero, bounds.X, bounds.Y, bounds.Width, bounds.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+            User32.SetWindowPos(hwnd, HWND.Null, bounds.X, bounds.Y, bounds.Width, bounds.Height, SWP_NOZORDER | SWP_NOACTIVATE);
         }
     }
 
@@ -117,25 +117,25 @@ public class WindowInfo
             return null;
 
         var offset = GetWorkspaceOffset(window);
-        var rect = placement.NormalPosition;
-        return new PixelRect(rect.Left + offset.X, rect.Top + offset.Y, rect.Right - rect.Left, rect.Bottom - rect.Top);
+        var rect = placement.rcNormalPosition;
+        return new PixelRect(rect.left + offset.X, rect.top + offset.Y, rect.right - rect.left, rect.bottom - rect.top);
     }
 
-    private static void SetNormalBounds(Window window, PixelPoint? position, PixelSize size)
+    private static unsafe void SetNormalBounds(Window window, PixelPoint? position, PixelSize size)
     {
         if (!TryGetPlacement(window, out var hwnd, out var placement))
             return;
 
-        ref var rect = ref placement.NormalPosition;
+        ref var rect = ref placement.rcNormalPosition;
         if (position is { } p)
         {
             var offset = GetWorkspaceOffset(window);
-            rect.Left = p.X - offset.X;
-            rect.Top = p.Y - offset.Y;
+            rect.left = p.X - offset.X;
+            rect.top = p.Y - offset.Y;
         }
-        rect.Right = rect.Left + size.Width;
-        rect.Bottom = rect.Top + size.Height;
-        SetWindowPlacement(hwnd, in placement);
+        rect.right = rect.left + size.Width;
+        rect.bottom = rect.top + size.Height;
+        User32.SetWindowPlacement(hwnd, &placement);
     }
 
     /// <summary>
@@ -149,39 +149,14 @@ public class WindowInfo
             : new PixelPoint(screen.WorkingArea.X - screen.Bounds.X, screen.WorkingArea.Y - screen.Bounds.Y);
     }
 
-    private static bool TryGetPlacement(Window window, out IntPtr hwnd, out WindowPlacement placement)
+    private static unsafe bool TryGetPlacement(Window window, out HWND hwnd, out WINDOWPLACEMENT placement)
     {
-        placement = new WindowPlacement { Length = (uint)Marshal.SizeOf<WindowPlacement>() };
+        placement = new WINDOWPLACEMENT { length = (uint)sizeof(WINDOWPLACEMENT) };
         var handle = window.TryGetPlatformHandle();
-        hwnd = handle?.HandleDescriptor == "HWND" ? handle.Handle : IntPtr.Zero;
-        return hwnd != IntPtr.Zero && GetWindowPlacement(hwnd, ref placement);
+        hwnd = handle?.HandleDescriptor == "HWND" ? handle.Handle : HWND.Null;
+        fixed (WINDOWPLACEMENT* pPlacement = &placement)
+            return hwnd.IsNotNull && User32.GetWindowPlacement(hwnd, pPlacement);
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeRect
-    {
-        public int Left, Top, Right, Bottom;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct WindowPlacement
-    {
-        public uint Length, Flags, ShowCmd;
-        public int MinX, MinY, MaxX, MaxY;
-        public NativeRect NormalPosition;
-    }
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetWindowPlacement(IntPtr hWnd, ref WindowPlacement placement);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetWindowPlacement(IntPtr hWnd, in WindowPlacement placement);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
     #endregion
 }

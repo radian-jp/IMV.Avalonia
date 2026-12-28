@@ -9,6 +9,21 @@ namespace RadianTools.UI.Interop;
 // --- Constants ---
 public class Constants
 {
+    public const uint DBT_DEVICEARRIVAL = 0x00008000U;
+    public const uint DBT_DEVICEQUERYREMOVE = 0x00008001U;
+    public const uint DBT_DEVICEQUERYREMOVEFAILED = 0x00008002U;
+    public const uint DBT_DEVICEREMOVECOMPLETE = 0x00008004U;
+    public const uint DBT_DEVICEREMOVEPENDING = 0x00008003U;
+    public const uint DBT_DEVICETYPESPECIFIC = 0x00008005U;
+    public const uint DBT_DEVNODES_CHANGED = 0x00000007U;
+    public const uint DBT_DEVTYP_DEVICEINTERFACE = 0x00000005U;
+    public const uint DBT_DEVTYP_DEVNODE = 0x00000001U;
+    public const uint DBT_DEVTYP_HANDLE = 0x00000006U;
+    public const uint DBT_DEVTYP_NET = 0x00000004U;
+    public const uint DBT_DEVTYP_OEM = 0x00000000U;
+    public const uint DBT_DEVTYP_PORT = 0x00000003U;
+    public const uint DBT_DEVTYP_VOLUME = 0x00000002U;
+    public const int DIB_RGB_COLORS = 0;
     public const int MAX_PATH = 260;
     public const uint SFGAO_BROWSABLE = 0x08000000U;
     public const uint SFGAO_CANDELETE = 0x00000020U;
@@ -43,6 +58,15 @@ public class Constants
     public const uint SFGAO_STREAM = 0x00400000U;
     public const uint SFGAO_SYSTEM = 0x00001000U;
     public const uint SFGAO_VALIDATE = 0x01000000U;
+    public const uint SHCNE_DRIVEADD = 0x00000100U;
+    public const uint SHCNE_DRIVEADDGUI = 0x00010000U;
+    public const uint SHCNE_DRIVEREMOVED = 0x00000080U;
+    public const uint SHCNE_MEDIAINSERTED = 0x00000020U;
+    public const uint SHCNE_MEDIAREMOVED = 0x00000040U;
+    public const uint SHCNRF_InterruptLevel = 0x00000001U;
+    public const uint SHCNRF_NewDelivery = 0x00008000U;
+    public const uint SHCNRF_RecursiveInterrupt = 0x00001000U;
+    public const uint SHCNRF_ShellLevel = 0x00000002U;
     public const uint SHGFI_ADDOVERLAYS = 0x00000020U;
     public const uint SHGFI_ATTR_SPECIFIED = 0x00020000U;
     public const uint SHGFI_ATTRIBUTES = 0x00000800U;
@@ -66,6 +90,21 @@ public class Constants
     public const int SHIL_LARGE = 0;
     public const int SHIL_SMALL = 1;
     public const int SHIL_SYSSMALL = 3;
+    public const uint SWP_ASYNCWINDOWPOS = 0x00004000U;
+    public const uint SWP_DEFERERASE = 0x00002000U;
+    public const uint SWP_FRAMECHANGED = 0x00000020U;
+    public const uint SWP_HIDEWINDOW = 0x00000080U;
+    public const uint SWP_NOACTIVATE = 0x00000010U;
+    public const uint SWP_NOCOPYBITS = 0x00000100U;
+    public const uint SWP_NOMOVE = 0x00000002U;
+    public const uint SWP_NONE = 0x00000000U;
+    public const uint SWP_NOOWNERZORDER = 0x00000200U;
+    public const uint SWP_NOREDRAW = 0x00000008U;
+    public const uint SWP_NOSENDCHANGING = 0x00000400U;
+    public const uint SWP_NOSIZE = 0x00000001U;
+    public const uint SWP_NOZORDER = 0x00000004U;
+    public const uint SWP_SHOWWINDOW = 0x00000040U;
+    public const uint WM_DEVICECHANGE = 0x00000219U;
 }
 
 // --- Enums ---
@@ -73,6 +112,25 @@ public enum FFFP_MODE : uint
 {
     FFFP_EXACTMATCH = 0x00000000,
     FFFP_NEARESTPARENTMATCH = 0x00000001,
+}
+
+public enum GETPROPERTYSTOREFLAGS : uint
+{
+    GPS_DEFAULT = 0x00000000,
+    GPS_HANDLERPROPERTIESONLY = 0x00000001,
+    GPS_READWRITE = 0x00000002,
+    GPS_TEMPORARY = 0x00000004,
+    GPS_FASTPROPERTIESONLY = 0x00000008,
+    GPS_OPENSLOWITEM = 0x00000010,
+    GPS_DELAYCREATION = 0x00000020,
+    GPS_BESTEFFORT = 0x00000040,
+    GPS_NO_OPLOCK = 0x00000080,
+    GPS_PREFERQUERYPROPERTIES = 0x00000100,
+    GPS_EXTRINSICPROPERTIES = 0x00000200,
+    GPS_EXTRINSICPROPERTIESONLY = 0x00000400,
+    GPS_VOLATILEPROPERTIES = 0x00000800,
+    GPS_VOLATILEPROPERTIESONLY = 0x00001000,
+    GPS_MASK_VALID = 0x00001FFF,
 }
 
 public enum GPFIDL : uint
@@ -141,6 +199,14 @@ public enum SHGDNF : uint
     SHGDN_FORPARSING = 0x00008000,
 }
 
+public enum SICHINTF : uint
+{
+    SICHINT_DISPLAY = 0x00000000,
+    SICHINT_ALLFIELDS = 0x80000000,
+    SICHINT_CANONICAL = 0x10000000,
+    SICHINT_TEST_FILESYSPATH_IF_NOT_EQUAL = 0x20000000,
+}
+
 public enum SIGDN : uint
 {
     SIGDN_NORMALDISPLAY = 0x00000000,
@@ -158,6 +224,13 @@ public enum SIGDN : uint
 // --- Guids ---
 public static class Guids
 {
+    public static Guid BHID_Stream = new ("1CEBB3AB-7C10-499A-A417-92CA16C4CB83");
+    public static Guid CLSID_ACLCustomMRU = new ("6935DB93-21E8-4CCC-BEB9-9FE3C77A297A");
+    public static Guid CLSID_ACLHistory = new ("00BB2764-6A77-11D0-A535-00C04FD7D062");
+    public static Guid CLSID_ACListISF = new ("03C036F1-A186-11D0-824A-00AA005B4383");
+    public static Guid CLSID_ACLMRU = new ("6756A641-DE71-11D0-831B-00AA005B4383");
+    public static Guid CLSID_ACLMulti = new ("00BB2765-6A77-11D0-A535-00C04FD7D062");
+    public static Guid CLSID_ActiveDesktop = new ("75048700-EF1F-11D0-9888-006097DEACF9");
     public static Guid CLSID_ApplicationAssociationRegistration = new ("591209C7-767B-42B2-9FBA-44EE4615F2C7");
     public static Guid CLSID_ApplicationDesignModeSettings = new ("958A6FB5-DCB2-4FAF-AAFD-7FB054AD1A3B");
     public static Guid CLSID_ApplicationDestinations = new ("86C14003-4D6B-4EF3-A7B4-0506663B2E68");
@@ -165,11 +238,23 @@ public static class Guids
     public static Guid CLSID_AppShellVerbHandler = new ("4ED3A719-CEA8-4BD9-910D-E252F997AFC2");
     public static Guid CLSID_AppStartupLink = new ("273EB5E7-88B0-4843-BFEF-E2C81D43AAE5");
     public static Guid CLSID_AppVisibility = new ("7E5FE3D9-985F-4908-91F9-EE19F9FD1514");
+    public static Guid CLSID_AutoComplete = new ("00BB2763-6A77-11D0-A535-00C04FD7D062");
+    public static Guid CLSID_CAnchorBrowsePropertyPage = new ("3050F3BB-98B5-11CF-BB82-00AA00BDCE0B");
+    public static Guid CLSID_CDocBrowsePropertyPage = new ("3050F3B4-98B5-11CF-BB82-00AA00BDCE0B");
+    public static Guid CLSID_CFSIconOverlayManager = new ("63B51F81-C868-11D0-999C-00C04FD655E1");
+    public static Guid CLSID_CImageBrowsePropertyPage = new ("3050F3B3-98B5-11CF-BB82-00AA00BDCE0B");
+    public static Guid CLSID_ControlPanel = new ("21EC2020-3AEA-1069-A2DD-08002B30309D");
+    public static Guid CLSID_CUrlHistory = new ("3C374A40-BAE4-11CF-BF7D-00AA006946EE");
+    public static Guid CLSID_CUrlHistoryBoth = new ("6659983C-8476-4EB4-B78C-E5968F326BA0");
+    public static Guid CLSID_CURLSearchHook = new ("CFBFAE00-17A6-11D0-99CB-00C04FD64497");
+    public static Guid CLSID_DarwinAppPublisher = new ("CFCCC7A0-A282-11D1-9082-006008059382");
     public static Guid CLSID_DefFolderMenu = new ("C63382BE-7933-48D0-9AC8-85FB46BE2FDD");
     public static Guid CLSID_DesktopWallpaper = new ("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD");
     public static Guid CLSID_DestinationList = new ("77F10CF0-3DB5-4966-B520-B7C54FD35ED6");
     public static Guid CLSID_DestinationListBoth = new ("38FE0CF4-6A59-4729-8E4A-2D580059EDE4");
+    public static Guid CLSID_DocHostUIHandler = new ("7057E952-BD1B-11D1-8919-00C04FC2C836");
     public static Guid CLSID_DOMFreeThreadedDocument = new ("2933BF91-7B36-11D2-B20E-00C04F983E60");
+    public static Guid CLSID_DragDropHelper = new ("4657278A-411B-11D2-839A-00C04FD918D0");
     public static Guid CLSID_DriveSizeCategorizer = new ("94357B53-CA29-4B78-83AE-E8FE7409134F");
     public static Guid CLSID_DriveTypeCategorizer = new ("B0A8F3CF-4333-4BAB-8873-1CCB1CADA48B");
     public static Guid CLSID_EnumerableObjectCollection = new ("2D3468C1-36A7-43B6-AC24-D3F02FD9607A");
@@ -177,32 +262,73 @@ public static class Guids
     public static Guid CLSID_FileOpenDialog = new ("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7");
     public static Guid CLSID_FileOperation = new ("3AD05575-8857-4850-9277-11B85BDB8E09");
     public static Guid CLSID_FileSaveDialog = new ("C0B4E2F3-BA21-4773-8DBA-335EC946EB8B");
+    public static Guid CLSID_FileTypes = new ("B091E540-83E3-11CF-A713-0020AFD79762");
+    public static Guid CLSID_FolderItem = new ("FEF10FA2-355E-4E06-9381-9B24D7F7CC88");
+    public static Guid CLSID_FolderItemsMultiLevel = new ("53C74826-AB99-4D33-ACA4-3117F51D3788");
+    public static Guid CLSID_FolderShortcut = new ("0AFACED1-E828-11D1-9187-B532F1E9575D");
     public static Guid CLSID_FrameworkInputPane = new ("D5120AA3-46BA-44C5-822D-CA8092C1FC72");
     public static Guid CLSID_FreeSpaceCategorizer = new ("B5607793-24AC-44C7-82E2-831726AA6CB7");
     public static Guid CLSID_HomeGroup = new ("DE77BA04-3C92-4D11-A1A5-42352A53E0E3");
+    public static Guid CLSID_HWShellExecute = new ("FFB8655F-81B9-4FCE-B89C-9A6BA76D13E7");
     public static Guid CLSID_InMemoryPropertyStoreMarshalByValue = new ("D4CA0E2D-6DA7-4B75-A97C-5F306F0EAEDC");
+    public static Guid CLSID_Internet = new ("871C5380-42A0-1069-A2EA-08002B30309D");
+    public static Guid CLSID_InternetButtons = new ("1E796980-9CC5-11D1-A83F-00C04FC99D61");
+    public static Guid CLSID_InternetExplorer = new ("0002DF01-0000-0000-C000-000000000046");
+    public static Guid CLSID_InternetExplorerMedium = new ("D5E8041D-920F-45E9-B8FB-B1DEB82C6E5E");
+    public static Guid CLSID_InternetShortcut = new ("FBF23B40-E3F0-101B-8488-00AA003E56F8");
+    public static Guid CLSID_ISFBand = new ("D82BE2B0-5764-11D0-A96E-00C04FD705A2");
     public static Guid CLSID_KnownFolderManager = new ("4DF0C730-DF9D-4AE3-9153-AA6B82E9795A");
+    public static Guid CLSID_LinkColumnProvider = new ("24F14F02-7B1C-11D1-838F-0000F80461CF");
     public static Guid CLSID_MailRecipient = new ("9E56BE60-C50F-11CF-9A2C-00A0C90A90CE");
+    public static Guid CLSID_MenuBand = new ("5B4DAE26-B807-11D0-9815-00C04FD91972");
+    public static Guid CLSID_MenuBandSite = new ("E13EF4E4-D2F2-11D0-9816-00C04FD91972");
+    public static Guid CLSID_MenuToolbarBase = new ("40B96610-B522-11D1-B3B4-00AA006EFDE7");
+    public static Guid CLSID_MSOButtons = new ("178F34B8-A282-11D2-86C5-00C04F8EEA99");
+    public static Guid CLSID_MyComputer = new ("20D04FE0-3AEA-1069-A2D8-08002B30309D");
+    public static Guid CLSID_MyDocuments = new ("450D8FBA-AD25-11D0-98A8-0800361B1103");
     public static Guid CLSID_NamespaceWalker = new ("72EB61E0-8672-4303-9175-F2E4C68B2E7C");
     public static Guid CLSID_NetworkConnections = new ("7007ACC7-3202-11D1-AAD2-00805FC1270E");
+    public static Guid CLSID_NetworkDomain = new ("46E06680-4BF0-11D1-83EE-00A0C90DC849");
     public static Guid CLSID_NetworkExplorerFolder = new ("F02C1A0D-BE21-4350-88B0-7367FC96EF3C");
     public static Guid CLSID_NetworkPlaces = new ("208D2C60-3AEA-1069-A2D7-08002B30309D");
+    public static Guid CLSID_NetworkServer = new ("C0542A90-4BF0-11D1-83EE-00A0C90DC849");
+    public static Guid CLSID_NetworkShare = new ("54A754C0-4BF0-11D1-83EE-00A0C90DC849");
+    public static Guid CLSID_NewMenu = new ("D969A300-E7FF-11D0-A93B-00A0C90F2719");
     public static Guid CLSID_OpenControlPanel = new ("06622D85-6856-4460-8DE1-A81921B41C4B");
     public static Guid CLSID_PackageDebugSettings = new ("B1AEC16F-2383-4852-B0E9-8F0B1DC66B4D");
+    public static Guid CLSID_Printers = new ("2227A280-3AEA-1069-A2DE-08002B30309D");
+    public static Guid CLSID_ProgressDialog = new ("F8383852-FCD3-11D1-A6B9-006097DF5BD4");
     public static Guid CLSID_PropertiesUI = new ("D912F8CF-0396-4915-884E-FB425D32943B");
     public static Guid CLSID_PropertySystem = new ("B8967F85-58AE-4F46-9FB2-5D7904798F4B");
+    public static Guid CLSID_QueryAssociations = new ("A07034FD-6CAA-4954-AC3F-97A27216F98A");
+    public static Guid CLSID_QuickLinks = new ("0E5CBF21-D15F-11D0-8301-00AA005B4383");
+    public static Guid CLSID_RecycleBin = new ("645FF040-5081-101B-9F08-00AA002F954E");
     public static Guid CLSID_ScheduledTasks = new ("D6277990-4C6A-11CF-8D87-00AA0060F5BF");
     public static Guid CLSID_SearchFolderItemFactory = new ("14010E02-BBBD-41F0-88E3-EDA371216584");
     public static Guid CLSID_SharingConfigurationManager = new ("49F371E1-8C5C-4D9C-9A3B-54A6827F513C");
+    public static Guid CLSID_Shell = new ("13709620-C279-11CE-A49E-444553540000");
+    public static Guid CLSID_ShellBrowserWindow = new ("C08AFD90-F2A1-11D1-8455-00A0C91F3880");
     public static Guid CLSID_ShellDesktop = new ("00021400-0000-0000-C000-000000000046");
+    public static Guid CLSID_ShellDispatchInproc = new ("0A89A860-D7B1-11CE-8350-444553540000");
+    public static Guid CLSID_ShellFldSetExt = new ("6D5313C0-8C62-11D1-B2CD-006097DF8C11");
+    public static Guid CLSID_ShellFolderItem = new ("2FE352EA-FD1F-11D2-B1F4-00C04F8EEB3E");
+    public static Guid CLSID_ShellFolderView = new ("62112AA1-EBE4-11CF-A5FB-0020AFE7292D");
+    public static Guid CLSID_ShellFolderViewOC = new ("9BA05971-F6A8-11CF-A442-00A0C90A8F39");
     public static Guid CLSID_ShellFSFolder = new ("F3364BA0-65B9-11CE-A9BA-00AA004AE837");
     public static Guid CLSID_ShellItem = new ("9AC9FBE1-E0A2-4AD6-B4EE-E212013EA917");
     public static Guid CLSID_ShellLibrary = new ("D9B3211D-E57F-4426-AAEF-30A806ADD397");
     public static Guid CLSID_ShellLink = new ("00021401-0000-0000-C000-000000000046");
+    public static Guid CLSID_ShellLinkObject = new ("11219420-1768-11D1-95BE-00609797EA4F");
+    public static Guid CLSID_ShellNameSpace = new ("55136805-B2DE-11D1-B9F2-00A0C98BC547");
+    public static Guid CLSID_ShellUIHelper = new ("64AB4BB7-111E-11D1-8F79-00C04FC2FBE1");
+    public static Guid CLSID_ShellWindows = new ("9BA05972-F6A8-11CF-A442-00A0C90A8F39");
     public static Guid CLSID_SizeCategorizer = new ("55D7B852-F6D1-42F2-AA75-8728A1B2D264");
     public static Guid CLSID_SuspensionDependencyManager = new ("6B273FC5-61FD-4918-95A2-C3B5E9D7F581");
     public static Guid CLSID_TaskbarList = new ("56FDF344-FD6D-11D0-958A-006097C9A090");
+    public static Guid CLSID_ToolbarExtButtons = new ("2CE4B5D8-A28F-11D2-86C5-00C04F8EEA99");
     public static Guid CLSID_UserNotification = new ("0010890E-8789-413C-ADBC-48F5B511B3AF");
+    public static Guid CLSID_WebBrowser = new ("8856F961-340A-11D0-A96B-00C04FD705A2");
+    public static Guid CLSID_WebBrowser_V1 = new ("EAB22AC3-30C1-11CF-A7EB-0000C05BAE0B");
     public static Guid CLSID_XMLDocument = new ("CFC399AF-D876-11D0-9C10-00C04FC99C8E");
     public static Guid CLSID_XMLDSOControl = new ("550DDA30-0541-11D2-9CA9-0060B0EC3D39");
     public static Guid CLSID_XMLHTTPRequest = new ("ED8C108E-4349-11D2-91A4-00C04F7969E8");
@@ -348,6 +474,85 @@ public static class Guids
     public static Guid FOLDERID_Videos = new ("18989B1D-99B5-455B-841C-AB7C74E4DDFC");
     public static Guid FOLDERID_VideosLibrary = new ("491E922F-5643-4AF4-A7EB-4E7A138D8174");
     public static Guid FOLDERID_Windows = new ("F38BF404-1D43-42F2-9305-67DE0B28FC23");
+    public static Guid GUID_DEVINTERFACE_WPD = new ("6AC27878-A6FA-4155-BA85-F98F491D4F33");
+    public static Guid GUID_DEVINTERFACE_WPD_PRIVATE = new ("BA0C718F-4DED-49B7-BDD3-FABE28661211");
+    public static Guid GUID_DEVINTERFACE_WPD_SERVICE = new ("9EF44F80-3D64-4246-A6AA-206F328D1EDC");
+    public static Guid IID_CDefView = new ("4434FF80-EF4C-11CE-AE65-08002B2E1262");
+    public static Guid IID_IACList = new ("77A130B0-94FD-11D0-A544-00C04FD7D062");
+    public static Guid IID_IACList2 = new ("470141A0-5186-11D2-BBB6-0060977B464C");
+    public static Guid IID_IActiveDesktop = new ("F490EB00-1240-11D1-9888-006097DEACF9");
+    public static Guid IID_IActiveDesktopP = new ("52502EE0-EC80-11D0-89AB-00C04FC2972D");
+    public static Guid IID_IADesktopP2 = new ("B22754E2-4574-11D1-9888-006097DEACF9");
+    public static Guid IID_IBanneredBar = new ("596A9A94-013E-11D1-8D34-00A0C90F2719");
+    public static Guid IID_IBriefcaseStg = new ("8BCE1FA1-0921-101B-B1FF-00DD010CCC48");
+    public static Guid IID_IColumnProvider = new ("E8025004-1C42-11D2-BE2C-00A0C9A83DA1");
+    public static Guid IID_ICommDlgBrowser = new ("000214F1-0000-0000-C000-000000000046");
+    public static Guid IID_ICommDlgBrowser2 = new ("10339516-2894-11D2-9039-00C04F8EEB3E");
+    public static Guid IID_IContextMenu = new ("000214E4-0000-0000-C000-000000000046");
+    public static Guid IID_IContextMenu2 = new ("000214F4-0000-0000-C000-000000000046");
+    public static Guid IID_IContextMenu3 = new ("BCFCE0A0-EC17-11D0-8D10-00A0C90F2719");
+    public static Guid IID_ICopyHookA = new ("000214EF-0000-0000-C000-000000000046");
+    public static Guid IID_ICopyHookW = new ("000214FC-0000-0000-C000-000000000046");
+    public static Guid IID_ICurrentWorkingDirectory = new ("91956D21-9276-11D1-921A-006097DF5BD4");
+    public static Guid IID_IDefViewFrame = new ("710EB7A0-45ED-11D0-924A-0020AFC7AC4D");
+    public static Guid IID_IDefViewID = new ("985F64F0-D410-4E02-BE22-DA07F2B5C5E1");
+    public static Guid IID_IDiscardableBrowserProperty = new ("49C3DE7C-D329-11D0-AB73-00C04FC33E80");
+    public static Guid IID_IDockingWindowFrame = new ("47D2657A-7B27-11D0-8CA9-00A0C92DBFE8");
+    public static Guid IID_IDockingWindowSite = new ("2A342FC2-7B26-11D0-8CA9-00A0C92DBFE8");
+    public static Guid IID_IDocViewSite = new ("87D605E0-C511-11CF-89A9-00A0C9054129");
+    public static Guid IID_IEnumExtraSearch = new ("0E700BE1-9DB6-11D1-A1CE-00C04FD75D13");
+    public static Guid IID_IEnumIDList = new ("000214F2-0000-0000-C000-000000000046");
+    public static Guid IID_IExtractIconA = new ("000214EB-0000-0000-C000-000000000046");
+    public static Guid IID_IExtractIconW = new ("000214FA-0000-0000-C000-000000000046");
+    public static Guid IID_IFileSystemBindData = new ("01E18D10-4D8B-11D2-855D-006008059367");
+    public static Guid IID_IFileViewerA = new ("000214F0-0000-0000-C000-000000000046");
+    public static Guid IID_IFileViewerSite = new ("000214F3-0000-0000-C000-000000000046");
+    public static Guid IID_IFileViewerW = new ("000214F8-0000-0000-C000-000000000046");
+    public static Guid IID_INamedPropertyBag = new ("FB700430-952C-11D1-946F-000000000000");
+    public static Guid IID_INewShortcutHookA = new ("000214E1-0000-0000-C000-000000000046");
+    public static Guid IID_INewShortcutHookW = new ("000214F7-0000-0000-C000-000000000046");
+    public static Guid IID_IObjMgr = new ("00BB2761-6A77-11D0-A535-00C04FD7D062");
+    public static Guid IID_IPersistFolder = new ("000214EA-0000-0000-C000-000000000046");
+    public static Guid IID_IProgressDialog = new ("EBBC7C04-315E-11D2-B62F-006097DF5BD4");
+    public static Guid IID_IPropSheetPage = new ("000214F6-0000-0000-C000-000000000046");
+    public static Guid IID_IQueryAssociations = new ("C46CA590-3C3F-11D2-BEE6-0000F805CA57");
+    public static Guid IID_IQueryInfo = new ("00021500-0000-0000-C000-000000000046");
+    public static Guid IID_IRemoteComputer = new ("000214FE-0000-0000-C000-000000000046");
+    public static Guid IID_ISearchContext = new ("09F656A2-41AF-480C-88F7-16CC0D164615");
+    public static Guid IID_IShellBrowser = new ("000214E2-0000-0000-C000-000000000046");
+    public static Guid IID_IShellChangeNotify = new ("D82BE2B1-5764-11D0-A96E-00C04FD705A2");
+    public static Guid IID_IShellDetails = new ("000214EC-0000-0000-C000-000000000046");
+    public static Guid IID_IShellExecuteHookA = new ("000214F5-0000-0000-C000-000000000046");
+    public static Guid IID_IShellExecuteHookW = new ("000214FB-0000-0000-C000-000000000046");
+    public static Guid IID_IShellExtInit = new ("000214E8-0000-0000-C000-000000000046");
+    public static Guid IID_IShellFolder = new ("000214E6-0000-0000-C000-000000000046");
+    public static Guid IID_IShellFolder2 = new ("93F2F68C-1D1B-11D3-A30E-00C04F79ABD1");
+    public static Guid IID_IShellFolderBand = new ("7FE80CC8-C247-11D0-B93A-00A0C90312E1");
+    public static Guid IID_IShellFolderViewCB = new ("2047E320-F2A9-11CE-AE65-08002B2E1262");
+    public static Guid IID_IShellIcon = new ("000214E5-0000-0000-C000-000000000046");
+    public static Guid IID_IShellIconOverlay = new ("7D688A70-C613-11D0-999B-00C04FD655E1");
+    public static Guid IID_IShellIconOverlayIdentifier = new ("0C6C4200-C589-11D0-999A-00C04FD655E1");
+    public static Guid IID_IShellIconOverlayManager = new ("F10B5E34-DD3B-42A7-AA7D-2F4EC54BB09B");
+    public static Guid IID_IShellImageStore = new ("48C8118C-B924-11D1-98D5-00C04FB687DA");
+    public static Guid IID_IShellLinkA = new ("000214EE-0000-0000-C000-000000000046");
+    public static Guid IID_IShellLinkW = new ("000214F9-0000-0000-C000-000000000046");
+    public static Guid IID_IShellPropSheetExt = new ("000214E9-0000-0000-C000-000000000046");
+    public static Guid IID_IShellView = new ("000214E3-0000-0000-C000-000000000046");
+    public static Guid IID_IShellView2 = new ("88E39E80-3578-11CF-AE69-08002B2E1262");
+    public static Guid IID_ISynchronizedCallBack = new ("74C26041-70D1-11D1-B75A-00A0C90564FE");
+    public static Guid IID_IThumbnailCapture = new ("4EA39266-7211-409F-B622-F63DBD16C533");
+    public static Guid IID_IUniformResourceLocatorA = new ("FBF23B80-E3F0-101B-8488-00AA003E56F8");
+    public static Guid IID_IUniformResourceLocatorW = new ("CABB0DA0-DA57-11CF-9974-0020AFD79762");
+    public static Guid IID_IURLSearchHook = new ("AC60F6A0-0FD9-11D0-99CB-00C04FD64497");
+    public static Guid IID_IURLSearchHook2 = new ("5EE44DA4-6D32-46E3-86BC-07540DEDD0E0");
+}
+
+// --- PropertyKeys ---
+public static class PropertyKeys
+{
+    public static PROPERTYKEY PKEY_DateModified = new () { fmtid = new ("B725F130-47EF-101A-A5F1-02608C9EEBAC"), pid = 14 };
+    public static PROPERTYKEY PKEY_FileName = new () { fmtid = new ("41CF5AE0-F75A-4806-BD87-59C7D9248EB9"), pid = 100 };
+    public static PROPERTYKEY PKEY_Size = new () { fmtid = new ("B725F130-47EF-101A-A5F1-02608C9EEBAC"), pid = 12 };
 }
 
 // --- DllImport ---
@@ -372,6 +577,22 @@ public static partial class Shell32
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static unsafe partial HRESULT SHBindToObject(IShellFolder* psf, ITEMIDLIST* pidl, IBindCtx* pbc, Guid* riid, void** ppv);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial BOOL SHChangeNotifyDeregister(uint ulID);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial uint SHChangeNotifyRegister(HWND hwnd, int fSources, int fEvents, uint wMsg, int cEntries, SHChangeNotifyEntry* pshcne);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial HRESULT SHCreateItemFromIDList(ITEMIDLIST* pidl, Guid* riid, void** ppv);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial HRESULT SHCreateItemWithParent(ITEMIDLIST* pidlParent, IShellFolder* psfParent, ITEMIDLIST* pidl, Guid* riid, void** ppvItem);
 
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
@@ -424,7 +645,31 @@ public static partial class User32
 
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial BOOL GetWindowPlacement(HWND hWnd, WINDOWPLACEMENT* lpwndpl);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial void* RegisterDeviceNotificationW(void* hRecipient, void* NotificationFilter, uint Flags);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial uint RegisterWindowMessageW(char* lpString);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial int ReleaseDC(HWND hWnd, HDC hDC);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial BOOL SetWindowPlacement(HWND hWnd, WINDOWPLACEMENT* lpwndpl);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial BOOL SetWindowPos(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial BOOL UnregisterDeviceNotification(void* Handle);
 }
 
 // --- COM Interfaces ---
@@ -1021,6 +1266,113 @@ public unsafe struct IShellFolder : IComObj<IShellFolder>
 }
 
 [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+public unsafe struct IShellItem : IComObj<IShellItem>
+{
+    private readonly void** _pVTable;
+
+    private void* ThisPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => Unsafe.AsPointer(ref this); }
+
+    public static Guid IID => new Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE");
+    
+    public HRESULT QueryInterface(Guid* riid, void** ppvObject)
+        => ((delegate* unmanaged[Stdcall]<void*, Guid*, void**, HRESULT>)_pVTable[0])(ThisPtr, riid, ppvObject);
+
+    public uint AddRef()
+        => ((delegate* unmanaged[Stdcall]<void*, uint>)_pVTable[1])(ThisPtr);
+
+    public uint Release()
+        => ((delegate* unmanaged[Stdcall]<void*, uint>)_pVTable[2])(ThisPtr);
+
+    public HRESULT BindToHandler(IBindCtx* pbc, Guid* bhid, Guid* riid, void** ppv)                    
+        => ((delegate* unmanaged[Stdcall]<void*, IBindCtx*, Guid*, Guid*, void**, HRESULT>)_pVTable[3])(ThisPtr, pbc, bhid, riid, ppv);
+
+    public HRESULT GetParent(IShellItem** ppsi)                    
+        => ((delegate* unmanaged[Stdcall]<void*, IShellItem**, HRESULT>)_pVTable[4])(ThisPtr, ppsi);
+
+    public HRESULT GetDisplayName(SIGDN sigdnName, char** ppszName)                    
+        => ((delegate* unmanaged[Stdcall]<void*, SIGDN, char**, HRESULT>)_pVTable[5])(ThisPtr, sigdnName, ppszName);
+
+    public HRESULT GetAttributes(uint sfgaoMask, uint* psfgaoAttribs)                    
+        => ((delegate* unmanaged[Stdcall]<void*, uint, uint*, HRESULT>)_pVTable[6])(ThisPtr, sfgaoMask, psfgaoAttribs);
+
+    public HRESULT Compare(IShellItem* psi, SICHINTF hint, int* piOrder)                    
+        => ((delegate* unmanaged[Stdcall]<void*, IShellItem*, SICHINTF, int*, HRESULT>)_pVTable[7])(ThisPtr, psi, hint, piOrder);
+}
+
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+public unsafe struct IShellItem2 : IComObj<IShellItem2>
+{
+    private readonly void** _pVTable;
+
+    private void* ThisPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => Unsafe.AsPointer(ref this); }
+
+    public static Guid IID => new Guid("7E9FB0D3-919F-4307-AB2E-9B1860310C93");
+    
+    public HRESULT QueryInterface(Guid* riid, void** ppvObject)
+        => ((delegate* unmanaged[Stdcall]<void*, Guid*, void**, HRESULT>)_pVTable[0])(ThisPtr, riid, ppvObject);
+
+    public uint AddRef()
+        => ((delegate* unmanaged[Stdcall]<void*, uint>)_pVTable[1])(ThisPtr);
+
+    public uint Release()
+        => ((delegate* unmanaged[Stdcall]<void*, uint>)_pVTable[2])(ThisPtr);
+
+    public HRESULT BindToHandler(IBindCtx* pbc, Guid* bhid, Guid* riid, void** ppv)                    
+        => ((delegate* unmanaged[Stdcall]<void*, IBindCtx*, Guid*, Guid*, void**, HRESULT>)_pVTable[3])(ThisPtr, pbc, bhid, riid, ppv);
+
+    public HRESULT GetParent(IShellItem** ppsi)                    
+        => ((delegate* unmanaged[Stdcall]<void*, IShellItem**, HRESULT>)_pVTable[4])(ThisPtr, ppsi);
+
+    public HRESULT GetDisplayName(SIGDN sigdnName, char** ppszName)                    
+        => ((delegate* unmanaged[Stdcall]<void*, SIGDN, char**, HRESULT>)_pVTable[5])(ThisPtr, sigdnName, ppszName);
+
+    public HRESULT GetAttributes(uint sfgaoMask, uint* psfgaoAttribs)                    
+        => ((delegate* unmanaged[Stdcall]<void*, uint, uint*, HRESULT>)_pVTable[6])(ThisPtr, sfgaoMask, psfgaoAttribs);
+
+    public HRESULT Compare(IShellItem* psi, SICHINTF hint, int* piOrder)                    
+        => ((delegate* unmanaged[Stdcall]<void*, IShellItem*, SICHINTF, int*, HRESULT>)_pVTable[7])(ThisPtr, psi, hint, piOrder);
+
+    public HRESULT GetPropertyStore(GETPROPERTYSTOREFLAGS flags, Guid* riid, void** ppv)                    
+        => ((delegate* unmanaged[Stdcall]<void*, GETPROPERTYSTOREFLAGS, Guid*, void**, HRESULT>)_pVTable[8])(ThisPtr, flags, riid, ppv);
+
+    public HRESULT GetPropertyStoreWithCreateObject(GETPROPERTYSTOREFLAGS flags, IUnknown* punkCreateObject, Guid* riid, void** ppv)                    
+        => ((delegate* unmanaged[Stdcall]<void*, GETPROPERTYSTOREFLAGS, IUnknown*, Guid*, void**, HRESULT>)_pVTable[9])(ThisPtr, flags, punkCreateObject, riid, ppv);
+
+    public HRESULT GetPropertyStoreForKeys(PROPERTYKEY* rgKeys, uint cKeys, GETPROPERTYSTOREFLAGS flags, Guid* riid, void** ppv)                    
+        => ((delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, uint, GETPROPERTYSTOREFLAGS, Guid*, void**, HRESULT>)_pVTable[10])(ThisPtr, rgKeys, cKeys, flags, riid, ppv);
+
+    public HRESULT GetPropertyDescriptionList(PROPERTYKEY* keyType, Guid* riid, void** ppv)                    
+        => ((delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, Guid*, void**, HRESULT>)_pVTable[11])(ThisPtr, keyType, riid, ppv);
+
+    public HRESULT Update(IBindCtx* pbc)                    
+        => ((delegate* unmanaged[Stdcall]<void*, IBindCtx*, HRESULT>)_pVTable[12])(ThisPtr, pbc);
+
+    public HRESULT GetProperty(PROPERTYKEY* key, void* ppropvar)                    
+        => ((delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, void*, HRESULT>)_pVTable[13])(ThisPtr, key, ppropvar);
+
+    public HRESULT GetCLSID(PROPERTYKEY* key, Guid* pclsid)                    
+        => ((delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, Guid*, HRESULT>)_pVTable[14])(ThisPtr, key, pclsid);
+
+    public HRESULT GetFileTime(PROPERTYKEY* key, FILETIME* pft)                    
+        => ((delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, FILETIME*, HRESULT>)_pVTable[15])(ThisPtr, key, pft);
+
+    public HRESULT GetInt32(PROPERTYKEY* key, int* pi)                    
+        => ((delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, int*, HRESULT>)_pVTable[16])(ThisPtr, key, pi);
+
+    public HRESULT GetString(PROPERTYKEY* key, char** ppsz)                    
+        => ((delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, char**, HRESULT>)_pVTable[17])(ThisPtr, key, ppsz);
+
+    public HRESULT GetUInt32(PROPERTYKEY* key, uint* pui)                    
+        => ((delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, uint*, HRESULT>)_pVTable[18])(ThisPtr, key, pui);
+
+    public HRESULT GetUInt64(PROPERTYKEY* key, ulong* pull)                    
+        => ((delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, ulong*, HRESULT>)_pVTable[19])(ThisPtr, key, pull);
+
+    public HRESULT GetBool(PROPERTYKEY* key, BOOL* pf)                    
+        => ((delegate* unmanaged[Stdcall]<void*, PROPERTYKEY*, BOOL*, HRESULT>)_pVTable[20])(ThisPtr, key, pf);
+}
+
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
 public unsafe struct IStream : IComObj<IStream>
 {
     private readonly void** _pVTable;
@@ -1097,11 +1449,11 @@ public struct BOOL : IEquatable<BOOL>
 {
     int _intValue;
     public BOOL(bool value) => _intValue = value ? 1 : 0;
-    public BOOL(int value) => _intValue = value > 0 ? 1 : 0;
+    public BOOL(int value) => _intValue = value != 0 ? 1 : 0;
 
-    public bool Equals(BOOL other) => _intValue == other._intValue;
+    public bool Equals(BOOL other) => (_intValue != 0) == (other._intValue != 0);
 
-    public static implicit operator bool(BOOL value) => value._intValue > 0;
+    public static implicit operator bool(BOOL value) => value._intValue != 0;
 }
 
 public unsafe interface IComObj<T> where T : unmanaged
@@ -1365,6 +1717,16 @@ public struct BITMAPINFOHEADER
     public uint biClrImportant;
 }
 
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+public struct DEV_BROADCAST_DEVICEINTERFACE_W
+{
+    public uint dbcc_size;
+    public uint dbcc_devicetype;
+    public uint dbcc_reserved;
+    public Guid dbcc_classguid;
+    public char dbcc_name;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 public struct FILETIME
 {
@@ -1470,6 +1832,13 @@ public struct POINT
 }
 
 [StructLayout(LayoutKind.Sequential)]
+public struct PROPERTYKEY
+{
+    public Guid fmtid;
+    public uint pid;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 public struct RECT
 {
     public int left;
@@ -1485,6 +1854,13 @@ public struct RGBQUAD
     public byte rgbGreen;
     public byte rgbRed;
     public byte rgbReserved;
+}
+
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public struct SHChangeNotifyEntry
+{
+    public unsafe ITEMIDLIST* pidl;
+    public BOOL fRecursive;
 }
 
 [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -1545,6 +1921,17 @@ public struct STRRET
     {
         private sbyte _element0;
     }
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct WINDOWPLACEMENT
+{
+    public uint length;
+    public uint flags;
+    public uint showCmd;
+    public POINT ptMinPosition;
+    public POINT ptMaxPosition;
+    public RECT rcNormalPosition;
 }
 
 // --- ValueTypes(Struct) ---

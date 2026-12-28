@@ -9,8 +9,8 @@ namespace RadianTools.UI.Windows;
 /// </summary>
 internal sealed unsafe class PortableShell : IPortableShell
 {
-    /// <summary>機器のパスに含まれる、ポータブルデバイスを表す識別子（GUID_DEVINTERFACE_WPD）</summary>
-    private const string DeviceInterface = "{6ac27878-a6fa-4155-ba85-f98f491d4f33}";
+    /// <summary>機器のパスに含まれる、ポータブルデバイスを表す識別子</summary>
+    private static readonly string DeviceInterface = Guids.GUID_DEVINTERFACE_WPD.ToString("B");
 
     /// <summary>一度に読み込む大きさ。この間隔でキャンセルを確認する</summary>
     private const int ReadSize = 1024 * 1024;
@@ -53,9 +53,9 @@ internal sealed unsafe class PortableShell : IPortableShell
         using var stream = new ComPtr<IStream>();
         var itemId = IShellItem2.IID;
         var streamId = IStream.IID;
-        var handler = ShellItem.BHID_Stream;
+        var handler = Guids.BHID_Stream;
         fixed (byte* pidl = file.Id)
-            ThrowIfFailed(ShellItem.SHCreateItemFromIDList((ITEMIDLIST*)pidl, &itemId, (void**)item.Address), file.Name);
+            ThrowIfFailed(Shell32.SHCreateItemFromIDList((ITEMIDLIST*)pidl, &itemId, (void**)item.Address), file.Name);
         ThrowIfFailed(item.Value->BindToHandler(null, &handler, &streamId, (void**)stream.Address), file.Name);
 
         // 途中で切れたファイルを表示しないよう、大きさが違う場合は失敗とする
@@ -113,7 +113,7 @@ internal sealed unsafe class PortableShell : IPortableShell
     {
         using var item = new ComPtr<IShellItem2>();
         var id = IShellItem2.IID;
-        if (ShellItem.SHCreateItemWithParent(null, folder, child, &id, (void**)item.Address).Failed)
+        if (Shell32.SHCreateItemWithParent(null, folder, child, &id, (void**)item.Address).Failed)
             return null;
 
         uint attributes;
@@ -130,15 +130,16 @@ internal sealed unsafe class PortableShell : IPortableShell
 
         ulong size = 0;
         long time = 0;
-        var (sizeKey, timeKey) = (ShellItem.Size, ShellItem.DateModified);
+        var (sizeKey, timeKey) = (PropertyKeys.PKEY_Size, PropertyKeys.PKEY_DateModified);
         item.Value->GetUInt64(&sizeKey, &size);
-        item.Value->GetFileTime(&timeKey, &time);
+        item.Value->GetFileTime(&timeKey, (FILETIME*)&time);
         return new PortableItem(name, false, (long)size, time > 0 ? DateTime.FromFileTimeUtc(time) : default, ToBytes(absolute));
     }
 
+    /// <summary>ファイルの名前。エクスプローラーで拡張子を隠していても、拡張子を含む</summary>
     private static string? GetFileName(IShellItem2* item)
     {
-        var key = ShellItem.FileName;
+        var key = PropertyKeys.PKEY_FileName;
         char* value;
         return item->GetString(&key, &value).IsOK ? TakeString(value) : null;
     }

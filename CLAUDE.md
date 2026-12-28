@@ -7,6 +7,8 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 
 - `src/IMV.Avalonia`: アプリ本体（出力は `IMV.exe`）
 - `src/RadianTools.UI.Avalonia`: 共通ライブラリ。LibVLC には依存させない（動画の再生は、アプリが `IMediaPlaybackFactory` を実装して `MediaViewerControl` に渡す）
+  - `Interop/CppTypes.cs` は Cpp2CS（別のリポジトリ）の出力なので、手で直さない。Win32 や COM の定義を加えるときは、
+    Cpp2CS の `Cpp2CS_RadianTools.config.json` に加えて出力し直す
 - `tests/RadianTools.UI.Avalonia.Tests`: 共通ライブラリの自動テスト（MSTest）。ライブラリだけで流用できるよう、アプリは参照しない。
   サンプルのファイルはコードで作る（`Samples.cs`）
 - `tests/IMV.Tests`: アプリの自動テスト。`Samples.cs` と `TestBase.cs` は、共通ライブラリのテストのものをリンクで取り込む

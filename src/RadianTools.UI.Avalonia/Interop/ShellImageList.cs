@@ -3,6 +3,7 @@
 using System.Buffers;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using static RadianTools.UI.Interop.Constants;
 
 public class ShellImageList
 {
@@ -45,7 +46,6 @@ public class ShellImageList
             var hdc = User32.GetDC(HWND.Null);
             try
             {
-                const int DIB_RGB_COLORS = 0;
                 BITMAPINFO bmi = new();
                 bmi.bmiHeader.biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>();
                 var result = Gdi32.GetDIBits(hdc, iconInfo.hbmColor, 0, 0, null, &bmi, DIB_RGB_COLORS);
