@@ -102,4 +102,25 @@ public class IMVConfig
 
     /// <summary>次と前のページの画像を先に読み込んでおくための、メモリの上限（MB）。0 は先に読み込まない</summary>
     public int ImagePrefetchMB { get; set; } = 512;
+
+    /// <summary>設定画面で編集するための写しを作る</summary>
+    public IMVConfig Clone()
+    {
+        var config = (IMVConfig)MemberwiseClone();
+        config.ThumbnailCacheInfo = ThumbnailCacheInfo with { };
+        return config;
+    }
+
+    /// <summary>
+    /// 設定画面にない項目（ウィンドウの位置や履歴など、アプリが自動で保存するもの）を、ほかの設定から写す。
+    /// このような項目を増やしたら、ここにも加える
+    /// </summary>
+    public void CopyStateFrom(IMVConfig source)
+    {
+        MainWindowInfo = source.MainWindowInfo;
+        ImageWindowInfo = source.ImageWindowInfo;
+        TreeColumnWidth = source.TreeColumnWidth;
+        LastFolder = source.LastFolder;
+        AddressHistory = source.AddressHistory;
+    }
 }

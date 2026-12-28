@@ -423,7 +423,7 @@ public partial class MainWindow : Window
         config = IMVConfig.Shared.Load();
         if (_imageWindow != null)
             config.ImageWindowPageMode = _imageWindow.PageMode;
-        dialog.WriteTo(config);
+        config = dialog.GetConfig(config);
         try
         {
             IMVConfig.Shared.Save(config);

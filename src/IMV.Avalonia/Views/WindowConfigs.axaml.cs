@@ -1,10 +1,14 @@
 using Avalonia.Controls;
+using Avalonia.Data;
+using Avalonia.Data.Converters;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using IMV.Config;
 using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
+using System.Globalization;
 
 namespace IMV.Views;
 
@@ -22,6 +26,20 @@ public enum WindowConfigsResult
 }
 
 /// <summary>
+/// 数値の入力欄を設定につなぐための変換。欄が空の間は、設定に書き込まない。
+/// </summary>
+public sealed class NumberInputConverter : IValueConverter
+{
+    public static NumberInputConverter Shared { get; } = new();
+
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => System.Convert.ToDecimal(value, culture);
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is decimal number ? (int)number : BindingOperations.DoNothing;
+}
+
+/// <summary>
 /// 設定画面。<see cref="Window.ShowDialog{TResult}"/> で <see cref="WindowConfigsResult"/> を返す。
 /// </summary>
 public partial class WindowConfigs : Window
@@ -32,6 +50,12 @@ public partial class WindowConfigs : Window
     /// <summary>表示したときの設定</summary>
     private readonly IMVConfig _original = new();
 
+    /// <summary>画面で編集している設定。フォント以外は、バインディングで直接書き換わる</summary>
+    private IMVConfig _editing = new();
+
+    /// <summary>数値の入力欄と、表示したときの値</summary>
+    private readonly Dictionary<NumericUpDown, decimal> _numbers = [];
+
     /// <summary>
     /// デザイン画面・Runtime Loader用
     /// </summary>
@@ -41,18 +65,7 @@ public partial class WindowConfigs : Window
     public WindowConfigs(IMVConfig config) : this()
     {
         _original = config;
-        loadThreads.Maximum = Environment.ProcessorCount;
         loadThreadsNote.Text = string.Format(loadThreadsNote.Text!, ThumbnailListView.DefaultLoadThreads, Environment.ProcessorCount);
-        cacheFolder.PlaceholderText = IMVConfig.DefaultThumbnailCacheFolder;
-
-        fontSize.Minimum = IMVConfig.MinFontSize;
-        fontSize.Maximum = IMVConfig.MaxFontSize;
-        thumbnailSize.Minimum = IMVConfig.MinThumbnailSize;
-        thumbnailSize.Maximum = IMVConfig.MaxThumbnailSize;
-        nameLines.Maximum = IMVConfig.MaxThumbnailNameLines;
-        maxImage.Minimum = IMVConfig.MinMaxImageMB;
-        maxImage.Maximum = IMVConfig.MaxMaxImageMB;
-        prefetchSize.Maximum = IMVConfig.MaxImagePrefetchMB;
 
         // 設定済みのフォントは、この PC になくても残す
         string[] installed = [.. FontManager.Current.SystemFonts.Select(x => x.Name)];
@@ -65,72 +78,55 @@ public partial class WindowConfigs : Window
             .ToArray();
         Resources["InputWidth"] = 190 * Math.Max(1.0, DialogLayout.GetFontScale(this));
         this.FitToScreen();
+        AddHandler(LostFocusEvent, (_, _) => RestoreEmptyNumbers(), handledEventsToo: true);
         ShowConfig(config);
     }
 
     private void ShowConfig(IMVConfig config)
     {
-        var cache = config.ThumbnailCacheInfo;
+        _editing = config.Clone();
+        if (!Enum.IsDefined(_editing.ImageWindowPageMode) || _editing.ImageWindowPageMode == ImageWindowPageMode.NotSet)
+            _editing.ImageWindowPageMode = ImageWindowPageMode.Single;
+        DataContext = _editing;
+
+        foreach (var input in this.GetLogicalDescendants().OfType<NumericUpDown>())
+        {
+            // 設定ファイルの値が範囲の外の場合は、範囲に収める
+            var value = Math.Clamp(input.Value ?? input.Minimum, input.Minimum, input.Maximum);
+            input.Value = value;
+            _numbers[input] = value;
+        }
 
         fontFamily.SelectedItem = fontFamily.Items.OfType<string>()
             .FirstOrDefault(x => x.Equals(config.FontFamily, StringComparison.OrdinalIgnoreCase)) ?? DefaultFontName;
-        fontSize.Value = Math.Clamp(config.FontSize, IMVConfig.MinFontSize, IMVConfig.MaxFontSize);
-        maxHistory.Value = config.MaxHistory;
-        checkUpdate.SelectedIndex = config.CheckUpdateOnStartup ? 1 : 0;
-        pageMode.SelectedIndex = Math.Max(0, config.ImageWindowPageMode - ImageWindowPageMode.Single);
-        maxImage.Value = Math.Clamp(config.MaxImageMB, IMVConfig.MinMaxImageMB, IMVConfig.MaxMaxImageMB);
-        prefetchSize.Value = Math.Clamp(config.ImagePrefetchMB, 0, IMVConfig.MaxImagePrefetchMB);
-        thumbnailSize.Value = Math.Clamp(config.ThumbnailSize, IMVConfig.MinThumbnailSize, IMVConfig.MaxThumbnailSize);
-        nameLines.Value = Math.Clamp(config.ThumbnailNameLines, 0, IMVConfig.MaxThumbnailNameLines);
-        loadThreads.Value = Math.Clamp(config.ThumbnailLoadThreads, 0, Environment.ProcessorCount);
-        searchDepth.Value = config.MaxThumbnailSearchDepth;
-        bufferSize.Value = config.MaxThumbnailBufferMB;
-        cacheEnabled.IsChecked = cache.Enabled;
-        cacheFolder.Text = cache.Folder;
-        retentionDays.Value = cache.RetentionDays;
-        maxSize.Value = cache.MaxSizeMB;
-        quality.Value = cache.Quality;
-        skipThreshold.Value = cache.SkipThresholdMs;
-        exitMode.SelectedIndex = (int)config.ThumbnailCacheOnExit;
     }
 
     /// <summary>
-    /// 画面の内容を設定に書き込む。画面にない項目は変更しない。
+    /// 空にした数値の欄を、表示したときの値に戻す。
     /// </summary>
-    public void WriteTo(IMVConfig config)
+    private void RestoreEmptyNumbers()
     {
-        var cache = _original.ThumbnailCacheInfo;
-
-        config.FontFamily = fontFamily.SelectedItem is string name && name != DefaultFontName ? name : "";
-        config.FontSize = GetValue(fontSize, _original.FontSize);
-        config.ThumbnailSize = GetValue(thumbnailSize, _original.ThumbnailSize);
-        config.ThumbnailNameLines = GetValue(nameLines, _original.ThumbnailNameLines);
-        config.MaxImageMB = GetValue(maxImage, _original.MaxImageMB);
-        config.ImagePrefetchMB = GetValue(prefetchSize, _original.ImagePrefetchMB);
-        config.MaxHistory = GetValue(maxHistory, _original.MaxHistory);
-        config.CheckUpdateOnStartup = checkUpdate.SelectedIndex == 1;
-        config.ThumbnailLoadThreads = GetValue(loadThreads, _original.ThumbnailLoadThreads);
-        config.MaxThumbnailSearchDepth = GetValue(searchDepth, _original.MaxThumbnailSearchDepth);
-        config.MaxThumbnailBufferMB = GetValue(bufferSize, _original.MaxThumbnailBufferMB);
-        config.ThumbnailCacheInfo = new ThumbnailCacheInfo
-        {
-            Enabled = cacheEnabled.IsChecked == true,
-            Folder = cacheFolder.Text?.Trim() ?? "",
-            RetentionDays = GetValue(retentionDays, cache.RetentionDays),
-            MaxSizeMB = GetValue(maxSize, cache.MaxSizeMB),
-            Quality = GetValue(quality, cache.Quality),
-            SkipThresholdMs = GetValue(skipThreshold, cache.SkipThresholdMs)
-        };
-        config.ThumbnailCacheOnExit = (ThumbnailCacheExitMode)exitMode.SelectedIndex;
-
-        // この画面を開いている間に、画像ウィンドウのボタンで変更されることがあるため、変更した場合だけ書き込む
-        var mode = ImageWindowPageMode.Single + pageMode.SelectedIndex;
-        if (mode != _original.ImageWindowPageMode)
-            config.ImageWindowPageMode = mode;
+        foreach (var (input, value) in _numbers)
+            input.Value ??= value;
     }
 
-    /// <returns>入力された値。空の場合は元の値</returns>
-    private static int GetValue(NumericUpDown control, int original) => (int?)control.Value ?? original;
+    /// <summary>
+    /// 画面の内容を反映した設定を作成する。
+    /// </summary>
+    /// <param name="current">現在の設定。画面にない項目は、この値にする</param>
+    public IMVConfig GetConfig(IMVConfig current)
+    {
+        RestoreEmptyNumbers();
+        var config = _editing.Clone();
+        config.CopyStateFrom(current);
+        config.FontFamily = fontFamily.SelectedItem is string name && name != DefaultFontName ? name : "";
+        config.ThumbnailCacheInfo.Folder = config.ThumbnailCacheInfo.Folder?.Trim() ?? "";
+
+        // この画面を開いている間に、画像ウィンドウのボタンで変更されることがあるため、変更した場合だけ反映する
+        if (config.ImageWindowPageMode == _original.ImageWindowPageMode)
+            config.ImageWindowPageMode = current.ImageWindowPageMode;
+        return config;
+    }
 
     private async void OnApplyClick(object? sender, RoutedEventArgs e) => await ApplyAsync();
 
@@ -165,8 +161,7 @@ public partial class WindowConfigs : Window
     /// </summary>
     private async Task ApplyAsync()
     {
-        var config = new IMVConfig();
-        WriteTo(config);
+        var config = GetConfig(_original);
 
         IsEnabled = false;
         try
@@ -215,9 +210,7 @@ public partial class WindowConfigs : Window
     private async void OnBrowseClick(object? sender, RoutedEventArgs e)
     {
         // 現在の保存先を開く。まだ作成されていない場合は、残っている上の階層を開く
-        var config = new IMVConfig();
-        WriteTo(config);
-        var current = config.GetResolvedThumbnailCacheInfo().Folder;
+        var current = GetConfig(_original).GetResolvedThumbnailCacheInfo().Folder;
         var start = await Task.Run(() => FindExistingFolder(current));
 
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions

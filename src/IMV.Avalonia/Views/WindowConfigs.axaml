@@ -2,6 +2,10 @@
     x:Class="IMV.Views.WindowConfigs"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:config="using:IMV.Config"
+    xmlns:sys="using:System"
+    xmlns:views="using:IMV.Views"
+    x:DataType="config:IMVConfig"
     Title="設定"
     Width="900"
     Height="600"
@@ -97,16 +101,23 @@
                                 <TextBlock Text="フォントの大きさ" />
                                 <TextBlock Classes="note" Text="初期値は 14 です。Windows の画面の拡大率に合わせて、さらに拡大されます。" />
                             </StackPanel>
-                            <NumericUpDown x:Name="fontSize" />
+                            <NumericUpDown
+                                x:Name="fontSize"
+                                Maximum="{Binding Source={x:Static config:IMVConfig.MaxFontSize}}"
+                                Minimum="{Binding Source={x:Static config:IMVConfig.MinFontSize}}"
+                                Value="{Binding FontSize, Converter={x:Static views:NumberInputConverter.Shared}}" />
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
                                 <TextBlock Text="画像ウィンドウの表示" />
                             </StackPanel>
-                            <ComboBox x:Name="pageMode">
-                                <ComboBoxItem Content="1ページ" />
-                                <ComboBoxItem Content="2ページ（右→左）" />
-                                <ComboBoxItem Content="2ページ（左→右）" />
+                            <ComboBox
+                                x:Name="pageMode"
+                                SelectedValue="{Binding ImageWindowPageMode}"
+                                SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}">
+                                <ComboBoxItem Content="1ページ" Tag="{x:Static views:ImageWindowPageMode.Single}" />
+                                <ComboBoxItem Content="2ページ（右→左）" Tag="{x:Static views:ImageWindowPageMode.DoubleRL}" />
+                                <ComboBoxItem Content="2ページ（左→右）" Tag="{x:Static views:ImageWindowPageMode.DoubleLR}" />
                             </ComboBox>
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
@@ -114,29 +125,54 @@
                                 <TextBlock Text="開ける画像の大きさの上限（MB）" />
                                 <TextBlock Classes="note" Text="展開した後の大きさで、幅 × 高さ × 4 バイトが目安です。初期値の 1024 では、16384×16384 の画像まで開けます。&#10;超える画像は開けず、サムネイルも作りません。増やすと、大きい画像が多いフォルダでメモリを多く使います。" />
                             </StackPanel>
-                            <NumericUpDown x:Name="maxImage" Increment="128" />
+                            <NumericUpDown
+                                x:Name="maxImage"
+                                Increment="128"
+                                Maximum="{Binding Source={x:Static config:IMVConfig.MaxMaxImageMB}}"
+                                Minimum="{Binding Source={x:Static config:IMVConfig.MinMaxImageMB}}"
+                                Value="{Binding MaxImageMB, Converter={x:Static views:NumberInputConverter.Shared}}" />
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
                                 <TextBlock Text="画像の先読みに使うメモリの上限（MB）" />
                                 <TextBlock Classes="note" Text="画像ウィンドウで、次と前のページを先に読み込んでおきます。初期値は 512 です。0 は先に読み込みません。&#10;1枚で、幅 × 高さ × 4 バイトを使います。8000×9000 の画像では約 275MB です。" />
                             </StackPanel>
-                            <NumericUpDown x:Name="prefetchSize" Increment="128" Minimum="0" />
+                            <NumericUpDown
+                                x:Name="prefetchSize"
+                                Increment="128"
+                                Maximum="{Binding Source={x:Static config:IMVConfig.MaxImagePrefetchMB}}"
+                                Minimum="0"
+                                Value="{Binding ImagePrefetchMB, Converter={x:Static views:NumberInputConverter.Shared}}" />
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
                                 <TextBlock Text="アドレス履歴の最大件数" />
                             </StackPanel>
-                            <NumericUpDown x:Name="maxHistory" Maximum="1000" Minimum="1" />
+                            <NumericUpDown
+                                x:Name="maxHistory"
+                                Maximum="1000"
+                                Minimum="1"
+                                Value="{Binding MaxHistory, Converter={x:Static views:NumberInputConverter.Shared}}" />
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
                                 <TextBlock Text="起動時に新しいバージョンを確認する" />
                                 <TextBlock Classes="note" Text="GitHub に接続します。新しいバージョンがあると、左のツールバーの一番上に「NEW!」と表示します。&#10;次に起動したときから有効になります。" />
                             </StackPanel>
-                            <ComboBox x:Name="checkUpdate">
-                                <ComboBoxItem Content="確認しない" />
-                                <ComboBoxItem Content="確認する" />
+                            <ComboBox
+                                x:Name="checkUpdate"
+                                SelectedValue="{Binding CheckUpdateOnStartup}"
+                                SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}">
+                                <ComboBoxItem Content="確認しない">
+                                    <ComboBoxItem.Tag>
+                                        <x:Boolean>False</x:Boolean>
+                                    </ComboBoxItem.Tag>
+                                </ComboBoxItem>
+                                <ComboBoxItem Content="確認する">
+                                    <ComboBoxItem.Tag>
+                                        <x:Boolean>True</x:Boolean>
+                                    </ComboBoxItem.Tag>
+                                </ComboBoxItem>
                             </ComboBox>
                         </Grid>
                     </StackPanel>
@@ -150,14 +186,23 @@
                                 <TextBlock Text="サムネイルの大きさ（ピクセル）" />
                                 <TextBlock Classes="note" Text="初期値は 120 です。Windows の画面の拡大率を変えても、画面上のピクセル数は変わりません。&#10;変えると、サムネイルを作り直します。" />
                             </StackPanel>
-                            <NumericUpDown x:Name="thumbnailSize" Increment="10" />
+                            <NumericUpDown
+                                x:Name="thumbnailSize"
+                                Increment="10"
+                                Maximum="{Binding Source={x:Static config:IMVConfig.MaxThumbnailSize}}"
+                                Minimum="{Binding Source={x:Static config:IMVConfig.MinThumbnailSize}}"
+                                Value="{Binding ThumbnailSize, Converter={x:Static views:NumberInputConverter.Shared}}" />
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
                                 <TextBlock Text="ファイル名の行数" />
                                 <TextBlock Classes="note" Text="0 はファイル名を表示しません。" />
                             </StackPanel>
-                            <NumericUpDown x:Name="nameLines" Minimum="0" />
+                            <NumericUpDown
+                                x:Name="nameLines"
+                                Maximum="{Binding Source={x:Static config:IMVConfig.MaxThumbnailNameLines}}"
+                                Minimum="0"
+                                Value="{Binding ThumbnailNameLines, Converter={x:Static views:NumberInputConverter.Shared}}" />
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
@@ -167,21 +212,34 @@
                                     Classes="note"
                                     Text="推奨は 0（自動）です。この PC では、論理プロセッサ数 {1} の半分の {0} になります。&#10;増やすと速くなることがありますが、CPU の負荷も上がります。HDD やネットワーク上のフォルダで遅い場合は、1～2 をお試しください。" />
                             </StackPanel>
-                            <NumericUpDown x:Name="loadThreads" Minimum="0" />
+                            <NumericUpDown
+                                x:Name="loadThreads"
+                                Maximum="{Binding Source={x:Static sys:Environment.ProcessorCount}}"
+                                Minimum="0"
+                                Value="{Binding ThumbnailLoadThreads, Converter={x:Static views:NumberInputConverter.Shared}}" />
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
                                 <TextBlock Text="フォルダの画像を探す階層数" />
                                 <TextBlock Classes="note" Text="1 はフォルダの直下だけを探します。" />
                             </StackPanel>
-                            <NumericUpDown x:Name="searchDepth" Maximum="100" Minimum="1" />
+                            <NumericUpDown
+                                x:Name="searchDepth"
+                                Maximum="100"
+                                Minimum="1"
+                                Value="{Binding MaxThumbnailSearchDepth, Converter={x:Static views:NumberInputConverter.Shared}}" />
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
                                 <TextBlock Text="メモリに読み込む上限（MB）" />
                                 <TextBlock Classes="note" Text="ZIP内の圧縮された動画などのサムネイルを作るときに使います。" />
                             </StackPanel>
-                            <NumericUpDown x:Name="bufferSize" Increment="64" Maximum="65536" Minimum="0" />
+                            <NumericUpDown
+                                x:Name="bufferSize"
+                                Increment="64"
+                                Maximum="65536"
+                                Minimum="0"
+                                Value="{Binding MaxThumbnailBufferMB, Converter={x:Static views:NumberInputConverter.Shared}}" />
                         </Grid>
                     </StackPanel>
                 </ScrollViewer>
@@ -190,7 +248,10 @@
                 <ScrollViewer>
                     <StackPanel Classes="page">
                         <Grid ColumnDefinitions="*,Auto">
-                            <CheckBox x:Name="cacheEnabled" Content="作成したサムネイルを保存して再利用する" />
+                            <CheckBox
+                                x:Name="cacheEnabled"
+                                Content="作成したサムネイルを保存して再利用する"
+                                IsChecked="{Binding ThumbnailCacheInfo.Enabled}" />
                             <Button
                                 x:Name="manageCacheButton"
                                 Grid.Column="1"
@@ -201,7 +262,10 @@
                             <StackPanel Spacing="4">
                                 <TextBlock Text="保存先のフォルダ" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <TextBox x:Name="cacheFolder" />
+                                    <TextBox
+                                        x:Name="cacheFolder"
+                                        PlaceholderText="{x:Static config:IMVConfig.DefaultThumbnailCacheFolder}"
+                                        Text="{Binding ThumbnailCacheInfo.Folder}" />
                                     <Button
                                         x:Name="browseButton"
                                         Grid.Column="1"
@@ -215,36 +279,56 @@
                                     <TextBlock Text="保存期間（日）" />
                                     <TextBlock Classes="note" Text="最後に使ってからの日数。0 は無期限です。" />
                                 </StackPanel>
-                                <NumericUpDown x:Name="retentionDays" Maximum="36500" Minimum="0" />
+                                <NumericUpDown
+                                    x:Name="retentionDays"
+                                    Maximum="36500"
+                                    Minimum="0"
+                                    Value="{Binding ThumbnailCacheInfo.RetentionDays, Converter={x:Static views:NumberInputConverter.Shared}}" />
                             </Grid>
                             <Grid Classes="item" ColumnDefinitions="*,Auto">
                                 <StackPanel>
                                     <TextBlock Text="最大サイズ（MB）" />
                                     <TextBlock Classes="note" Text="超えると、使った日時が古いものから削除します。0 は無制限です。" />
                                 </StackPanel>
-                                <NumericUpDown x:Name="maxSize" Increment="100" Maximum="1000000" Minimum="0" />
+                                <NumericUpDown
+                                    x:Name="maxSize"
+                                    Increment="100"
+                                    Maximum="1000000"
+                                    Minimum="0"
+                                    Value="{Binding ThumbnailCacheInfo.MaxSizeMB, Converter={x:Static views:NumberInputConverter.Shared}}" />
                             </Grid>
                             <Grid Classes="item" ColumnDefinitions="*,Auto">
                                 <StackPanel>
                                     <TextBlock Text="画質（1～100）" />
                                     <TextBlock Classes="note" Text="これから保存するサムネイルに使います。" />
                                 </StackPanel>
-                                <NumericUpDown x:Name="quality" Maximum="100" Minimum="1" />
+                                <NumericUpDown
+                                    x:Name="quality"
+                                    Maximum="100"
+                                    Minimum="1"
+                                    Value="{Binding ThumbnailCacheInfo.Quality, Converter={x:Static views:NumberInputConverter.Shared}}" />
                             </Grid>
                             <Grid Classes="item" ColumnDefinitions="*,Auto">
                                 <StackPanel>
                                     <TextBlock Text="保存を省略する作成時間（ミリ秒）" />
                                     <TextBlock Classes="note" Text="これより短い時間で作成できたサムネイルは保存しません。0 はすべて保存します。" />
                                 </StackPanel>
-                                <NumericUpDown x:Name="skipThreshold" Maximum="10000" Minimum="0" />
+                                <NumericUpDown
+                                    x:Name="skipThreshold"
+                                    Maximum="10000"
+                                    Minimum="0"
+                                    Value="{Binding ThumbnailCacheInfo.SkipThresholdMs, Converter={x:Static views:NumberInputConverter.Shared}}" />
                             </Grid>
                             <Grid Classes="item" ColumnDefinitions="*,Auto">
                                 <StackPanel>
                                     <TextBlock Text="終了時に保存が終わっていない場合" />
                                 </StackPanel>
-                                <ComboBox x:Name="exitMode">
-                                    <ComboBoxItem Content="終わるまで待つ" />
-                                    <ComboBoxItem Content="残りを破棄する" />
+                                <ComboBox
+                                    x:Name="exitMode"
+                                    SelectedValue="{Binding ThumbnailCacheOnExit}"
+                                    SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}">
+                                    <ComboBoxItem Content="終わるまで待つ" Tag="{x:Static config:ThumbnailCacheExitMode.Wait}" />
+                                    <ComboBoxItem Content="残りを破棄する" Tag="{x:Static config:ThumbnailCacheExitMode.Discard}" />
                                 </ComboBox>
                             </Grid>
                         </StackPanel>
