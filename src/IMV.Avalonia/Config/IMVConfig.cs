@@ -30,6 +30,9 @@ public class IMVConfig
     /// <summary>ファイル名の行数の上限</summary>
     public const int MaxThumbnailNameLines = 10;
 
+    /// <summary>開ける画像の大きさの上限の範囲（MB）</summary>
+    public const int MinMaxImageMB = 128, MaxMaxImageMB = 2048;
+
     /// <summary>先読みに使うメモリの設定の上限（MB）</summary>
     public const int MaxImagePrefetchMB = 16384;
 
@@ -56,6 +59,9 @@ public class IMVConfig
 
     /// <summary>アドレス欄のフォルダ履歴（新しい順）</summary>
     public string[] AddressHistory { get; set; } = [];
+
+    /// <summary>開ける画像の大きさの上限（MB）。展開した後の大きさで、超える画像はサムネイルも表示しない</summary>
+    public int MaxImageMB { get; set; } = 1024;
 
     /// <summary>サムネイルを同時に読み込むスレッド数。0 は自動（論理プロセッサ数の半分）</summary>
     public int ThumbnailLoadThreads { get; set; } = 0;

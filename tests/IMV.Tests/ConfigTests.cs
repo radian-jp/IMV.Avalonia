@@ -54,7 +54,7 @@ public class ConfigTests : TestBase
         Assert.AreEqual(0, config.ThumbnailLoadThreads);
         Assert.AreEqual(("", 14, 120, 2), (config.FontFamily, config.FontSize, config.ThumbnailSize, config.ThumbnailNameLines));
         Assert.IsFalse(config.CheckUpdateOnStartup, "尋ねていないため、通信しない");
-        Assert.AreEqual(512, config.ImagePrefetchMB);
+        Assert.AreEqual((512, 1024), (config.ImagePrefetchMB, config.MaxImageMB));
     }
 
     [TestMethod]

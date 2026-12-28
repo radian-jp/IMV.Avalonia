@@ -27,6 +27,25 @@ public sealed class RsImageFactory : IImageFactory
         ".avif",
     };
 
+    /// <summary>展開した画像の最大サイズ（バイト）の初期値</summary>
+    public const long DefaultMaxImageBytes = 1024L * 1024 * 1024;
+
+    /// <summary>
+    /// 展開した画像の最大サイズ（バイト）。超える画像は、サムネイルも作成できない。
+    /// アプリ全体で共通で、複数ページの TIFF にも使う。上げても、展開後に 2GB 以上になる画像は開けない
+    /// </summary>
+    public static long MaxImageBytes
+    {
+        get => _maxImageBytes;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            _maxImageBytes = value;
+            rsimage_set_max_image_bytes((ulong)value);
+        }
+    }
+    private static long _maxImageBytes = DefaultMaxImageBytes;
+
     public bool CanCreate(string fileName, [NotNullWhen(true)] out IImageFactory? factory)
     {
         var ext = Path.GetExtension(fileName);
@@ -59,7 +78,7 @@ public sealed class RsImageFactory : IImageFactory
 
             token.ThrowIfCancellationRequested();
 
-            var decoded = Decode(image, size);
+            var decoded = Decode(fileName, image, size);
             if (decoded == null)
                 return null;
 
@@ -84,7 +103,7 @@ public sealed class RsImageFactory : IImageFactory
         }
     }
 
-    private static unsafe RSIDecodedImage? Decode(Stream image, Size? size)
+    private static unsafe RSIDecodedImage? Decode(string fileName, Stream image, Size? size)
     {
         var decoded = new RSIDecodedImage();
         using var array = new ArrayPoolStream(image, (int)image.Length);
@@ -108,6 +127,12 @@ public sealed class RsImageFactory : IImageFactory
                     IntPtr.Zero,
                     ref decoded);
 
+            // 壊れているファイルと違い、ほかのアプリでは開けることが多いため、理由が分かるように記録する
+            if (result == RSIDecodeResult.AllocationFailure)
+            {
+                LogTooLarge(fileName);
+                return null;
+            }
             if (result != RSIDecodeResult.Ok)
             {
                 Logger.Shared.Debug($"RsImage decode error: {result}");
@@ -117,6 +142,9 @@ public sealed class RsImageFactory : IImageFactory
 
         return decoded;
     }
+
+    internal static void LogTooLarge(string fileName)
+        => Logger.Shared.Warn($"画像が大きすぎるため開けません（展開後の上限は {MaxImageBytes / 1024 / 1024}MB）: {fileName}");
 
     /// <summary>
     /// 展開した画像から Bitmap を作成する。

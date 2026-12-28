@@ -146,6 +146,8 @@ public sealed class PagedDocument : IDisposable
 
     private void ThrowIfFailed(RSIDecodeResult result, int index)
     {
+        if (result == RSIDecodeResult.AllocationFailure)
+            RsImageFactory.LogTooLarge($"{FilePath} ({index + 1})");
         if (result != RSIDecodeResult.Ok)
             throw new InvalidDataException($"Failed to decode page {index + 1} ({result}): {FilePath}");
     }

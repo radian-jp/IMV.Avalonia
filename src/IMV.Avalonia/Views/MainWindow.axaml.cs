@@ -110,6 +110,8 @@ public partial class MainWindow : Window
             : ThumbnailListView.DefaultLoadThreads;
         thumbnailList.MaxSearchDepth = config.MaxThumbnailSearchDepth;
         thumbnailList.MaxBufferSize = config.MaxThumbnailBufferMB * 1024L * 1024;
+        RsImageFactory.MaxImageBytes =
+            Math.Clamp(config.MaxImageMB, IMVConfig.MinMaxImageMB, IMVConfig.MaxMaxImageMB) * 1024L * 1024;
         thumbnailList.CacheInfo = config.GetResolvedThumbnailCacheInfo();
         if (!config.CheckUpdateOnStartup)
             updateButton.IsVisible = false;
@@ -434,11 +436,14 @@ public partial class MainWindow : Window
 
         var searchDepth = thumbnailList.MaxSearchDepth;
         var bufferSize = thumbnailList.MaxBufferSize;
+        var maxImageBytes = RsImageFactory.MaxImageBytes;
         ApplyConfig(config);
         UpdateNavigationButtons();
 
         // サムネイルを表示できる範囲が変わった場合は、選択を保ったまま一覧を読み込み直す
-        if (searchDepth != thumbnailList.MaxSearchDepth || bufferSize != thumbnailList.MaxBufferSize)
+        if (searchDepth != thumbnailList.MaxSearchDepth ||
+            bufferSize != thumbnailList.MaxBufferSize ||
+            maxImageBytes != RsImageFactory.MaxImageBytes)
         {
             var index = _vm.ViewState.SelectedThumbnailIndex;
             thumbnailList.Reload();

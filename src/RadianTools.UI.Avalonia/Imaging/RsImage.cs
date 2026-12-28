@@ -92,6 +92,10 @@ internal static unsafe partial class RsImage
     [LibraryImport("rsimage.dll")]
     public static partial void rsimage_free(IntPtr image_data);
 
+    /// <param name="max_bytes">展開した画像の最大サイズ。0 の場合は初期値（1GB）に戻す。PDF の描画には影響しない</param>
+    [LibraryImport("rsimage.dll")]
+    public static partial void rsimage_set_max_image_bytes(ulong max_bytes);
+
     [LibraryImport("rsimage.dll")]
     public static partial RSIDecodeResult rsimage_generic_decode_memory(
         IntPtr image_data,

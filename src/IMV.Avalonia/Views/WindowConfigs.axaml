@@ -111,6 +111,13 @@
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
+                                <TextBlock Text="開ける画像の大きさの上限（MB）" />
+                                <TextBlock Classes="note" Text="展開した後の大きさで、幅 × 高さ × 4 バイトが目安です。初期値は 1024 です（16384×16384 の画像まで）。&#10;超える画像は開けず、サムネイルも作りません。増やすと、大きい画像が多いフォルダでメモリを多く使います。" />
+                            </StackPanel>
+                            <NumericUpDown x:Name="maxImage" Increment="128" />
+                        </Grid>
+                        <Grid Classes="item" ColumnDefinitions="*,Auto">
+                            <StackPanel>
                                 <TextBlock Text="画像の先読みに使うメモリの上限（MB）" />
                                 <TextBlock Classes="note" Text="画像ウィンドウで、次と前のページを先に読み込んでおきます。初期値は 512 です。0 は先に読み込みません。&#10;1枚で、幅 × 高さ × 4 バイトを使います（8000×9000 の画像は約 275MB）。" />
                             </StackPanel>

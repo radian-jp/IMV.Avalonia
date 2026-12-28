@@ -1,6 +1,7 @@
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using SkiaSharp;
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -29,6 +30,88 @@ internal static class Samples
 
         using var data = bitmap.Encode(format, 100);
         return data.ToArray();
+    }
+
+    /// <summary>64×32 の AVIF。表示するときに回転と反転を行う情報が付いている</summary>
+    public static byte[] Avif() => Convert.FromBase64String(
+        "AAAAGGZ0eXBhdmlmAAAAAG1pZjFtaWFmAAAA5m1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAAAAAADnBpdG0AAAAAAA" +
+        "EAAAAeaWxvYwAAAABEAAABAAEAAAABAAABBgAAAFcAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABhdjAxAAAAAGppcHJwAAAASmlwY28A" +
+        "AAAUaXNwZQAAAAAAAABAAAAAIAAAAAxhdjFDgT8AAAAAABBwaXhpAAAAAAMICAgAAAAJaXJvdAAAAAAJaW1pcgAAAAAYaXBtYQAAAAAAAAABAA" +
+        "EFAYIDhIUAAABfbWRhdBIACgk/1T/5aAhoNoAySGSqI0kvFQTAACAAEAAAAAAAAAAAAAAirAiSKJWnOttWx6cJPHD4ZRKTIAYXEmxTR7jebA0U" +
+        "KD9ngTZtY0DgLhUY02Ugwhz4gA==");
+
+    /// <summary>1色で塗った DDS（DXT1）</summary>
+    /// <param name="width">4 の倍数</param>
+    /// <param name="height">4 の倍数</param>
+    public static byte[] Dds(int width, int height, SKColor color)
+    {
+        var blocks = width * height / 16;
+        var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("DDS "u8);
+        var header = new int[31];
+        (header[0], header[1], header[2], header[3], header[4]) = (124, 0x81007, height, width, blocks * 8);
+        (header[18], header[19], header[20]) = (32, 4, 'D' | 'X' << 8 | 'T' << 16 | '1' << 24);
+        header[26] = 0x1000;
+        foreach (var value in header)
+            writer.Write(value);
+
+        // 4×4 画素ごとに、2つの色と、どちらを使うかの番号（すべて 0）を並べる
+        var color565 = (ushort)(color.Red >> 3 << 11 | color.Green >> 2 << 5 | color.Blue >> 3);
+        for (var i = 0; i < blocks; i++)
+        {
+            writer.Write((uint)color565);
+            writer.Write(0);
+        }
+        return stream.ToArray();
+    }
+
+    /// <summary>透明な RGBA の PNG。大きくても、メモリをあまり使わずに作る</summary>
+    /// <param name="writePixels">false の場合は、大きさの情報だけを書く</param>
+    public static byte[] LargePng(int width, int height, bool writePixels = true)
+    {
+        var stream = new MemoryStream();
+        stream.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+
+        var header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header, width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        (header[8], header[9]) = (8, 6);
+        WriteChunk("IHDR", header);
+
+        var pixels = new MemoryStream();
+        using (var zlib = new ZLibStream(pixels, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            var row = new byte[1 + width * 4];
+            for (var y = 0; writePixels && y < height; y++)
+                zlib.Write(row);
+        }
+        WriteChunk("IDAT", pixels.ToArray());
+        WriteChunk("IEND", []);
+        return stream.ToArray();
+
+        void WriteChunk(string type, byte[] data)
+        {
+            byte[] body = [.. Encoding.ASCII.GetBytes(type), .. data];
+            var number = new byte[4];
+            BinaryPrimitives.WriteInt32BigEndian(number, data.Length);
+            stream.Write(number);
+            stream.Write(body);
+            BinaryPrimitives.WriteUInt32BigEndian(number, Crc32(body));
+            stream.Write(number);
+        }
+
+        static uint Crc32(byte[] data)
+        {
+            var crc = uint.MaxValue;
+            foreach (var x in data)
+            {
+                crc ^= x;
+                for (var i = 0; i < 8; i++)
+                    crc = crc >> 1 ^ (0xEDB88320 & (0 - (crc & 1)));
+            }
+            return ~crc;
+        }
     }
 
     /// <summary>向き情報（EXIF の Orientation）を付けた JPEG</summary>

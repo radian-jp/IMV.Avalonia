@@ -37,6 +37,57 @@ public class ImageTests : TestBase
     }
 
     [TestMethod]
+    public void DDSを展開する()
+    {
+        var color = new SKColor(255, 0, 0);
+        using var factory = new RsImageFactory();
+        using var image = factory.CreateImage("a.dds", new MemoryStream(Samples.Dds(16, 8, color)));
+        Assert.AreEqual(new PixelSize(16, 8), image?.PixelSize);
+        Samples.AssertColor(color, image!.GetPixel(8, 4));
+    }
+
+    [TestMethod]
+    public void AVIFを展開する()
+    {
+        using var factory = new RsImageFactory();
+        using var image = factory.CreateImage("a.avif", new MemoryStream(Samples.Avif()));
+        Assert.IsNotNull(image);
+        Assert.AreEqual(64 * 32, image.PixelSize.Width * image.PixelSize.Height);
+
+        using var thumbnail = factory.CreateThumbnail("a.avif", new MemoryStream(Samples.Avif()), new Size(16, 16));
+        Assert.AreEqual(16, Math.Max(thumbnail!.PixelSize.Width, thumbnail.PixelSize.Height));
+    }
+
+    [TestMethod]
+    public void 展開すると512MBを超える画像も開き1GBを超える画像は開かない()
+    {
+        using var factory = new RsImageFactory();
+        using var thumbnail = factory.CreateThumbnail("a.png", new MemoryStream(Samples.LargePng(12000, 12000)), new Size(100, 100));
+        Assert.AreEqual(new PixelSize(100, 100), thumbnail?.PixelSize);
+
+        Assert.IsNull(factory.CreateThumbnail("a.png", new MemoryStream(Samples.LargePng(17000, 17000, writePixels: false)), new Size(100, 100)));
+    }
+
+    [TestMethod]
+    public void 展開した画像の上限を変更する()
+    {
+        using var factory = new RsImageFactory();
+        var data = Samples.LargePng(600, 600);
+        try
+        {
+            RsImageFactory.MaxImageBytes = 1024 * 1024;
+            Assert.IsNull(factory.CreateImage("a.png", new MemoryStream(data)));
+            RsImageFactory.MaxImageBytes = 2 * 1024 * 1024;
+            using var image = factory.CreateImage("a.png", new MemoryStream(data));
+            Assert.AreEqual(new PixelSize(600, 600), image?.PixelSize);
+        }
+        finally
+        {
+            RsImageFactory.MaxImageBytes = RsImageFactory.DefaultMaxImageBytes;
+        }
+    }
+
+    [TestMethod]
     public void 展開できない画像()
     {
         using var factory = new RsImageFactory();

@@ -50,6 +50,8 @@ public partial class WindowConfigs : Window
         thumbnailSize.Minimum = IMVConfig.MinThumbnailSize;
         thumbnailSize.Maximum = IMVConfig.MaxThumbnailSize;
         nameLines.Maximum = IMVConfig.MaxThumbnailNameLines;
+        maxImage.Minimum = IMVConfig.MinMaxImageMB;
+        maxImage.Maximum = IMVConfig.MaxMaxImageMB;
         prefetchSize.Maximum = IMVConfig.MaxImagePrefetchMB;
 
         // 設定済みのフォントは、この PC になくても残す
@@ -76,6 +78,7 @@ public partial class WindowConfigs : Window
         maxHistory.Value = config.MaxHistory;
         checkUpdate.SelectedIndex = config.CheckUpdateOnStartup ? 1 : 0;
         pageMode.SelectedIndex = Math.Max(0, config.ImageWindowPageMode - ImageWindowPageMode.Single);
+        maxImage.Value = Math.Clamp(config.MaxImageMB, IMVConfig.MinMaxImageMB, IMVConfig.MaxMaxImageMB);
         prefetchSize.Value = Math.Clamp(config.ImagePrefetchMB, 0, IMVConfig.MaxImagePrefetchMB);
         thumbnailSize.Value = Math.Clamp(config.ThumbnailSize, IMVConfig.MinThumbnailSize, IMVConfig.MaxThumbnailSize);
         nameLines.Value = Math.Clamp(config.ThumbnailNameLines, 0, IMVConfig.MaxThumbnailNameLines);
@@ -102,6 +105,7 @@ public partial class WindowConfigs : Window
         config.FontSize = GetValue(fontSize, _original.FontSize);
         config.ThumbnailSize = GetValue(thumbnailSize, _original.ThumbnailSize);
         config.ThumbnailNameLines = GetValue(nameLines, _original.ThumbnailNameLines);
+        config.MaxImageMB = GetValue(maxImage, _original.MaxImageMB);
         config.ImagePrefetchMB = GetValue(prefetchSize, _original.ImagePrefetchMB);
         config.MaxHistory = GetValue(maxHistory, _original.MaxHistory);
         config.CheckUpdateOnStartup = checkUpdate.SelectedIndex == 1;
