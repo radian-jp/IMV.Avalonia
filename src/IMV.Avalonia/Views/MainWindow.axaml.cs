@@ -77,6 +77,7 @@ public partial class MainWindow : Window
         addressBox.AddHandler(PointerPressedEvent, OnAddressPointerPressed, RoutingStrategies.Tunnel);
 
         // 設定の読み込み
+        var isFirstRun = !IMVConfig.Shared.Exists;
         var config = IMVConfig.Shared.Load();
 
         ApplyConfig(config);
@@ -88,6 +89,8 @@ public partial class MainWindow : Window
 
         if (!string.IsNullOrEmpty(config.LastFolder))
             Opened += async (_, _) => await RestoreFolderAsync(config.LastFolder);
+        if (isFirstRun || config.CheckUpdateOnStartup)
+            Opened += async (_, _) => await CheckUpdateAsync(isFirstRun);
 
         FolderTreeColumn.Width = new GridLength(config.TreeColumnWidth);
     }
@@ -108,6 +111,8 @@ public partial class MainWindow : Window
         thumbnailList.MaxSearchDepth = config.MaxThumbnailSearchDepth;
         thumbnailList.MaxBufferSize = config.MaxThumbnailBufferMB * 1024L * 1024;
         thumbnailList.CacheInfo = config.GetResolvedThumbnailCacheInfo();
+        if (!config.CheckUpdateOnStartup)
+            updateButton.IsVisible = false;
     }
 
     /// <summary>
@@ -345,6 +350,54 @@ public partial class MainWindow : Window
         }
     }
 
+    #region 新しいバージョンの確認
+
+    /// <summary>
+    /// 新しいバージョンがあれば、ツールバーの一番上に表示する。
+    /// </summary>
+    /// <param name="ask">確認してよいかどうかを、先に尋ねる（初めて起動したとき）</param>
+    private async Task CheckUpdateAsync(bool ask)
+    {
+        if (ask && !await AskCheckUpdateAsync())
+            return;
+
+        if (await UpdateChecker.FindNewVersionAsync() is not { } version || _closing)
+            return;
+
+        ToolTip.SetTip(updateButton, $"新しいバージョン {version} があります（ブラウザーで開く）");
+        updateButton.IsVisible = true;
+    }
+
+    /// <returns>起動時に確認する場合は true</returns>
+    private async Task<bool> AskCheckUpdateAsync()
+    {
+        var result = await MessageBoxWindow.ShowOKCancel(
+            this,
+            "起動時に、新しいバージョンがあるかどうかを確認しますか？\n\n" +
+            "確認するときは、GitHub に接続します。\nこの設定は、後から設定画面で変更できます。",
+            "新しいバージョンの確認");
+        if (_closing)
+            return false;
+
+        // 次の起動でもう一度尋ねないよう、終了を待たずに保存する
+        var config = IMVConfig.Shared.Load();
+        config.CheckUpdateOnStartup = result == DialogResult.OK;
+        try
+        {
+            IMVConfig.Shared.Save(config);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await MessageBoxWindow.ShowError(this, $"設定を保存できませんでした。\n\n{ex.Message}", "新しいバージョンの確認");
+        }
+        return config.CheckUpdateOnStartup;
+    }
+
+    private async void OnUpdateClick(object? sender, RoutedEventArgs e)
+        => await OpenUrlAsync(UpdateChecker.ReleaseUrl, "新しいバージョン");
+
+    #endregion
+
     #region ツールバー
 
     private async void OnConfigsClick(object? sender, RoutedEventArgs e)
@@ -396,10 +449,17 @@ public partial class MainWindow : Window
             await _imageWindow.SetPageModeAsync(config.ImageWindowPageMode);
     }
 
-    private async void OnManualClick(object? sender, RoutedEventArgs e)
+    private async void OnManualClick(object? sender, RoutedEventArgs e) => await OpenUrlAsync(ManualUrl, "マニュアル");
+
+    /// <summary>
+    /// ブラウザーで開く
+    /// </summary>
+    /// <param name="url">開くページ</param>
+    /// <param name="title">開けなかった場合のメッセージのタイトル</param>
+    private async Task OpenUrlAsync(string url, string title)
     {
-        if (!await Launcher.LaunchUriAsync(new Uri(ManualUrl)))
-            await MessageBoxWindow.ShowError(this, $"ブラウザーを開けませんでした。\n\n{ManualUrl}", "マニュアル");
+        if (!await Launcher.LaunchUriAsync(new Uri(url)))
+            await MessageBoxWindow.ShowError(this, $"ブラウザーを開けませんでした。\n\n{url}", title);
     }
 
     private async void OnAboutClick(object? sender, RoutedEventArgs e) => await new WindowAbout().ShowDialog(this);

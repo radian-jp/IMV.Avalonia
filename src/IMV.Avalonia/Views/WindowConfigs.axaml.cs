@@ -73,6 +73,7 @@ public partial class WindowConfigs : Window
             .FirstOrDefault(x => x.Equals(config.FontFamily, StringComparison.OrdinalIgnoreCase)) ?? DefaultFontName;
         fontSize.Value = Math.Clamp(config.FontSize, IMVConfig.MinFontSize, IMVConfig.MaxFontSize);
         maxHistory.Value = config.MaxHistory;
+        checkUpdate.SelectedIndex = config.CheckUpdateOnStartup ? 1 : 0;
         pageMode.SelectedIndex = Math.Max(0, config.ImageWindowPageMode - ImageWindowPageMode.Single);
         thumbnailSize.Value = Math.Clamp(config.ThumbnailSize, IMVConfig.MinThumbnailSize, IMVConfig.MaxThumbnailSize);
         nameLines.Value = Math.Clamp(config.ThumbnailNameLines, 0, IMVConfig.MaxThumbnailNameLines);
@@ -100,6 +101,7 @@ public partial class WindowConfigs : Window
         config.ThumbnailSize = GetValue(thumbnailSize, _original.ThumbnailSize);
         config.ThumbnailNameLines = GetValue(nameLines, _original.ThumbnailNameLines);
         config.MaxHistory = GetValue(maxHistory, _original.MaxHistory);
+        config.CheckUpdateOnStartup = checkUpdate.SelectedIndex == 1;
         config.ThumbnailLoadThreads = GetValue(loadThreads, _original.ThumbnailLoadThreads);
         config.MaxThumbnailSearchDepth = GetValue(searchDepth, _original.MaxThumbnailSearchDepth);
         config.MaxThumbnailBufferMB = GetValue(bufferSize, _original.MaxThumbnailBufferMB);

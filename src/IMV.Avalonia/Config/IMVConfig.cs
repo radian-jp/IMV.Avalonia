@@ -42,6 +42,9 @@ public class IMVConfig
     /// <summary>サムネイルの下に表示するファイル名の行数。0 は表示しない</summary>
     public int ThumbnailNameLines { get; set; } = 2;
 
+    /// <summary>起動時に、新しいバージョンがあるかどうかを確認する（GitHub に接続する）</summary>
+    public bool CheckUpdateOnStartup { get; set; } = false;
+
     /// <summary>終了時に開いていたフォルダ。「ごみ箱」など、実際のフォルダがない場合は空</summary>
     public string LastFolder { get; set; } = "";
 

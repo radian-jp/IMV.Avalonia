@@ -11,6 +11,9 @@ public abstract class ConfigSerializer<T>
 {
     public string FilePath { get; }
 
+    /// <summary>設定ファイルがあるかどうか。一度も保存していない場合は false</summary>
+    public bool Exists => File.Exists(FilePath);
+
     /// <summary>壊れていて読み取れなかった設定ファイルの移動先</summary>
     public string BrokenFilePath => FilePath + ".broken";
 

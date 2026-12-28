@@ -53,6 +53,7 @@ public class ConfigTests : TestBase
         Assert.IsEmpty(config.AddressHistory);
         Assert.AreEqual(0, config.ThumbnailLoadThreads);
         Assert.AreEqual(("", 14, 120, 2), (config.FontFamily, config.FontSize, config.ThumbnailSize, config.ThumbnailNameLines));
+        Assert.IsFalse(config.CheckUpdateOnStartup, "尋ねていないため、通信しない");
     }
 
     [TestMethod]
@@ -103,9 +104,11 @@ public class ConfigTests : TestBase
     public void 設定ファイルを保存して読み込む()
     {
         var serializer = CreateSerializer();
+        Assert.IsFalse(serializer.Exists);
         Assert.AreEqual(20, serializer.Load().MaxHistory, "ファイルがない場合は初期設定");
 
         serializer.Save(new IMVConfig { MaxHistory = 5, LastFolder = new string('a', 1000) });
+        Assert.IsTrue(serializer.Exists);
         serializer.Save(new IMVConfig { MaxHistory = 6 });
         Assert.AreEqual(6, serializer.Load().MaxHistory);
 

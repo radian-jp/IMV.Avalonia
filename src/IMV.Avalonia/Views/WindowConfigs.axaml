@@ -115,6 +115,16 @@
                             </StackPanel>
                             <NumericUpDown x:Name="maxHistory" Maximum="1000" Minimum="1" />
                         </Grid>
+                        <Grid Classes="item" ColumnDefinitions="*,Auto">
+                            <StackPanel>
+                                <TextBlock Text="起動時に新しいバージョンを確認する" />
+                                <TextBlock Classes="note" Text="GitHub に接続します。新しいバージョンがあると、左のツールバーの一番上に「NEW!」と表示します。&#10;次に起動したときから有効になります。" />
+                            </StackPanel>
+                            <ComboBox x:Name="checkUpdate">
+                                <ComboBoxItem Content="確認しない" />
+                                <ComboBoxItem Content="確認する" />
+                            </ComboBox>
+                        </Grid>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
