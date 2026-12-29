@@ -17,6 +17,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 - `external/rsimage`: 画像デコード用 DLL のソース（Rust、サブモジュール）。通常のビルドでは不要
 - `external/Cpp2CS`: `CppTypes.cs` を出力するツール（サブモジュール）。通常のビルドでは不要。直した場合は、出力し直した `CppTypes.cs` と参照の変更を同じコミットに含める
 - `DECISIONS.md`: ライブラリの選択などの判断と理由。検討し直す前に読み、新しく判断したら（採用しなかった場合も）、合う分類の一番上に追記する
+- `IDEAS.md`: 作るかどうかを決めていない機能の候補。頼まれるまで実装しない
 - `docs`: Web マニュアル（VitePress）。GitHub Actions の「マニュアルの公開」を手動で実行すると公開される。`npm --prefix docs run dev` で表示を確認する。
   画面の説明の枠と番号は `UiImage` で画像に重ねる（書き方は `docs/.vitepress/theme/UiImage.vue` のコメント）。
   最初のページの画像 `docs/public/overview.png` は、README でも使う
