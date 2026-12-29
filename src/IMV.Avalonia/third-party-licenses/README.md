@@ -26,7 +26,7 @@
 - LibVLCSharp は、`dotnet build` の出力では独立した `LibVLCSharp.dll` で、互換性のある別のビルドに差し替えられます。
   `dotnet publish` で作る NativeAOT 版では `IMV.exe` に組み込まれます。差し替える場合は、https://github.com/radian-jp/IMV.Avalonia のソースコードで LibVLCSharp の参照を変更し、発行し直してください。
 
-再生に使わないプラグイン（書き出し、配信、視覚効果など）は同梱していません。
+ローカルの動画の再生に使わないプラグイン（書き出し、通信、ディスクの再生、視覚効果など）は同梱していません。
 
 ソースコードの入手先:
 

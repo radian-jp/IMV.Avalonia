@@ -53,6 +53,43 @@
     <VlcWindowsX64ExcludeFiles Include="plugins\services_discovery\%2A" />
     <VlcWindowsX64ExcludeFiles Include="plugins\stream_out\%2A" />
     <VlcWindowsX64ExcludeFiles Include="plugins\visualization\%2A" />
+    <!-- 通信（共有フォルダは filesystem で読むため、smb も不要） -->
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libaccess_mms_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libaccess_srt_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libftp_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libhttp_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libhttps_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\liblive555_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libnfs_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\librist_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\librtp_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libsatip_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libsdp_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libsftp_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libsmb_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libtcp_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libudp_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libvdr_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\demux\libadaptive_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\demux\libdemux_chromecast_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\demux\libnsc_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\demux\libplaylist_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\misc\libaddonsfsstorage_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\misc\libaddonsvorepository_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\misc\libgnutls_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\stream_filter\libhds_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\lua\%2A" />
+    <VlcWindowsX64ExcludeFiles Include="lua\%2A%2A" />
+    <!-- ディスク、放送、映画館向けの形式、画面や音声の取り込み -->
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libbluray%2A.jar" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libaccess_wasapi_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libcdda_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libdcp_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libdtv_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\liblibbluray_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libscreen_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\access\libvcd_plugin.dll" />
+    <VlcWindowsX64ExcludeFiles Include="plugins\stream_filter\libaribcam_plugin.dll" />
   </ItemGroup>
 
   <!-- 発行先に、ライブラリの pdb（合計 100MB 以上）を含めない -->
