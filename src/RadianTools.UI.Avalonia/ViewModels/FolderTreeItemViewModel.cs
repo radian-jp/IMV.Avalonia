@@ -56,8 +56,8 @@ public class FolderTreeItemViewModel : ViewModelBase, IDisposable
     /// <summary>選択できるかどうか（「読み込み中」の表示は選択できない）</summary>
     public bool IsSelectable => !Item.IsDummy;
 
-    /// <summary>一度に追加する子アイテムの数</summary>
-    private const int AddBatchSize = 50;
+    /// <summary>一度に追加する子アイテムの数。増やしても全体はほとんど速くならず、画面の止まる時間が延びる</summary>
+    private const int AddBatchSize = 100;
 
     private readonly CancellationTokenSource _loadCts = new();
     private Task? _loadTask;
