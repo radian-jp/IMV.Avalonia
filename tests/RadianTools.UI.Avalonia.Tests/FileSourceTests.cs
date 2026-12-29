@@ -1,6 +1,8 @@
+using RadianTools.UI.Imaging;
 using RadianTools.UI.Interop;
 using RadianTools.UI.IO;
 using SkiaSharp;
+using System.Collections.Concurrent;
 using System.Text;
 
 namespace RadianTools.UI.Tests;
@@ -239,6 +241,105 @@ public class FileSourceTests : TestBase
         limited.ReadExactly(buffer);
         limited.Position = 90_000;
         Assert.ThrowsExactly<IOException>(() => limited.ReadExactly(buffer));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task 途中の位置から読み取れる形で開く(bool compress)
+    {
+        var data = Enumerable.Range(0, 100_000).Select(x => (byte)(x * 7 / 3)).ToArray();
+        var zip = WriteFile("a.zip", Samples.Zip(Encoding.UTF8, ("a.bin", data, compress)));
+        var entry = FileEnumeratorFactory.Create(zip).Enumerate().Single();
+
+        await using (var stream = await entry.OpenSeekableAsync())
+        {
+            Assert.AreEqual(data.Length, stream.Length);
+            var tail = new byte[10];
+            stream.Position = data.Length - tail.Length;
+            stream.ReadExactly(tail);
+            CollectionAssert.AreEqual(data[^10..], tail);
+            stream.Position = 0;
+            Assert.AreEqual(data[0], stream.ReadByte());
+        }
+
+        // 閉じた後は、ZIP を開いたままにしない
+        File.Delete(zip);
+    }
+
+    [TestMethod]
+    public async Task 裏で読む場合は大きいファイルを1つずつ開く()
+    {
+        const long limit = 64 * 1024 * 1024;
+        var zip = WriteFile("a.zip", Samples.Zip(Encoding.UTF8, ("a.bin", new byte[33 * 1024 * 1024], true), ("b.bin", new byte[1000], true)));
+        var entries = FileEnumeratorFactory.Create(zip).Enumerate().ToDictionary(x => x.DisplayName);
+        var large = entries["a.bin"];
+
+        var first = await large.OpenSeekableAsync(limit);
+        var second = large.OpenSeekableAsync(limit);
+        await Task.Delay(50);
+        Assert.IsFalse(second.IsCompleted);
+
+        // 小さいファイルと、利用者が開いたファイルは待たせない
+        (await entries["b.bin"].OpenSeekableAsync(limit).WaitAsync(TimeSpan.FromSeconds(5))).Dispose();
+        (await large.OpenSeekableAsync().WaitAsync(TimeSpan.FromSeconds(5))).Dispose();
+
+        // 待っている間に取り消した場合
+        using var cts = new CancellationTokenSource();
+        var canceled = large.OpenSeekableAsync(limit, cts.Token);
+        cts.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => canceled);
+
+        // 2回閉じても、次に待っている1つだけを開く
+        first.Dispose();
+        first.Dispose();
+        using (await second.WaitAsync(TimeSpan.FromSeconds(5)))
+        {
+            var third = large.OpenSeekableAsync(limit);
+            await Task.Delay(50);
+            Assert.IsFalse(third.IsCompleted);
+            second.Result.Dispose();
+            (await third.WaitAsync(TimeSpan.FromSeconds(5))).Dispose();
+        }
+
+        // 上限を超える位置は読み取れない
+        using var limited = await large.OpenSeekableAsync(1024 * 1024);
+        limited.Position = 2 * 1024 * 1024;
+        Assert.ThrowsExactly<IOException>(() => limited.ReadByte());
+        limited.Dispose();
+        File.Delete(zip);
+    }
+
+    /// <summary>圧縮されたファイルの展開で、画面が止まらないようにする</summary>
+    [TestMethod]
+    public Task ZIPの中の画像は別スレッドで展開する() => RunOnUI(async () =>
+    {
+        var thread = Environment.CurrentManagedThreadId;
+        var entry = new RecordingEntry(Samples.Image(SKEncodedImageFormat.Png, 20, 10, SKColors.Red));
+        using var bitmap = await new RsImageFactory().CreateImageFromEntryAsync(entry, CancellationToken.None);
+        Assert.AreEqual(20, bitmap?.PixelSize.Width);
+        Assert.IsNotEmpty(entry.Threads);
+        Assert.DoesNotContain(thread, entry.Threads);
+    });
+
+    private sealed class RecordingEntry(byte[] data) : IFileEntry
+    {
+        public ConcurrentQueue<int> Threads { get; } = new();
+        public string DisplayName => "a.png";
+        public string LogicalPath => "a.png";
+        public long Length => data.Length;
+        public DateTime LastWriteTimeUtc => default;
+        public Task<Stream> OpenReadAsync(CancellationToken token = default) => Task.FromResult<Stream>(new RecordingStream(data, Threads));
+
+        private sealed class RecordingStream(byte[] data, ConcurrentQueue<int> threads) : MemoryStream(data)
+        {
+            public override bool CanSeek => false;
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                threads.Enqueue(Environment.CurrentManagedThreadId);
+                return base.Read(buffer, offset, count);
+            }
+        }
     }
 
     [TestMethod]

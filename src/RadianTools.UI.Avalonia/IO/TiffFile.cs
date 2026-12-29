@@ -11,11 +11,6 @@ public static class TiffFile
     /// <summary>調べる画像の数の上限。縮小版が多数入っているファイルで、読み込みが長引かないようにする</summary>
     private const int MaxDirectories = 64;
 
-    /// <summary>これより大きい、ZIP の中の圧縮されたファイルは、1つずつ調べる</summary>
-    private const long LargeFileSize = 32 * 1024 * 1024;
-
-    private static readonly SemaphoreSlim _largeFileSemaphore = new(1, 1);
-
     /// <summary>ZIP の中のファイルを調べた結果</summary>
     private static readonly ConcurrentDictionary<(string Path, long Length, DateTime LastWriteTimeUtc), bool> _results = new();
 
@@ -31,9 +26,9 @@ public static class TiffFile
     /// 2ページ以上あるかどうかを調べる。縮小版や、透明部分のマスクはページに数えない。
     /// </summary>
     /// <param name="entry">TIFF ファイル（ZIP の中のものも可）</param>
-    /// <param name="maxBufferSize">ZIP の中の圧縮されたファイルを、メモリに展開するサイズの上限（バイト単位）</param>
+    /// <param name="maxBufferSize"><see cref="FileEntryExtensions.OpenSeekableAsync"/> と同じ</param>
     /// <returns>読み込めない場合や、壊れている場合、上限を超える場合は false</returns>
-    public static bool HasMultiplePages(IFileEntry entry, long maxBufferSize = long.MaxValue)
+    public static bool HasMultiplePages(IFileEntry entry, long? maxBufferSize = null)
     {
         try
         {
@@ -48,31 +43,8 @@ public static class TiffFile
             if (_results.TryGetValue(key, out var result))
                 return result;
 
-            using var stream = entry.OpenReadAsync().GetAwaiter().GetResult();
-            if (stream.CanSeek)
-            {
-                result = HasMultiplePages(stream);
-            }
-            else
-            {
-                // メモリを使いすぎないよう、大きいファイルは1つずつ調べる
-                var isLarge = entry.Length > LargeFileSize;
-                if (isLarge)
-                    _largeFileSemaphore.Wait();
-                try
-                {
-                    using var buffered = new SeekableBufferedStream(stream, entry.Length, maxBufferSize);
-                    result = HasMultiplePages(buffered);
-                }
-                finally
-                {
-                    if (isLarge)
-                        _largeFileSemaphore.Release();
-                }
-            }
-
-            _results[key] = result;
-            return result;
+            using var stream = entry.OpenSeekableAsync(maxBufferSize).GetAwaiter().GetResult();
+            return _results[key] = HasMultiplePages(stream);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {

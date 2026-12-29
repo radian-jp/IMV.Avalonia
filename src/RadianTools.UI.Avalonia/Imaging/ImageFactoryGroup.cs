@@ -28,9 +28,6 @@ public sealed class ImageFactoryGroup : IImageFactory
         return false;
     }
 
-    public bool ReadsPartially(string fileName)
-        => CanCreate(fileName, out var factory) && factory.ReadsPartially(fileName);
-
     public Bitmap? CreateImage(string fileName, Stream image)
     {
         if (!CanCreate(fileName, out var factory))

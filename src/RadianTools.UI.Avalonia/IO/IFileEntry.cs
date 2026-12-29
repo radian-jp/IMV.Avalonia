@@ -31,6 +31,69 @@ public interface IFileEntry
 
 public static class FileEntryExtensions
 {
+    /// <summary>
+    /// 途中の位置から読み取れる形で開く。ZIP の中の圧縮されたファイルなどは、読み取った位置までをメモリに残す。
+    /// </summary>
+    /// <param name="maxBufferSize">
+    /// サムネイルの作成など、裏で多数のファイルを読む場合に、メモリに残すサイズの上限（バイト単位）。超える位置を読み取ると、<see cref="IOException"/> が発生する。
+    /// 指定した場合は、大きいファイルを1つずつ開く（前に開いたものを閉じるまで待つ）。利用者が開いたファイルは、待たせないよう null にする
+    /// </param>
+    public static async Task<Stream> OpenSeekableAsync(
+        this IFileEntry entry, long? maxBufferSize = null, CancellationToken token = default)
+    {
+        var stream = await entry.OpenReadAsync(token).ConfigureAwait(false);
+        if (stream.CanSeek)
+            return stream;
+
+        try
+        {
+            return await BufferedEntryStream.CreateAsync(stream, entry.Length, maxBufferSize, token).ConfigureAwait(false);
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>元の Stream も一緒に閉じる <see cref="SeekableBufferedStream"/></summary>
+    private sealed class BufferedEntryStream : SeekableBufferedStream
+    {
+        /// <summary>これより大きいファイルは、メモリを使いすぎないよう1つずつ開く</summary>
+        private const long LargeFileSize = 32 * 1024 * 1024;
+
+        private static readonly SemaphoreSlim _largeFileSemaphore = new(1, 1);
+
+        private readonly bool _isLarge;
+        private Stream? _source;
+
+        private BufferedEntryStream(Stream source, long length, long maxBufferSize, bool isLarge)
+            : base(source, length, maxBufferSize)
+        {
+            _source = source;
+            _isLarge = isLarge;
+        }
+
+        public static async Task<Stream> CreateAsync(Stream source, long length, long? maxBufferSize, CancellationToken token)
+        {
+            var isLarge = maxBufferSize != null && length > LargeFileSize;
+            if (isLarge)
+                await _largeFileSemaphore.WaitAsync(token).ConfigureAwait(false);
+            return new BufferedEntryStream(source, length, maxBufferSize ?? long.MaxValue, isLarge);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (Interlocked.Exchange(ref _source, null) is not { } source)
+                return;
+
+            source.Dispose();
+            if (_isLarge)
+                _largeFileSemaphore.Release();
+        }
+    }
+
     public static async Task<byte[]?> ReadAllBytesAsync(
         this IFileEntry entry,
         CancellationToken token = default)

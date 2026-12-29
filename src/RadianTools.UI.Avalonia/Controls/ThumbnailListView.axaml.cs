@@ -165,11 +165,6 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// </summary>
     public long MaxBufferSize { get; set; } = 256L * 1024 * 1024;
 
-    /// <summary>これより大きいファイルは、メモリを使いすぎないよう1つずつ読み込む。</summary>
-    private const long LargeBufferSize = 32L * 1024 * 1024;
-
-    private static readonly SemaphoreSlim _largeBufferSemaphore = new(1, 1);
-
     /// <summary>スクロール停止後タイマー</summary>
     private readonly DispatcherTimer _scrollStopTimer =
         new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -551,8 +546,8 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// 複数ページの TIFF かどうかを調べます。調べた結果は <see cref="ThumbnailItemViewModel.Kind"/> に反映します。
     /// </summary>
     /// <remarks>一覧を作るときにすべてのファイルを調べると表示が遅くなるため、必要になったときに調べます</remarks>
-    /// <param name="maxBufferSize">ZIP 内の圧縮されたファイルを、メモリに展開するサイズの上限（バイト単位）</param>
-    private static async Task<bool> CheckMultiPageAsync(ThumbnailItemViewModel item, long maxBufferSize = long.MaxValue)
+    /// <param name="maxBufferSize"><see cref="FileEntryExtensions.OpenSeekableAsync"/> と同じ</param>
+    private static async Task<bool> CheckMultiPageAsync(ThumbnailItemViewModel item, long? maxBufferSize = null)
     {
         // 機器の中の TIFF は、フォルダとして開けないため、最初のページだけを表示する
         if (item.Kind != ThumbnailItemKind.File || item.FileEntry is not { } file || file is PortableFileEntry || !TiffFile.IsTiff(file.DisplayName))
@@ -826,23 +821,8 @@ public partial class ThumbnailListView : UserControl, IDisposable
         if (entry is IRenderableFileEntry renderable)
             return await renderable.RenderAsync(size, token).ConfigureAwait(false);
 
-        using var stream = await entry.OpenReadAsync(token).ConfigureAwait(false);
-        if (stream.CanSeek)
-            return await ImageFactory.CreateThumbnailAsync(entry.DisplayName, stream, size, token).ConfigureAwait(false);
-
-        var isLarge = entry.Length > LargeBufferSize;
-        if (isLarge)
-            await _largeBufferSemaphore.WaitAsync(token).ConfigureAwait(false);
-        try
-        {
-            using var bufStream = new SeekableBufferedStream(stream, entry.Length, MaxBufferSize);
-            return await ImageFactory.CreateThumbnailAsync(entry.DisplayName, bufStream, size, token).ConfigureAwait(false);
-        }
-        finally
-        {
-            if (isLarge)
-                _largeBufferSemaphore.Release();
-        }
+        using var stream = await entry.OpenSeekableAsync(MaxBufferSize, token).ConfigureAwait(false);
+        return await ImageFactory.CreateThumbnailAsync(entry.DisplayName, stream, size, token).ConfigureAwait(false);
     }
 
     /// <summary>
