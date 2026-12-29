@@ -3,11 +3,11 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:RadianTools.UI.Controls"
-    xmlns:vm="using:IMV.ViewModels"
+    xmlns:state="using:IMV.State"
     Title="IMV"
     Width="1000"
     Height="600"
-    x:DataType="vm:MainWindowViewModel"
+    x:DataType="state:ImageViewState"
     Icon="/icon/imv.ico">
 
     <Window.Styles>
@@ -227,7 +227,6 @@
                 x:Name="folderTree"
                 Grid.Column="0"
                 DrivesChanged="OnDrivesChanged"
-                SelectedItem="{Binding SelectedFolder}"
                 SelectedItemChanged="OnSelectedFolderChanged" />
 
             <!--  中央: GridSplitter  -->
@@ -241,10 +240,9 @@
             <controls:ThumbnailListView
                 x:Name="thumbnailList"
                 Grid.Column="2"
-                Folder="{Binding CurrentFolder}"
                 FolderInvoked="OnFolderInvoked"
                 ItemDoubleClick="OnThumbnailDoubleClick"
-                SelectedIndex="{Binding ViewState.SelectedThumbnailIndex, Mode=TwoWay}" />
+                SelectedIndex="{Binding SelectedThumbnailIndex, Mode=TwoWay}" />
 
         </Grid>
     </DockPanel>

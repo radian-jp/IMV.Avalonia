@@ -7,7 +7,6 @@ using IMV.Common;
 using IMV.Config;
 using IMV.IO;
 using IMV.State;
-using IMV.ViewModels;
 using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
 using RadianTools.UI.IO;
@@ -19,21 +18,15 @@ namespace IMV.Views;
 /// <summary>
 /// メインウィンドウ
 /// </summary>
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IFolderView
 {
     private const string ManualUrl = "https://radian-jp.github.io/IMV.Avalonia/";
 
-    private readonly MainWindowViewModel _vm = new();
+    private readonly FolderNavigator _navigator;
     private ImageWindow? _imageWindow;
 
-    /// <summary>アドレス欄からの移動の番号（古い移動の結果を捨てるため）</summary>
-    private int _navigateVersion;
-
-    /// <summary>アドレス欄からの移動中かどうか</summary>
-    private bool _navigating;
-
-    /// <summary>移動してきたフォルダの履歴</summary>
-    private readonly FolderHistory _history = new();
+    /// <summary>プログラムからツリーの選択を変えている間は true</summary>
+    private bool _selectingInTree;
 
     private ColumnDefinition FolderTreeColumn => rootGrid.ColumnDefinitions[0];
 
@@ -47,24 +40,11 @@ public partial class MainWindow : Window
         thumbnailList.ImageFactory = IMVImageFactory.Shared;
         thumbnailList.ContextMenu = new ImageContextMenu(thumbnailList, () => thumbnailList.SelectedItem);
 
-        DataContext = _vm;
+        // 一覧と画像ウィンドウで、選択中の画像を共有する
+        DataContext = ImageViewState.Shared;
 
-        _vm.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName != nameof(MainWindowViewModel.CurrentFolder))
-                return;
-
-            ResetAddress();
-
-            // アドレス欄などからの移動は、途中の状態を残さないよう OpenTargetAsync で記録する
-            if (!_navigating)
-            {
-                // 結果を待っている移動があれば、ツリーでの選択を優先する
-                _navigateVersion++;
-                RecordHistory();
-            }
-        };
-        historyList.ItemsSource = _history.Recent;
+        _navigator = new FolderNavigator(this);
+        historyList.ItemsSource = _navigator.History.Recent;
         historyList.AddHandler(KeyDownEvent, OnHistoryKeyDown, RoutingStrategies.Tunnel);
         historyList.Tapped += OnHistoryTapped;
         addressBox.KeyDown += OnAddressKeyDown;
@@ -81,14 +61,14 @@ public partial class MainWindow : Window
         var config = IMVConfig.Shared.Load();
 
         ApplyConfig(config);
-        _history.LoadRecent(config.AddressHistory ?? []);
+        _navigator.History.LoadRecent(config.AddressHistory ?? []);
         UpdateNavigationButtons();
 
         // ウィンドウ状態を復元
         config.MainWindowInfo.Restore(this);
 
         if (!string.IsNullOrEmpty(config.LastFolder))
-            Opened += async (_, _) => await RestoreFolderAsync(config.LastFolder);
+            Opened += async (_, _) => await _navigator.RestoreAsync(config.LastFolder);
         if (isFirstRun || config.CheckUpdateOnStartup)
             Opened += async (_, _) => await CheckUpdateAsync(isFirstRun);
 
@@ -104,7 +84,7 @@ public partial class MainWindow : Window
         thumbnailList.ThumbnailWidth = thumbnailList.ThumbnailHeight =
             Math.Clamp(config.ThumbnailSize, IMVConfig.MinThumbnailSize, IMVConfig.MaxThumbnailSize);
         thumbnailList.NameLines = Math.Clamp(config.ThumbnailNameLines, 0, IMVConfig.MaxThumbnailNameLines);
-        _history.MaxCount = config.MaxHistory;
+        _navigator.History.MaxCount = config.MaxHistory;
         thumbnailList.LoadThreads = config.ThumbnailLoadThreads > 0
             ? config.ThumbnailLoadThreads
             : ThumbnailListView.DefaultLoadThreads;
@@ -185,7 +165,7 @@ public partial class MainWindow : Window
         {
             // 画像ウィンドウは閉じるときに設定を保存するため、削除する前に閉じる
             _imageWindow?.Close();
-            _navigateVersion++;
+            _navigator.Cancel();
             folderTree.Dispose();
             thumbnailList.Dispose();
             if (thumbnailList.ThumbnailFactory is { } factory)
@@ -238,18 +218,8 @@ public partial class MainWindow : Window
         var config = IMVConfig.Shared.Load();
         config.MainWindowInfo = WindowInfo.FromWindow(this);
         config.TreeColumnWidth = FolderTreeColumn.ActualWidth;
-        if (_restoring is { } restoring && restoring.Version == _navigateVersion)
-        {
-            // 復元が終わる前に閉じた場合は、次回も同じ場所を復元する
-            config.LastFolder = restoring.Folder;
-        }
-        else
-        {
-            // 実際のフォルダがない場合は、何も選択していないものとして扱う
-            var folder = _vm.CurrentFolder ?? "";
-            config.LastFolder = IsVirtualFolder(folder) ? "" : folder;
-        }
-        config.AddressHistory = [.. _history.Recent];
+        config.LastFolder = _navigator.FolderToRestore;
+        config.AddressHistory = [.. _navigator.History.Recent];
         IMVConfig.Shared.Save(config);
         exitMode = config.ThumbnailCacheOnExit;
 
@@ -267,7 +237,7 @@ public partial class MainWindow : Window
         }
 
         var window = _imageWindow;
-        _vm.ViewState.SelectedThumbnailIndex = e.Index;
+        ImageViewState.Shared.SelectedThumbnailIndex = e.Index;
 
         if (!window.IsVisible)
         {
@@ -278,149 +248,108 @@ public partial class MainWindow : Window
 
         // 画像の読み込みを待つ間に閉じられることがあるため、先に前面へ出す
         window.Activate();
-        await window.ShowImagesAsync(thumbnailList.Items, _vm.ViewState);
+        await window.ShowImagesAsync(thumbnailList.Items, ImageViewState.Shared);
     }
+
+    #region フォルダの移動
 
     private async void OnSelectedFolderChanged(object? sender, FolderItemEventArgs e)
     {
-        // 選択が外れただけの場合は、一覧と同じく、開いていた画像のままにする
-        if (_navigating || e.Item == null)
-            return;
-
-        if (PortableDevices.IsPortablePath(e.Item.FilePath))
-        {
-            await OpenPortableFolderAsync(e.Item.FilePath);
-            return;
-        }
-
-        // スマートフォンの読み込み中に、一覧に表示しているフォルダを選び直した場合も、読み込みの結果で上書きしない
-        _navigateVersion++;
-        ResetAddress();
-
-        if (_imageWindow == null)
-            return;
-
-        // このイベントはバインディングより先に発生するため、一覧を新しいフォルダに切り替えてから表示する
-        _vm.SelectedFolder = e.Item;
-        _vm.ViewState.SelectedThumbnailIndex = 0;
-
-        await _imageWindow.ShowImagesAsync(thumbnailList.Items, _vm.ViewState);
+        // 選択が外れただけの場合は、開いていたフォルダと画像のままにする
+        if (!_selectingInTree && e.Item != null)
+            await _navigator.OpenFromTreeAsync(e.Item);
     }
 
-    /// <summary>
-    /// ツリーで選択された、スマートフォンなどの中のフォルダを開く。読み込みに時間がかかるため、別スレッドで読み込んでから表示する。
-    /// </summary>
-    private async Task OpenPortableFolderAsync(string folder)
-    {
-        var version = ++_navigateVersion;
-        var target = await ResolveAsync(() => AddressResolver.ResolvePath(folder), version);
-        if (version != _navigateVersion || !IsVisible)
-            return;
+    private async void OnFolderInvoked(object? sender, FolderInvokedEventArgs e)
+        => await _navigator.OpenFolderAsync(e.FolderPath);
 
-        if (target == null)
-        {
-            ShowAddressError("読み込めませんでした");
-            return;
-        }
-
-        // キーで選択を続けて動かせるよう、フォーカスはツリーに残す
-        if (string.Equals(_vm.CurrentFolder, target.Folder, StringComparison.OrdinalIgnoreCase))
-            thumbnailList.Reload();
-        else
-            _vm.CurrentFolder = target.Folder;
-        ResetAddress();
-        ShowDeviceLocked(target.Folder);
-        _vm.ViewState.SelectedThumbnailIndex = 0;
-
-        if (_imageWindow != null)
-            await _imageWindow.ShowImagesAsync(thumbnailList.Items, _vm.ViewState);
-    }
-
-    /// <summary>
-    /// スマートフォンを開いて何も見えない場合に、必要な操作を表示する。
-    /// </summary>
-    private void ShowDeviceLocked(string folder)
-    {
-        if (PortableDevices.GetDevicePath(folder) == folder
-            && thumbnailList.Items.Count == 0
-            && !FileEnumeratorFactory.Create(folder).EnumerateFolders().Any())
-            ShowAddressError("ロックを解除し、USB の用途を「ファイル転送」にしてください");
-    }
-
-    /// <summary>
-    /// 開くフォルダを、別スレッドで求める。時間がかかる場合は、読み込み中であることを表示する。
-    /// </summary>
-    /// <param name="version">始めたときの <see cref="_navigateVersion"/></param>
-    private async Task<AddressTarget?> ResolveAsync(Func<AddressTarget?> resolve, int version)
-    {
-        var task = Task.Run(resolve);
-        if (await Task.WhenAny(task, Task.Delay(500)) != task && version == _navigateVersion && IsVisible)
-        {
-            ShowAddressError("読み込んでいます…");
-
-            // エラーと同じ色では表示しない
-            addressError.Foreground = addressBox.Foreground;
-        }
-        return await task;
-    }
-
-    /// <summary>
-    /// ドライブの増減がツリーに反映されたとき
-    /// </summary>
     private async void OnDrivesChanged(object? sender, DrivesChangedEventArgs e)
     {
-        if (_closing || _vm.CurrentFolder is not { Length: > 0 } folder)
-            return;
-
-        // 開いているフォルダのドライブに変化がなければ、そのままにする
-        var drive = PortableDevices.GetDevicePath(folder) ?? Path.GetPathRoot(folder);
-        if (!e.Removed.Contains(drive, StringComparer.OrdinalIgnoreCase))
-            return;
-
-        // メディアの入れ替えなどでドライブが残っている場合は、同じフォルダを開き直す
-        var version = ++_navigateVersion;
-        AddressTarget? target = null;
-        if (e.Drives.Contains(drive, StringComparer.OrdinalIgnoreCase))
-            target = await Task.Run(() => AddressResolver.ResolvePath(folder) ?? AddressResolver.ResolvePath(drive!));
-
-        // なくなった場合は、先頭のドライブに移る
-        target ??= e.Drives.Count > 0 ? new AddressTarget(e.Drives[0], null) : null;
-        if (version == _navigateVersion && IsVisible && target != null)
-            await OpenTargetAsync(target);
+        if (!_closing)
+            await _navigator.UpdateDrivesAsync(e);
     }
 
-    /// <summary>復元中のフォルダ。復元していないときは null</summary>
-    private (string Folder, int Version)? _restoring;
+    bool IFolderView.IsListEmpty => thumbnailList.Items.Count == 0;
 
-    /// <summary>
-    /// 前回終了時のフォルダを開き、ツリーではドライブの配下から選択する。ツリーの読み込みを待たずに、一覧を先に表示する。
-    /// </summary>
-    private async Task RestoreFolderAsync(string folder)
+    bool IFolderView.ShowFolder(AddressTarget target, bool focus)
     {
-        var version = ++_navigateVersion;
-        _restoring = (folder, version);
+        // 表示中のフォルダの場合も、後から追加されたファイルを表示する
+        if (thumbnailList.Folder == target.Folder)
+            thumbnailList.Reload();
+        else
+            thumbnailList.Folder = target.Folder;
+
+        if (target.FileName != null)
+            return thumbnailList.SelectItem(target.FileName);
+
+        if (focus)
+            thumbnailList.SelectFirstItem();
+        return true;
+    }
+
+    async Task<bool> IFolderView.SelectInTreeAsync(string path, bool isTreePath, Func<bool> isCurrent)
+    {
+        var find = isTreePath ? folderTree.FindItemFromTreePathAsync(path) : folderTree.FindItemFromFilePathAsync(path);
+
+        // 検索中は、前のフォルダが選択されたままにしない
+        if (!find.IsCompleted)
+            Select(null);
+
+        FolderTreeItemViewModel? item;
         try
         {
-            var target = await Task.Run(() => FindExistingFolder(folder));
-            if (version == _navigateVersion && IsVisible && target != null)
-                await OpenTargetAsync(target);
+            item = await find;
         }
-        finally
+        catch (OperationCanceledException)
         {
-            _restoring = null;
+            return false;
         }
 
-        // フォルダがなくなっている場合は、残っている階層を開く
-        static AddressTarget? FindExistingFolder(string folder)
+        if (!isCurrent())
+            return false;
+
+        Select(item);
+        return true;
+
+        void Select(FolderTreeItemViewModel? item)
         {
-            for (string? path = folder; !string.IsNullOrEmpty(path); path = Path.GetDirectoryName(path))
+            _selectingInTree = true;
+            try
             {
-                if (AddressResolver.ResolvePath(path) is { FileName: null } target)
-                    return target;
+                if (item != null)
+                    folderTree.SelectItem(item);
+                else
+                    folderTree.ClearSelection();
             }
-            return null;
+            finally
+            {
+                _selectingInTree = false;
+            }
         }
     }
+
+    void IFolderView.UpdateLocation()
+    {
+        ResetAddress();
+        UpdateNavigationButtons();
+    }
+
+    void IFolderView.ShowMessage(string message, bool isError)
+    {
+        ShowAddressError(message);
+
+        // エラーでない場合は、同じ色では表示しない
+        if (!isError)
+            addressError.Foreground = addressBox.Foreground;
+    }
+
+    async Task IFolderView.UpdateImageWindowAsync()
+    {
+        if (_imageWindow != null)
+            await _imageWindow.ShowImagesAsync(thumbnailList.Items, ImageViewState.Shared);
+    }
+
+    #endregion
 
     #region 新しいバージョンの確認
 
@@ -515,9 +444,9 @@ public partial class MainWindow : Window
             bufferSize != thumbnailList.MaxBufferSize ||
             maxImageBytes != RsImageFactory.MaxImageBytes)
         {
-            var index = _vm.ViewState.SelectedThumbnailIndex;
+            var index = ImageViewState.Shared.SelectedThumbnailIndex;
             thumbnailList.Reload();
-            _vm.ViewState.SelectedThumbnailIndex = index;
+            ImageViewState.Shared.SelectedThumbnailIndex = index;
         }
 
         if (_imageWindow is { } imageWindow)
@@ -551,13 +480,9 @@ public partial class MainWindow : Window
     /// </summary>
     private void ResetAddress()
     {
-        // 「ごみ箱」などの仮想フォルダのパス（::{GUID}）は表示しない
-        var folder = _vm.CurrentFolder ?? "";
-        addressBox.Text = IsVirtualFolder(folder) ? "" : folder;
+        addressBox.Text = _navigator.DisplayFolder;
         ShowAddressError(null);
     }
-
-    private static bool IsVirtualFolder(string folder) => folder.StartsWith("::");
 
     private void ShowAddressError(string? message)
     {
@@ -589,7 +514,7 @@ public partial class MainWindow : Window
         {
             case Key.Enter:
                 e.Handled = true;
-                await NavigateAsync(addressBox.Text);
+                await _navigator.OpenAddressAsync(addressBox.Text);
                 break;
 
             case Key.Escape:
@@ -606,246 +531,36 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>
-    /// 入力されたフォルダを開く。ファイルの場合は、そのフォルダを開いてファイルを選択する。
-    /// </summary>
-    /// <param name="address">フォルダまたはファイルのパス</param>
-    public async Task NavigateAsync(string? address)
-    {
-        if (string.IsNullOrWhiteSpace(address))
-            return;
-
-        await NavigateAsync(() => AddressResolver.Resolve(address));
-    }
-
-    /// <param name="resolve">開くフォルダを求める処理。見つからない場合は null を返す</param>
-    /// <param name="entry">「戻る」「進む」の場合は、移動先の履歴</param>
-    private async Task NavigateAsync(Func<AddressTarget?> resolve, FolderHistoryEntry? entry = null)
-    {
-        // 応答の遅いドライブやネットワークで画面が固まらないよう、存在確認は別スレッドで行う
-        var version = ++_navigateVersion;
-        var target = await ResolveAsync(resolve, version);
-        if (version != _navigateVersion || !IsVisible)
-            return;
-
-        if (target == null)
-        {
-            if (entry != null)
-            {
-                _history.Remove(entry);
-                UpdateNavigationButtons();
-            }
-            ShowAddressError("見つかりません");
-            return;
-        }
-
-        await OpenTargetAsync(target, entry);
-    }
-
-    /// <summary>
-    /// 一覧でフォルダが選ばれたとき
-    /// </summary>
-    private async void OnFolderInvoked(object? sender, FolderInvokedEventArgs e)
-    {
-        // PDF やスマートフォンの中は、読み込みに時間がかかることがあるため、別スレッドで読み込んでから開く
-        if (FileSourceFactory.IsDocument(e.FolderPath) || PortableDevices.IsPortablePath(e.FolderPath))
-        {
-            await NavigateAsync(() => AddressResolver.ResolvePath(e.FolderPath));
-            return;
-        }
-
-        // アドレス欄からの移動を待っている場合は、こちらを優先する
-        _navigateVersion++;
-        await OpenTargetAsync(new AddressTarget(e.FolderPath, null));
-    }
-
-    /// <param name="target">開くフォルダと選択するファイル</param>
-    /// <param name="entry">「戻る」「進む」の場合は、移動先の履歴</param>
-    private async Task OpenTargetAsync(AddressTarget target, FolderHistoryEntry? entry = null)
-    {
-        var version = _navigateVersion;
-        var previous = _vm.CurrentFolder;
-
-        // 仮想フォルダは、ツリーで見つけてから開く
-        if (entry?.TreePath is { } virtualPath &&
-            !await SelectInTreeAsync(folderTree.FindItemFromTreePathAsync(virtualPath), version))
-            return;
-
-        var selected = OpenFolder(target, previous);
-
-        if (entry != null)
-        {
-            _history.MoveTo(entry);
-            UpdateNavigationButtons();
-        }
-        else
-        {
-            RecordHistory();
-        }
-
-        // 同じフォルダを開き直した場合も、入力した文字列を実際のパスに揃える
-        ResetAddress();
-        if (!selected)
-            ShowAddressError("一覧に表示できないファイルです");
-        else if (thumbnailList.Items.Count == 0 && FileSourceFactory.IsDocument(target.Folder))
-            ShowAddressError(FileSourceFactory.IsPdf(target.Folder)
-                ? "開けない PDF です（破損しているか、パスワード付きなど）"
-                : "開けない画像です（破損しているなど）");
-        else
-            ShowDeviceLocked(target.Folder);
-
-        // ツリーの読み込みには時間がかかることがあるため、一覧を開いた後に選択を合わせる
-        var treeTask = entry?.TreePath == null
-            ? SelectInTreeAsync(folderTree.FindItemFromFilePathAsync(target.Folder), version)
-            : Task.CompletedTask;
-
-        if (_imageWindow != null)
-            await _imageWindow.ShowImagesAsync(thumbnailList.Items, _vm.ViewState);
-
-        await treeTask;
-    }
-
-    /// <summary>
-    /// ツリーで見つかったフォルダを選択する。ツリーにないフォルダ（ネットワーク共有など）の場合は、選択を外す。
-    /// </summary>
-    /// <param name="find">ツリーの検索</param>
-    /// <param name="version">検索を始めたときの <see cref="_navigateVersion"/></param>
-    /// <returns>待っている間に、別のフォルダが開かれた場合は false</returns>
-    private async Task<bool> SelectInTreeAsync(Task<FolderTreeItemViewModel?> find, int version)
-    {
-        // 検索中は、前のフォルダが選択されたままにしない
-        if (!find.IsCompleted)
-            Select(null);
-
-        FolderTreeItemViewModel? item;
-        try
-        {
-            item = await find;
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-
-        if (version != _navigateVersion || !IsVisible)
-            return false;
-
-        Select(item);
-        return true;
-
-        void Select(FolderTreeItemViewModel? item)
-        {
-            _navigating = true;
-            try
-            {
-                if (item != null)
-                    folderTree.SelectItem(item);
-                else
-                    folderTree.ClearSelection();
-            }
-            finally
-            {
-                _navigating = false;
-            }
-        }
-    }
-
-    /// <summary>
-    /// 一覧にフォルダを表示する
-    /// </summary>
-    /// <param name="target">開くフォルダと選択するファイル</param>
-    /// <param name="previous">移動前に開いていたフォルダ</param>
-    /// <returns>ファイルが指定されていて、一覧で選択できなかった場合は false</returns>
-    private bool OpenFolder(AddressTarget target, string? previous)
-    {
-        _navigating = true;
-        try
-        {
-            _vm.CurrentFolder = target.Folder;
-
-            // 開いていたフォルダの場合は、後から追加されたファイルも表示する
-            if (string.Equals(previous, _vm.CurrentFolder, StringComparison.OrdinalIgnoreCase))
-                thumbnailList.Reload();
-
-            if (target.FileName != null)
-                return thumbnailList.SelectItem(target.FileName);
-
-            thumbnailList.SelectFirstItem();
-            return true;
-        }
-        finally
-        {
-            _navigating = false;
-        }
-    }
-
     #endregion
 
     #region 履歴と移動ボタン
 
-    /// <summary>
-    /// 現在のフォルダを履歴に追加する
-    /// </summary>
-    private void RecordHistory()
-    {
-        if (_vm.CurrentFolder is { Length: > 0 } folder)
-        {
-            var treePath = IsVirtualFolder(folder) ? _vm.SelectedFolder?.TreePath : null;
-            _history.Visit(new FolderHistoryEntry(folder, treePath));
-        }
-
-        UpdateNavigationButtons();
-    }
-
     private void UpdateNavigationButtons()
     {
-        backButton.IsEnabled = _history.Previous != null;
-        forwardButton.IsEnabled = _history.Next != null;
-        upButton.IsEnabled = GetParentFolder() != null;
-        clearHistoryButton.IsEnabled =
-            _history.Recent.Count > 0 || _history.Previous != null || _history.Next != null;
+        var history = _navigator.History;
+        backButton.IsEnabled = history.Previous != null;
+        forwardButton.IsEnabled = history.Next != null;
+        upButton.IsEnabled = _navigator.ParentFolder != null;
+        clearHistoryButton.IsEnabled = history.Recent.Count > 0 || history.Previous != null || history.Next != null;
     }
 
-    /// <returns>一つ上のフォルダ。ドライブのルートや仮想フォルダの場合は null</returns>
-    private string? GetParentFolder()
-    {
-        var folder = _vm.CurrentFolder;
-        if (string.IsNullOrEmpty(folder) || IsVirtualFolder(folder))
-            return null;
+    private async void OnBackClick(object? sender, RoutedEventArgs e)
+        => await _navigator.MoveInHistoryAsync(_navigator.History.Previous);
 
-        if (PortableDevices.IsPortablePath(folder))
-            return PortableDevices.GetParent(folder);
-
-        return Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder));
-    }
-
-    private async void OnBackClick(object? sender, RoutedEventArgs e) => await MoveInHistoryAsync(_history.Previous);
-
-    private async void OnForwardClick(object? sender, RoutedEventArgs e) => await MoveInHistoryAsync(_history.Next);
-
-    private async Task MoveInHistoryAsync(FolderHistoryEntry? entry)
-    {
-        if (entry == null)
-            return;
-
-        await NavigateAsync(
-            () => entry.TreePath != null
-                ? new AddressTarget(entry.Folder, null)
-                : AddressResolver.ResolvePath(entry.Folder),
-            entry);
-    }
+    private async void OnForwardClick(object? sender, RoutedEventArgs e)
+        => await _navigator.MoveInHistoryAsync(_navigator.History.Next);
 
     private async void OnUpClick(object? sender, RoutedEventArgs e)
     {
-        if (GetParentFolder() is { } parent)
-            await NavigateAsync(() => AddressResolver.ResolvePath(parent));
+        if (_navigator.ParentFolder is { } parent)
+            await _navigator.OpenPathAsync(parent);
     }
 
     private void OnHistoryClick(object? sender, RoutedEventArgs e) => OpenHistory();
 
     private void OpenHistory()
     {
-        if (_history.Recent.Count == 0)
+        if (_navigator.History.Recent.Count == 0)
             return;
 
         historyPopup.IsOpen = true;
@@ -882,7 +597,7 @@ public partial class MainWindow : Window
     private async Task OpenFromHistoryAsync(string folder)
     {
         historyPopup.IsOpen = false;
-        await NavigateAsync(() => AddressResolver.ResolvePath(folder));
+        await _navigator.OpenPathAsync(folder);
     }
 
     private async void OnClearHistoryClick(object? sender, RoutedEventArgs e)
@@ -891,7 +606,7 @@ public partial class MainWindow : Window
         if (result != DialogResult.OK)
             return;
 
-        _history.Clear();
+        _navigator.History.Clear();
         UpdateNavigationButtons();
 
         // 終了時の保存を待たずに、設定ファイルからも削除する

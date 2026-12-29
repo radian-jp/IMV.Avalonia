@@ -6,6 +6,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 ## 構成
 
 - `src/IMV.Avalonia`: アプリ本体（出力は `IMV.exe`）
+  - フォルダを開く処理は、ツリー、一覧、アドレス欄、履歴のどこからでも `State/FolderNavigator.cs` を通す。`MainWindow` で直接開かない
 - `src/RadianTools.UI.Avalonia`: 共通ライブラリ。LibVLC には依存させない（動画の再生は、アプリが `IMediaPlaybackFactory` を実装して `MediaViewerControl` に渡す）
   - `Interop/CppTypes.cs` は Cpp2CS の出力なので、手で直さない。Win32 や COM の定義を加えるときは、
     `Interop/CppTypes.config.json` に加えて `update_cpptypes.bat --no-pause` を実行し、差分を確認する
@@ -95,5 +96,4 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 ## 既知の問題
 
 - 描画が終わらないように作られた PDF は、描画を途中で止められず、アプリの終了まで CPU を使い続ける（hayro に中断の機能がない）
-- 数百 MB の PDF をフォルダツリーから選ぶと、読み込みの間、画面が止まることがある（一覧とアドレス欄からは別スレッドで読み込む）
 - 動画の音量を IMV で変えても、Windows の「設定」の音量ミキサーの表示が変わらないことがある（ミキサーを一度操作した後。Windows 側の動作で、実際の音量は変わる）
