@@ -81,20 +81,28 @@ dotnet publish src/IMV.Avalonia/IMV.Avalonia.csproj -c Release -r win-x64 -o pub
 
 バージョンのタグをプッシュすると、GitHub Actions（[release.yml](.github/workflows/release.yml)）が上の手順で発行し、`IMV_バージョン.zip` を添付したリリースの下書きを作ります。
 
-1. `src/IMV.Avalonia/IMV.Avalonia.csproj` の `Version` を上げます。
-2. [CHANGELOG.md](CHANGELOG.md) の「未リリース」を、`## 0.0.6 (2027-01-31)` のように、バージョンと日付に書き換えます。この部分がリリースの説明になります。
-3. `docs` のマニュアルに、前のバージョンからの変更をまとめて反映します。「未リリース」だった内容と、前のタグからの差分（`git diff 0.0.5 -- src` など）を見て、説明と画面の画像を直します。
-4. 自動テストを実行し、[手動テストの一覧](tests/MANUAL_TESTS.md)のうち変更に関係する項目を確認します。発行した exe の動作とマニュアルの表示を確認して、コミットします。
-5. バージョンと同じ名前のタグを付け、コミットと一緒にプッシュします。TortoiseGit では、プッシュ画面で「タグを含める」にチェックを入れます。
+1. 使用しているライブラリに、既知の脆弱性がないかを確認します。
+
+   ```powershell
+   dotnet list src/IMV.Avalonia package --vulnerable --include-transitive
+   cargo audit --file external/rsimage/Cargo.lock
+   ```
+
+   `cargo audit` は、`cargo install cargo-audit --locked` で入れておきます。見つかった場合は、IMV で使っている部分に影響するかを調べ、影響するものは更新してからリリースします。影響しないと判断済みのものは、[DECISIONS.md](DECISIONS.md) にあります。LibVLC と dav1d は対象に含まれないため、公式サイトで更新の情報を確認します。
+2. `src/IMV.Avalonia/IMV.Avalonia.csproj` の `Version` を上げます。
+3. [CHANGELOG.md](CHANGELOG.md) の「未リリース」を、`## 0.0.6 (2027-01-31)` のように、バージョンと日付に書き換えます。この部分がリリースの説明になります。
+4. `docs` のマニュアルに、前のバージョンからの変更をまとめて反映します。「未リリース」だった内容と、前のタグからの差分（`git diff 0.0.5 -- src` など）を見て、説明と画面の画像を直します。
+5. 自動テストを実行し、[手動テストの一覧](tests/MANUAL_TESTS.md)のうち変更に関係する項目を確認します。発行した exe の動作とマニュアルの表示を確認して、コミットします。
+6. バージョンと同じ名前のタグを付け、コミットと一緒にプッシュします。TortoiseGit では、プッシュ画面で「タグを含める」にチェックを入れます。
 
    ```powershell
    git tag 0.0.6
    git push origin main 0.0.6
    ```
 
-6. GitHub の [Actions](https://github.com/radian-jp/IMV.Avalonia/actions) で完了を確認します。
-7. [Releases](https://github.com/radian-jp/IMV.Avalonia/releases) にできた下書きの説明と zip を確認し、公開します。
-8. Actions の画面で「マニュアルの公開」を選び、「Run workflow」で実行します。`docs` の内容が [Web マニュアル](https://radian-jp.github.io/IMV.Avalonia/)に反映されます。
+7. GitHub の [Actions](https://github.com/radian-jp/IMV.Avalonia/actions) で完了を確認します。
+8. [Releases](https://github.com/radian-jp/IMV.Avalonia/releases) にできた下書きの説明と zip を確認し、公開します。
+9. Actions の画面で「マニュアルの公開」を選び、「Run workflow」で実行します。`docs` の内容が [Web マニュアル](https://radian-jp.github.io/IMV.Avalonia/)に反映されます。
 
 タグと `Version` が違う場合や、`CHANGELOG.md` にそのバージョンの内容がない場合は、途中で止まります。
 
