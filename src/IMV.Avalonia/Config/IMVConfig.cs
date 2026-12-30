@@ -4,16 +4,6 @@ using IMV.Views;
 using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
 
-/// <summary>アプリの終了時に、キャッシュへの登録が終わっていないサムネイルの扱い</summary>
-public enum ThumbnailCacheExitMode
-{
-    /// <summary>登録が終わるまで待つ</summary>
-    Wait,
-
-    /// <summary>破棄してすぐに終了する</summary>
-    Discard
-}
-
 public class IMVConfig
 {
     public static JsonConfigSerializer<IMVConfig> Shared = new(IMVConfigJsonContext.ConfigTypeInfo);
@@ -76,7 +66,6 @@ public class IMVConfig
     // サムネイルのキャッシュ設定
     /// <summary>保存先のフォルダは環境変数も可。空の場合は <see cref="DefaultThumbnailCacheFolder"/></summary>
     public ThumbnailCacheInfo ThumbnailCacheInfo { get; set; } = new ThumbnailCacheInfo();
-    public ThumbnailCacheExitMode ThumbnailCacheOnExit { get; set; } = ThumbnailCacheExitMode.Wait;
 
     /// <summary>既定の保存先。ドキュメントは OneDrive で同期されることがあるため、LocalAppData にする</summary>
     public static string DefaultThumbnailCacheFolder => Path.Combine(

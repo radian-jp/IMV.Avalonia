@@ -45,11 +45,10 @@ public class ConfigTests : TestBase
         {
             Enabled = false, Folder = @"D:\cache", RetentionDays = 7, MaxSizeMB = 100, Quality = 70, SkipThresholdMs = 0
         }, config.ThumbnailCacheInfo);
-        Assert.AreEqual(ThumbnailCacheExitMode.Discard, config.ThumbnailCacheOnExit);
         Assert.IsNull(config.ImageWindowInfo.Left);
         Assert.AreEqual(ImageWindowPageMode.DoubleRL, config.ImageWindowPageMode);
 
-        // 後から追加した項目は、既定値になる
+        // 後から追加した項目は、既定値になる。なくした項目（SelectedTreePath、ThumbnailCacheOnExit）は読み飛ばす
         Assert.IsEmpty(config.AddressHistory);
         Assert.AreEqual(0, config.ThumbnailLoadThreads);
         Assert.AreEqual(("", 14, 120, 2), (config.FontFamily, config.FontSize, config.ThumbnailSize, config.ThumbnailNameLines));

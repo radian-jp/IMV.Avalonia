@@ -198,6 +198,10 @@ public partial class ThumbnailListView : UserControl, IDisposable
     {
         ThumbnailFactory?.CompleteAsync();
         ThumbnailFactory = null;
+
+        foreach (var item in _entries)
+            item.IsCacheChecked = false;
+        RestartLoading();
     }
 
     private ThumbnailFactory? GetThumbnailFactory()
@@ -725,7 +729,8 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// フォルダのサムネイルに使う画像を取得します。
     /// 直下にない場合は、浅い階層から順に <see cref="MaxSearchDepth"/> 階層まで探します。
     /// </summary>
-    private IFileEntry? FindFirstImage(string folder, CancellationToken token)
+    /// <param name="skipOnlineOnly">オンラインにだけあるファイルを除くかどうか</param>
+    private IFileEntry? FindFirstImage(string folder, CancellationToken token, bool skipOnlineOnly = false)
     {
         // 機器の中では、フォルダを調べている間、写真の読み込みが待たされるため、探さない
         if (PortableDevices.IsPortablePath(folder))
@@ -740,6 +745,9 @@ public partial class ThumbnailListView : UserControl, IDisposable
             {
                 token.ThrowIfCancellationRequested();
 
+                if (skipOnlineOnly && OnlineOnlyFile.Check(path))
+                    continue;
+
                 if (TryRead(path, FindImageDirectlyUnder) is { } image)
                     return image;
             }
@@ -751,6 +759,9 @@ public partial class ThumbnailListView : UserControl, IDisposable
             foreach (var path in folders)
             {
                 token.ThrowIfCancellationRequested();
+
+                if (skipOnlineOnly && OnlineOnlyFile.Check(path))
+                    continue;
 
                 if (TryRead(path, x => x.EnumerateFolders().ToArray()) is { } found)
                     children.AddRange(found.OrderBy(x => Path.GetFileName(x), NaturalStringComparer.Shared));
@@ -835,7 +846,13 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
         // 各アイテムに対してサムネイルロードタスクを生成し、並列実行
         var tasks = targets.Select(item => LoadThumbnailAsync(item, size, cache, linkedToken));
+        var fillTargets = cache != null ? GetFillTargets(startIndex, endIndex) : [];
+        var ssdOnlyFolder = CacheInfo?.FillMode == ThumbnailFillMode.SsdOnly ? Folder : null;
+        var fillThreads = Math.Max(1, LoadThreads / 4);
         await Task.WhenAll(tasks).ConfigureAwait(false);
+
+        if (cache != null)
+            StartFilling(fillTargets, ssdOnlyFolder, size, cache, fillThreads, linkedToken);
     }
 
     /// <summary>

@@ -78,16 +78,16 @@ public class WindowConfigsTests : TestBase
         {
             FontSize = 20, ThumbnailSize = 200, ThumbnailNameLines = 0, CheckUpdateOnStartup = true, MaxHistory = 5,
             MaxImageMB = 2048, ThumbnailLoadThreads = 1, MaxThumbnailSearchDepth = 7, MaxThumbnailBufferMB = 0,
-            ThumbnailCacheOnExit = ThumbnailCacheExitMode.Discard, ImageWindowPageMode = ImageWindowPageMode.DoubleLR, ImagePrefetchMB = 0,
+            ImageWindowPageMode = ImageWindowPageMode.DoubleLR, ImagePrefetchMB = 0,
             ThumbnailCacheInfo = new ThumbnailCacheInfo
             {
-                Enabled = false, Folder = @"D:\cache", RetentionDays = 0, MaxSizeMB = 100, Quality = 70, SkipThresholdMs = 9
+                Enabled = false, FillMode = ThumbnailFillMode.All, Folder = @"D:\cache", RetentionDays = 0, MaxSizeMB = 100, Quality = 70, SkipThresholdMs = 9
             }
         };
         var window = new WindowConfigs(config);
 
         Assert.AreEqual(20, window.fontSize.Value);
-        Assert.AreEqual((2, 1, 1), (window.pageMode.SelectedIndex, window.checkUpdate.SelectedIndex, window.exitMode.SelectedIndex));
+        Assert.AreEqual((2, 1, 2), (window.pageMode.SelectedIndex, window.checkUpdate.SelectedIndex, window.fillMode.SelectedIndex));
         Assert.AreEqual((false, @"D:\cache"), (window.cacheEnabled.IsChecked, window.cacheFolder.Text));
         Assert.IsEmpty(GetChanges(config, window.GetConfig(config)));
         return Task.CompletedTask;

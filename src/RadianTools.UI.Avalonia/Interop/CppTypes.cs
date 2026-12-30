@@ -24,7 +24,11 @@ public class Constants
     public const uint DBT_DEVTYP_PORT = 0x00000003U;
     public const uint DBT_DEVTYP_VOLUME = 0x00000002U;
     public const int DIB_RGB_COLORS = 0;
+    public const uint FILE_SHARE_DELETE = 0x00000004U;
+    public const uint FILE_SHARE_READ = 0x00000001U;
+    public const uint FILE_SHARE_WRITE = 0x00000002U;
     public const int MAX_PATH = 260;
+    public const int OPEN_EXISTING = 3;
     public const uint SFGAO_BROWSABLE = 0x08000000U;
     public const uint SFGAO_CANDELETE = 0x00000020U;
     public const uint SFGAO_CANMONIKER = 0x00400000U;
@@ -219,6 +223,58 @@ public enum SIGDN : uint
     SIGDN_PARENTRELATIVEFORADDRESSBAR = 0x8007C001,
     SIGDN_PARENTRELATIVE = 0x80080001,
     SIGDN_PARENTRELATIVEFORUI = 0x80094001,
+}
+
+public enum STORAGE_PROPERTY_ID : uint
+{
+    StorageDeviceProperty = 0x00000000,
+    StorageAdapterProperty = 0x00000001,
+    StorageDeviceIdProperty = 0x00000002,
+    StorageDeviceUniqueIdProperty = 0x00000003,
+    StorageDeviceWriteCacheProperty = 0x00000004,
+    StorageMiniportProperty = 0x00000005,
+    StorageAccessAlignmentProperty = 0x00000006,
+    StorageDeviceSeekPenaltyProperty = 0x00000007,
+    StorageDeviceTrimProperty = 0x00000008,
+    StorageDeviceWriteAggregationProperty = 0x00000009,
+    StorageDeviceDeviceTelemetryProperty = 0x0000000A,
+    StorageDeviceLBProvisioningProperty = 0x0000000B,
+    StorageDevicePowerProperty = 0x0000000C,
+    StorageDeviceCopyOffloadProperty = 0x0000000D,
+    StorageDeviceResiliencyProperty = 0x0000000E,
+    StorageDeviceMediumProductType = 0x0000000F,
+    StorageAdapterRpmbProperty = 0x00000010,
+    StorageAdapterCryptoProperty = 0x00000011,
+    StorageDeviceIoCapabilityProperty = 0x00000030,
+    StorageAdapterProtocolSpecificProperty = 0x00000031,
+    StorageDeviceProtocolSpecificProperty = 0x00000032,
+    StorageAdapterTemperatureProperty = 0x00000033,
+    StorageDeviceTemperatureProperty = 0x00000034,
+    StorageAdapterPhysicalTopologyProperty = 0x00000035,
+    StorageDevicePhysicalTopologyProperty = 0x00000036,
+    StorageDeviceAttributesProperty = 0x00000037,
+    StorageDeviceManagementStatus = 0x00000038,
+    StorageAdapterSerialNumberProperty = 0x00000039,
+    StorageDeviceLocationProperty = 0x0000003A,
+    StorageDeviceNumaProperty = 0x0000003B,
+    StorageDeviceZonedDeviceProperty = 0x0000003C,
+    StorageDeviceUnsafeShutdownCount = 0x0000003D,
+    StorageDeviceEnduranceProperty = 0x0000003E,
+    StorageDeviceLedStateProperty = 0x0000003F,
+    StorageDeviceSelfEncryptionProperty = 0x00000040,
+    StorageFruIdProperty = 0x00000041,
+    StorageStackProperty = 0x00000042,
+    StorageAdapterProtocolSpecificPropertyEx = 0x00000043,
+    StorageDeviceProtocolSpecificPropertyEx = 0x00000044,
+    StorageHwCryptoProperty = 0x00000045,
+}
+
+public enum STORAGE_QUERY_TYPE : uint
+{
+    PropertyStandardQuery = 0x00000000,
+    PropertyExistsQuery = 0x00000001,
+    PropertyMaskQuery = 0x00000002,
+    PropertyQueryMaxDefined = 0x00000003,
 }
 
 // --- Guids ---
@@ -556,6 +612,21 @@ public static class PropertyKeys
 }
 
 // --- DllImport ---
+public static partial class Kernel32
+{
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial BOOL CloseHandle(void* hObject);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial void* CreateFileW(char* lpFileName, uint dwDesiredAccess, uint dwShareMode, SECURITY_ATTRIBUTES* lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, void* hTemplateFile);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial BOOL DeviceIoControl(void* hDevice, uint dwIoControlCode, void* lpInBuffer, uint nInBufferSize, void* lpOutBuffer, uint nOutBufferSize, uint* lpBytesReturned, OVERLAPPED* lpOverlapped);
+}
+
 public static partial class Shell32
 {
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
@@ -1732,6 +1803,14 @@ public struct DEV_BROADCAST_DEVICEINTERFACE_W
 }
 
 [StructLayout(LayoutKind.Sequential)]
+public struct DEVICE_SEEK_PENALTY_DESCRIPTOR
+{
+    public uint Version;
+    public uint Size;
+    public byte IncursSeekPenalty;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 public struct FILETIME
 {
     public uint dwLowDateTime;
@@ -1828,6 +1907,17 @@ public struct KNOWNFOLDER_DEFINITION
     public Guid ftidType;
 }
 
+[StructLayout(LayoutKind.Explicit)]
+public struct OVERLAPPED
+{
+    [FieldOffset(0)] public ulong Internal;
+    [FieldOffset(8)] public ulong InternalHigh;
+    [FieldOffset(16)] public uint Offset;
+    [FieldOffset(20)] public uint OffsetHigh;
+    [FieldOffset(16)] public unsafe void* Pointer;
+    [FieldOffset(24)] public unsafe void* hEvent;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 public struct POINT
 {
@@ -1858,6 +1948,14 @@ public struct RGBQUAD
     public byte rgbGreen;
     public byte rgbRed;
     public byte rgbReserved;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct SECURITY_ATTRIBUTES
+{
+    public uint nLength;
+    public unsafe void* lpSecurityDescriptor;
+    public BOOL bInheritHandle;
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -1910,6 +2008,14 @@ public struct STATSTG
     public Guid clsid;
     public uint grfStateBits;
     public uint reserved;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct STORAGE_PROPERTY_QUERY
+{
+    public STORAGE_PROPERTY_ID PropertyId;
+    public STORAGE_QUERY_TYPE QueryType;
+    public byte AdditionalParameters;
 }
 
 [StructLayout(LayoutKind.Explicit, CharSet = CharSet.Unicode)]

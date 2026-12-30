@@ -122,6 +122,77 @@ public class ThumbnailListTests : TestBase
         window.Close();
     });
 
+    private ThumbnailCacheInfo CacheInfo => new() { Folder = Path.Combine(Folder, "cache"), SkipThresholdMs = 0, FillMode = ThumbnailFillMode.All };
+
+    [TestMethod]
+    public Task 見えている範囲の後に残りのキャッシュを作る() => RunOnUI(async () =>
+    {
+        var folder = CreateImages("a", 200);
+        File.SetAttributes(Path.Combine(folder, "150.img"), FileAttributes.Offline);
+        var (window, list) = Show(null);
+        list.CacheInfo = CacheInfo;
+        list.Folder = folder;
+        await WaitAsync(() => _factory.DistinctNames.Length == 199);
+        await Task.Delay(200);
+
+        CollectionAssert.AreEqual(
+            Enumerable.Range(0, 200).Where(i => i != 150).Select(i => $"{i:000}.img").ToArray(), _factory.DistinctNames,
+            "オンラインにだけあるファイルは読み込まない");
+        Assert.IsNull(list.Items[199].Thumbnail, "メモリには残さない");
+        await list.ThumbnailFactory!.CompleteAsync();
+        window.Close();
+
+        // 開き直したときは、キャッシュを使う
+        _factory.Requests.Clear();
+        (window, list) = Show(null);
+        list.CacheInfo = CacheInfo;
+        list.Folder = folder;
+        await WaitAsync(() => list.Items[0].Thumbnail != null);
+        await Task.Delay(500);
+        Assert.IsEmpty(_factory.Requests);
+        list.Dispose();
+        await list.ThumbnailFactory!.CompleteAsync();
+        window.Close();
+    });
+
+    [TestMethod]
+    [DataRow(ThumbnailFillMode.All, false, true)]
+    [DataRow(ThumbnailFillMode.SsdOnly, true, true)]
+    [DataRow(ThumbnailFillMode.SsdOnly, false, false)]
+    [DataRow(ThumbnailFillMode.None, true, false)]
+    public Task 残りのキャッシュより見えている範囲を優先する(ThumbnailFillMode mode, bool isSsd, bool fill) => RunOnUI(async () =>
+    {
+        var (window, list) = Show(null);
+        list.IsSsd = _ => isSsd;
+        list.CacheInfo = CacheInfo with { FillMode = mode };
+        list.Folder = CreateImages("a", 500);
+        await WaitAsync(() => list.GetVisibleIndices().Item2 > 0 && list.Items[list.GetVisibleIndices().Item2].Thumbnail != null);
+        _factory.Gate = new TaskCompletionSource();
+        await Task.Delay(200);
+        var count = _factory.Requests.Count;
+
+        ScrollerOf(list).Offset = new Vector(0, 5000);
+        await Task.Delay(300);
+        _factory.Gate.SetResult();
+        var (first, last) = list.GetVisibleIndices();
+        await WaitAsync(() => list.Items[last].Thumbnail != null);
+        var next = _factory.Names[count..].Distinct().Take(last - first + 1).ToArray();
+        Assert.IsTrue(next.All(x => int.Parse(x[..3]) >= first && int.Parse(x[..3]) <= last), string.Join(",", next));
+
+        if (fill)
+        {
+            await WaitAsync(() => _factory.DistinctNames.Length == 500);
+        }
+        else
+        {
+            await Task.Delay(300);
+            Assert.IsLessThan(300, _factory.DistinctNames.Length);
+        }
+        list.Dispose();
+        await list.ThumbnailFactory!.CompleteAsync();
+        window.Close();
+    });
+
     [TestMethod]
     public Task フォルダを切り替えると前のフォルダの読み込みをやめる() => RunOnUI(async () =>
     {

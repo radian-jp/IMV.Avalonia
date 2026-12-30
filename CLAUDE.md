@@ -56,7 +56,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
   項目の説明は `IMVConfig` と `ThumbnailCacheInfo` のコメントを参照
   項目を増やすときは、`IMVConfig` と `WindowConfigs.axaml` に加える。設定画面に出さない項目は、`IMVConfig.CopyStateFrom` に加える
   読み取れない場合は `IMV.config.json.broken` に移し、初期設定で起動する。保存は、別のファイルに書いてから置き換える
-- キャッシュ: SQLite（WAL のため、使用中は `-wal` と `-shm` もできる）。画像は WebP で保存する。
+- キャッシュ: 見えている範囲の後に、開いているフォルダの残りも裏で作る（`ThumbnailListView.Cache.cs`。初期設定では、`DriveSpeed` で SSD と確かめられた場合だけ）。SQLite（WAL のため、使用中は `-wal` と `-shm` もできる）。画像は WebP で保存する。
   テーブルの構造を変えるときは `ThumbnailFactory` の `SchemaVersion` を上げる。古いキャッシュは破棄され、作り直される
 - 一時展開: アプリの終了時に削除する
 - エラーの記録: `Info` 以上を書き込む。1MB を超えたら `IMV.old.log` に移すため、2ファイルより増えない

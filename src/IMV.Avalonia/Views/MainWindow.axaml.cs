@@ -111,10 +111,10 @@ public partial class MainWindow : Window, IFolderView
         {
             _closing = true;
             StopSearch();
-            SaveAndRelease(out var exitMode);
+            SaveAndRelease();
 
             // Windows の終了時は、待つとシャットダウンを妨げるため破棄する
-            if (exitMode == ThumbnailCacheExitMode.Discard || e.CloseReason == WindowCloseReason.OSShutdown)
+            if (e.CloseReason == WindowCloseReason.OSShutdown)
                 thumbnailList.ThumbnailFactory?.Discard();
             else if (thumbnailList.ThumbnailFactory is { PendingCount: > 0 } factory)
                 _ = WaitThumbnailsAndCloseAsync(factory);
@@ -216,7 +216,7 @@ public partial class MainWindow : Window, IFolderView
     /// <summary>
     /// 設定を保存し、読み込みなどの処理を終了する。
     /// </summary>
-    private void SaveAndRelease(out ThumbnailCacheExitMode exitMode)
+    private void SaveAndRelease()
     {
         _imageWindow?.Close();
 
@@ -229,7 +229,6 @@ public partial class MainWindow : Window, IFolderView
         config.ThumbnailSortDescending = thumbnailList.SortDescending;
         config.AddressHistory = [.. _navigator.History.Recent];
         IMVConfig.Shared.Save(config);
-        exitMode = config.ThumbnailCacheOnExit;
 
         // ユーザーコントロール開放
         folderTree.Dispose();

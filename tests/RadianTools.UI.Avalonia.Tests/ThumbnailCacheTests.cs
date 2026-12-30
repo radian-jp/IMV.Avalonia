@@ -70,6 +70,37 @@ public class ThumbnailCacheTests : TestBase
     }
 
     [TestMethod]
+    public async Task 登録済みかどうかを調べる()
+    {
+        await AddAsync(Info, _slow, Key("slow"));
+        await AddAsync(Info, TimeSpan.Zero, Key("fast"));
+
+        var factory = new ThumbnailFactory(Info);
+        Assert.IsTrue(await factory.ContainsAsync(Key("slow"), CancellationToken.None));
+        Assert.IsTrue(await factory.ContainsAsync(Key("fast"), CancellationToken.None), "記録だけの場合");
+        Assert.IsFalse(await factory.ContainsAsync(Key("slow", time: 2), CancellationToken.None));
+        Assert.IsFalse(factory.IsClosed);
+        await factory.CompleteAsync();
+        Assert.IsTrue(factory.IsClosed);
+    }
+
+    [TestMethod]
+    public async Task 破棄を頼んだ画像は書き込んだ後に破棄し取り出された場合は残す()
+    {
+        var factory = new ThumbnailFactory(Info);
+        var (unused, taken) = (CreateBitmap(), CreateBitmap());
+        factory.Add(Key("taken"), taken, _slow, isSkipped: false, dispose: true);
+        var cached = await factory.GetAsync(Key("taken"), CancellationToken.None);
+        factory.Add(Key("unused"), unused, _slow, isSkipped: false, dispose: true);
+        await factory.CompleteAsync();
+
+        // 先に書き込みが終わった場合は、保存されたものから読むため、別の画像になる
+        Assert.AreEqual(new Avalonia.PixelSize(16, 12), cached.Bitmap!.PixelSize);
+        Assert.ThrowsExactly<ObjectDisposedException>(() => unused.CreateScaledBitmap(new Avalonia.PixelSize(4, 4)));
+        Assert.IsNotNull((await GetAsync(Info, Key("unused"))).Bitmap);
+    }
+
+    [TestMethod]
     public async Task 保存期間を過ぎたものを削除する()
     {
         await AddAsync(Info, _slow, Key("old"), Key("new"));

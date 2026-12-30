@@ -47,6 +47,38 @@ public sealed class ThumbnailFactory
     /// <param name="Bitmap">保存する画像。<see cref="EntryKind.Image"/> 以外の場合は null</param>
     private sealed record Entry(ThumbnailKey Key, EntryKind Kind, Bitmap? Bitmap = null);
 
+    /// <summary>書き込みを待っている画像</summary>
+    /// <param name="bitmap">画像</param>
+    /// <param name="dispose">書き込んだ後に破棄するかどうか。その前に取り出された場合は破棄しない</param>
+    private sealed class PendingImage(Bitmap bitmap, bool dispose)
+    {
+        private readonly Lock _lock = new();
+        private bool _dispose = dispose;
+        private bool _disposed;
+
+        /// <returns>破棄済みの場合は null</returns>
+        public Bitmap? Take()
+        {
+            lock (_lock)
+            {
+                _dispose = false;
+                return _disposed ? null : bitmap;
+            }
+        }
+
+        public void Release()
+        {
+            lock (_lock)
+            {
+                if (!_dispose)
+                    return;
+
+                _disposed = true;
+                bitmap.Dispose();
+            }
+        }
+    }
+
     private readonly ThumbnailCacheInfo _info;
     private readonly long _maxSize;
     private readonly string _connectionString;
@@ -54,13 +86,16 @@ public sealed class ThumbnailFactory
     /// <summary>読み取り用。削除された後に、空のファイルを作り直さないようにする</summary>
     private readonly string _readConnectionString;
     private readonly Channel<Entry> _queue = Channel.CreateUnbounded<Entry>(new() { SingleReader = true });
-    private readonly ConcurrentDictionary<ThumbnailKey, Bitmap> _pending = new();
+    private readonly ConcurrentDictionary<ThumbnailKey, PendingImage> _pending = new();
     private readonly CancellationTokenSource _discardCts = new();
     private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task _worker;
 
     /// <summary>登録が終わっていないサムネイルの数</summary>
     public int PendingCount => _pending.Count;
+
+    /// <summary>終了したか、保存先を使えないため、登録できないかどうか</summary>
+    public bool IsClosed => _worker.IsCompleted;
 
     static ThumbnailFactory() => SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
 
@@ -81,8 +116,8 @@ public sealed class ThumbnailFactory
     /// <returns>保存されていないか、元のファイルが更新されている場合、Bitmap は null</returns>
     public async Task<CachedThumbnail> GetAsync(ThumbnailKey key, CancellationToken token)
     {
-        if (_pending.TryGetValue(key, out var pending))
-            return new CachedThumbnail(pending, false);
+        if (_pending.TryGetValue(key, out var pending) && pending.Take() is { } bitmap)
+            return new CachedThumbnail(bitmap, false);
 
         if (!await _ready.Task.WaitAsync(token).ConfigureAwait(false))
             return default;
@@ -91,24 +126,56 @@ public sealed class ThumbnailFactory
     }
 
     /// <summary>
+    /// 登録されているかどうかを、画像を取り出さずに調べる。保存が不要なことだけが記録されている場合も含む。
+    /// </summary>
+    public async Task<bool> ContainsAsync(ThumbnailKey key, CancellationToken token)
+    {
+        if (_pending.ContainsKey(key))
+            return true;
+
+        if (!await _ready.Task.WaitAsync(token).ConfigureAwait(false))
+            return false;
+
+        try
+        {
+            using var connection = new SqliteConnection(_readConnectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT 1 {FromKey}";
+            AddKey(command, key);
+            return command.ExecuteScalar() != null;
+        }
+        catch (SqliteException ex)
+        {
+            Logger.Shared.Debug(ex.ToString());
+            return false;
+        }
+    }
+
+    /// <summary>
     /// サムネイルを登録する。書き込みはバックグラウンドで行う。
     /// すぐに作成できた場合は、画像を保存せずに、保存が不要なことだけを記録する。
     /// </summary>
     /// <param name="creationTime">元の画像の読み込みと、サムネイルの作成にかかった時間</param>
     /// <param name="isSkipped">保存が不要なことを記録済みかどうか（<see cref="GetAsync"/> の結果）</param>
-    public void Add(ThumbnailKey key, Bitmap bitmap, TimeSpan creationTime, bool isSkipped)
+    /// <param name="dispose">表示には使わないため、書き込んだ後に画像を破棄するかどうか</param>
+    public void Add(ThumbnailKey key, Bitmap bitmap, TimeSpan creationTime, bool isSkipped, bool dispose = false)
     {
+        var pending = new PendingImage(bitmap, dispose);
         // 記録した後に、読み込みが遅くなった場合（OS のファイルキャッシュから消えた場合など）は、画像を保存する
         var skip = creationTime.TotalMilliseconds < _info.SkipThresholdMs;
-        if (skip && isSkipped)
+        if ((skip && isSkipped) || !_pending.TryAdd(key, pending))
+        {
+            pending.Release();
             return;
-
-        if (!_pending.TryAdd(key, bitmap))
-            return;
+        }
 
         // 終了処理が始まった後は登録しない
         if (!_queue.Writer.TryWrite(skip ? new Entry(key, EntryKind.Skipped) : new Entry(key, EntryKind.Image, bitmap)))
+        {
             _pending.TryRemove(key, out _);
+            pending.Release();
+        }
     }
 
     /// <summary>
@@ -190,6 +257,13 @@ public sealed class ThumbnailFactory
     private static IEnumerable<string> GetFiles(string folder)
         => new[] { "", "-wal", "-shm" }.Select(x => Path.Combine(folder, FileName + x));
 
+    /// <summary>キーに一致する行を選ぶ条件。値は <see cref="AddKey"/> で加える</summary>
+    private const string FromKey = """
+        FROM Thumbnails
+        WHERE Path = $path AND Width = $width AND Height = $height
+            AND LastWriteTime = $time AND Length = $length
+        """;
+
     private CachedThumbnail Read(ThumbnailKey key)
     {
         try
@@ -198,11 +272,7 @@ public sealed class ThumbnailFactory
             connection.Open();
 
             using var command = connection.CreateCommand();
-            command.CommandText = """
-                SELECT Image, LastAccess FROM Thumbnails
-                WHERE Path = $path AND Width = $width AND Height = $height
-                    AND LastWriteTime = $time AND Length = $length
-                """;
+            command.CommandText = $"SELECT Image, LastAccess {FromKey}";
             AddKey(command, key);
 
             using var reader = command.ExecuteReader();
@@ -255,7 +325,10 @@ public sealed class ThumbnailFactory
                 written += batch.Count;
 
                 foreach (var entry in batch.Where(x => x.Kind != EntryKind.Touch))
-                    _pending.TryRemove(entry.Key, out _);
+                {
+                    if (_pending.TryRemove(entry.Key, out var pending))
+                        pending.Release();
+                }
                 batch.Clear();
 
                 if (written >= TrimInterval)

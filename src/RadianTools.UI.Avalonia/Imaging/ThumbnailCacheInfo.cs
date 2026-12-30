@@ -1,6 +1,21 @@
 namespace RadianTools.UI.Imaging;
 
 /// <summary>
+/// 表示していない項目のサムネイルを、バックグラウンドで作成するかどうか
+/// </summary>
+public enum ThumbnailFillMode
+{
+    /// <summary>作成しない</summary>
+    None,
+
+    /// <summary>SSD と確かめられたドライブの場合だけ作成する。読み取りの遅いドライブで、表示が待たされないようにする</summary>
+    SsdOnly,
+
+    /// <summary>すべてのドライブとネットワーク上のフォルダで作成する</summary>
+    All,
+}
+
+/// <summary>
 /// サムネイルのキャッシュ設定。設定ファイルにもこの形で保存する。
 /// </summary>
 /// <remarks>
@@ -10,6 +25,9 @@ public sealed record ThumbnailCacheInfo
 {
     /// <summary>サムネイルをディスクに保存して再利用するかどうか</summary>
     public bool Enabled { get; set; } = true;
+
+    /// <summary>表示していない項目のサムネイルも、バックグラウンドで作成して保存するかどうか</summary>
+    public ThumbnailFillMode FillMode { get; set; } = ThumbnailFillMode.SsdOnly;
 
     /// <summary>保存先のフォルダ。空の場合、キャッシュは使われない</summary>
     public string Folder { get; set; } = "";

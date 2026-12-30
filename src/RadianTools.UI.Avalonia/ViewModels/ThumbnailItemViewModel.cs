@@ -32,6 +32,9 @@ public class ThumbnailItemViewModel : ViewModelBase
         ? Path.GetFileName(FolderPath)
         : FileEntry?.DisplayName ?? string.Empty;
 
+    /// <summary>表示する前に、キャッシュがあることを確かめたか、作成を試したかどうか</summary>
+    internal bool IsCacheChecked { get; set; }
+
     /// <summary>フォルダかファイルのパス</summary>
     public string? FullPath => FolderPath ?? FileEntry?.LogicalPath;
 

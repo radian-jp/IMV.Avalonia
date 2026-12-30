@@ -355,4 +355,10 @@ public class FileSourceTests : TestBase
         public override bool CanSeek => false;
         public override int Read(byte[] buffer, int offset, int count) => base.Read(buffer, offset, Math.Min(count, 5000));
     }
+
+    [TestMethod]
+    [DataRow(@"\\server\share\a")]
+    [DataRow(@"PC\機器\DCIM")]
+    [DataRow("")]
+    public void ドライブを調べられない場所はSSDとして扱わない(string path) => Assert.IsFalse(DriveSpeed.IsSsd(path));
 }

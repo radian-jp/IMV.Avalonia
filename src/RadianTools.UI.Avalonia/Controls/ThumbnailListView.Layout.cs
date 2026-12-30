@@ -164,7 +164,10 @@ public partial class ThumbnailListView
     {
         CancelLoading(null);
         foreach (var item in _entries)
+        {
             item.Thumbnail = null;
+            item.IsCacheChecked = false;
+        }
         UpdateItemLayout();
         RestartLoading();
     }
