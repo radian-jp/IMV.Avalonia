@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using RadianTools.UI.Imaging;
 using RadianTools.UI.IO;
 using RadianTools.UI.Logging;
@@ -86,6 +88,35 @@ public partial class MediaViewerControl : UserControl
         PART_View.RenderTransform = matrix.IsIdentity ? null : new MatrixTransform(matrix);
         // UserControl は、初期設定ではみ出した部分を切り取る
         ClipToBounds = matrix.IsIdentity;
+    }
+
+    /// <summary>
+    /// 動画やアニメーションの、表示中のフレームを複製する。
+    /// </summary>
+    /// <returns>静止画の場合と、まだ何も表示していない場合は null</returns>
+    public Bitmap? CaptureFrame()
+    {
+        if (_playback?.Bitmap is not { } source || PART_Image.Source != source)
+            return null;
+
+        var frame = new WriteableBitmap(source.PixelSize, source.Dpi, PixelFormat.Bgra8888, source.AlphaFormat);
+        using var buffer = frame.Lock();
+        source.CopyPixels(buffer);
+
+        // 透明度のない動画では、その部分の値が決まっていないため、貼り付け先で透明にならないようにする
+        if (source.AlphaFormat == AlphaFormat.Opaque)
+            FillAlpha(buffer);
+        return frame;
+    }
+
+    private static unsafe void FillAlpha(ILockedFramebuffer buffer)
+    {
+        for (var y = 0; y < buffer.Size.Height; y++)
+        {
+            var row = new Span<uint>((byte*)buffer.Address + (long)y * buffer.RowBytes, buffer.Size.Width);
+            foreach (ref var pixel in row)
+                pixel |= 0xFF000000;
+        }
     }
 
     /// <summary>

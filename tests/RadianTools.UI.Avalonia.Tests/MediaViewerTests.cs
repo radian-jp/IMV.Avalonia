@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using RadianTools.UI.Controls;
+using RadianTools.UI.Imaging;
 using RadianTools.UI.IO;
 using RadianTools.UI.Media;
 using SkiaSharp;
@@ -80,6 +81,37 @@ public class MediaViewerTests : TestBase
         Samples.AssertColor(SKColors.Red, bitmap.GetPixel((int)origin.X + 110, (int)origin.Y + 100));
         viewer.Clear();
         window.Close();
+    });
+
+    [TestMethod]
+    public Task 表示中のフレームを複製する() => RunOnUI(async () =>
+    {
+        var playback = new FakePlayback();
+        var viewer = new MediaViewerControl { PlaybackFactory = new FakeFactory(() => playback) };
+        Assert.IsNull(viewer.CaptureFrame());
+        await viewer.ShowAsync(Png(this));
+        Assert.IsNull(viewer.CaptureFrame(), "静止画は、元のファイルを使う");
+
+        await viewer.ShowAsync(Entry("a.vid"));
+        Fill(255);
+        using var frame = viewer.CaptureFrame()!;
+        Fill(0);
+        Assert.AreEqual(playback.Bitmap.PixelSize, frame.PixelSize);
+        Samples.AssertColor(SKColors.White, frame.GetPixel(3, 3));
+
+        // 透明度のない動画でも、回した画像は不透明になる
+        using var rotated = BitmapRotator.Rotate(frame, 90);
+        Samples.AssertColor(SKColors.White, rotated.GetPixel(0, 0));
+        viewer.Clear();
+        Assert.IsNull(viewer.CaptureFrame());
+
+        // 使わない透明度の部分は、LibVLC と同じく 0 のままにする
+        void Fill(byte value)
+        {
+            using var buffer = playback.Bitmap.Lock();
+            for (var i = 0; i < buffer.RowBytes * buffer.Size.Height; i++)
+                System.Runtime.InteropServices.Marshal.WriteByte(buffer.Address, i, i % 4 == 3 ? (byte)0 : value);
+        }
     });
 
     [TestMethod]

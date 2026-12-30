@@ -148,7 +148,11 @@ public partial class ImageWindow
 
     /// <param name="owner">メニューを付けるコントロール。マウスで開いた場合は、見えている画像を対象にする</param>
     private ImageContextMenu CreateMenu(MediaViewerControl owner)
-        => new(owner, () => GetItem(_menuViewer ?? owner)) { GetRotation = () => (_menuViewer ?? owner).Rotation };
+        => new(owner, () => GetItem(_menuViewer ?? owner))
+        {
+            GetRotation = () => (_menuViewer ?? owner).Rotation,
+            GetFrame = () => (_menuViewer ?? owner).CaptureFrame()
+        };
 
     /// <summary>
     /// 拡大した画像の移動か、Ctrl を押している場合は、画像の回転を始める。

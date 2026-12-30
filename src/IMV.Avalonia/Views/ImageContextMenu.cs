@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using IMV.Common;
 using IMV.IO;
 using RadianTools.UI.Imaging;
@@ -31,6 +32,14 @@ public class ImageContextMenu : ContextMenu
     public Func<double>? GetRotation { get; init; }
 
     private double _rotation;
+
+    /// <summary>
+    /// 動画などの表示中のフレームを、メニューの表示時に複製する関数。null を返した場合は、ファイルから読み込んでコピーする
+    /// </summary>
+    public Func<Bitmap?>? GetFrame { get; init; }
+
+    /// <summary>メニューを表示したときのフレーム。メニューを開いている間に再生が進んでも、見えていたものをコピーする</summary>
+    private Bitmap? _frame;
 
     /// <param name="owner">メニューを表示するコントロール</param>
     /// <param name="getItem">表示時に対象アイテムを取得する関数。null を返すとメニューを表示しない</param>
@@ -63,6 +72,8 @@ public class ImageContextMenu : ContextMenu
         {
             _vm = getItem();
             _rotation = GetRotation?.Invoke() ?? 0;
+            ReleaseFrame();
+            _frame = e.Cancel ? null : GetFrame?.Invoke();
             // スマートフォンの中のフォルダは、使える項目がない
             e.Cancel = _vm == null || PortableDevices.IsPortablePath(_vm.FolderPath);
 
@@ -71,6 +82,23 @@ public class ImageContextMenu : ContextMenu
             itemImageCopy.IsVisible = _vm?.IsFolder == false;
             itemLocation.IsVisible = _vm?.Location != null && OpenLocation != null;
         };
+
+        Closed += (_, _) =>
+        {
+            // コピーを選んだ場合は、その処理が受け取った後にする
+            var frame = _frame;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_frame == frame)
+                    ReleaseFrame();
+            }, DispatcherPriority.Background);
+        };
+    }
+
+    private void ReleaseFrame()
+    {
+        _frame?.Dispose();
+        _frame = null;
     }
 
     /// <summary>
@@ -141,6 +169,8 @@ public class ImageContextMenu : ContextMenu
 
     private async Task CopyImageToClipboard()
     {
+        var frame = _frame;
+        _frame = null;
         try
         {
             var clipboard = TopLevel.GetTopLevel(_owner)?.Clipboard;
@@ -148,7 +178,7 @@ public class ImageContextMenu : ContextMenu
                 return;
 
             var rotation = _rotation;
-            if (await LoadImageAsync(_vm) is { } bitmap)
+            if ((frame ?? await LoadImageAsync(_vm)) is { } bitmap)
             {
                 // ちょうど1周した場合も、元の画像のままコピーする
                 if (Math.Abs(Math.IEEERemainder(rotation, 360)) > 0.001)
