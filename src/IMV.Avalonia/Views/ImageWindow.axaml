@@ -223,9 +223,11 @@
         <Grid
             x:Name="ImageGrid"
             Grid.Row="1"
+            ClipToBounds="True"
             ColumnDefinitions="*,*">
 
             <Border
+                x:Name="LeftPage"
                 Grid.Column="0"
                 BorderBrush="#444"
                 BorderThickness="1">

@@ -48,6 +48,30 @@ public class MediaViewerTests : TestBase
     private static Image ImageOf(MediaViewerControl viewer) => viewer.FindControl<Image>("PART_Image")!;
 
     [TestMethod]
+    public Task 拡大しても操作バーは変わらず替わる直前に知らせる() => RunOnUI(async () =>
+    {
+        var viewer = new MediaViewerControl();
+        var changing = new List<bool>();
+        viewer.ContentChanging += (_, _) => changing.Add(ImageOf(viewer).Source != null);
+        await viewer.ShowAsync(Png(this));
+        CollectionAssert.AreEqual(new[] { false }, changing);
+
+        var matrix = Matrix.CreateScale(2, 2) * Matrix.CreateTranslation(-5, -3);
+        viewer.ViewMatrix = matrix;
+        Assert.AreEqual(matrix, ImageOf(viewer).Parent is Visual { RenderTransform: { } transform } ? transform.Value : default);
+        Assert.IsFalse(viewer.ClipToBounds, "コントロールの外に広がった部分も表示する");
+        Assert.IsNull(viewer.FindControl<MediaControlBar>("PART_ControlBar")!.RenderTransform);
+
+        await viewer.ShowAsync(Png(this));
+        CollectionAssert.AreEqual(new[] { false, true }, changing, "前の画像が残っているうちに知らせる");
+        Assert.AreEqual(matrix, viewer.ViewMatrix);
+        viewer.ViewMatrix = Matrix.Identity;
+        Assert.IsNull(((Visual)ImageOf(viewer).Parent!).RenderTransform);
+        Assert.IsTrue(viewer.ClipToBounds);
+        viewer.Clear();
+    });
+
+    [TestMethod]
     public Task 動画の処理がなくても画像とアニメーションを表示する() => RunOnUI(async () =>
     {
         var viewer = new MediaViewerControl();

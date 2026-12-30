@@ -150,8 +150,9 @@ public partial class ImageWindow : Window
         PageSlider.AddHandler(PointerPressedEvent, (_, _) => _isDragging = true, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnPreviewPointerReleased, RoutingStrategies.Tunnel);
 
-        LeftImage.ContextMenu = new ImageContextMenu(LeftImage, () => _currentLeft);
-        RightImage.ContextMenu = new ImageContextMenu(RightImage, () => _currentRight);
+        LeftImage.ContextMenu = new ImageContextMenu(LeftImage, () => GetMenuItem(_currentLeft));
+        RightImage.ContextMenu = new ImageContextMenu(RightImage, () => GetMenuItem(_currentRight));
+        InitializeZoom();
 
         _initialized = true;
     }
@@ -614,6 +615,10 @@ public partial class ImageWindow : Window
                 _ = MovePageAsync(-1, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
                 break;
 
+            case Key.D0 or Key.NumPad0 when e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                ResetView();
+                break;
+
             case Key.Escape when _isFullScreen:
                 ToggleFullScreen();
                 break;
@@ -636,7 +641,15 @@ public partial class ImageWindow : Window
         if (e.Delta.Y == 0)
             return;
 
-        _ = MovePageAsync(e.Delta.Y > 0 ? -1 : 1);
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            _view.ZoomTo(_view.Zoom * Math.Pow(ZoomStep, e.Delta.Y), e.GetPosition(ImageGrid));
+            ApplyView();
+        }
+        else
+        {
+            _ = MovePageAsync(e.Delta.Y > 0 ? -1 : 1);
+        }
 
         e.Handled = true;
     }

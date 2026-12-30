@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using RadianTools.UI.Imaging;
 using RadianTools.UI.IO;
 using RadianTools.UI.Logging;
@@ -27,6 +28,26 @@ public partial class MediaViewerControl : UserControl
 
     /// <summary>画像の先読み。設定すると、画像をここから取り出し、表示し終えたら返す。複数のコントロールで共有できる。</summary>
     public ImagePrefetcher? Prefetcher { get; set; }
+
+    /// <summary>
+    /// 画像の拡大と移動。このコントロールの左上を原点とし、操作バーには影響しない。別のファイルを表示しても、そのまま残る。
+    /// 拡大した画像は、このコントロールの外にも広がるため、必要な場合は外側で切り取る。
+    /// </summary>
+    public Matrix ViewMatrix
+    {
+        get => PART_View.RenderTransform?.Value ?? Matrix.Identity;
+        set
+        {
+            PART_View.RenderTransform = value.IsIdentity ? null : new MatrixTransform(value);
+            // UserControl は、初期設定ではみ出した部分を切り取る
+            ClipToBounds = value.IsIdentity;
+        }
+    }
+
+    /// <summary>
+    /// 表示中の画像や動画が、替わるか消える直前に発生するイベント。
+    /// </summary>
+    public event EventHandler? ContentChanging;
 
     public MediaViewerControl()
     {
@@ -116,6 +137,7 @@ public partial class MediaViewerControl : UserControl
     /// </summary>
     public void Clear()
     {
+        ContentChanging?.Invoke(this, EventArgs.Empty);
         PART_ControlBar.SetMedia(null);
         _playback?.Dispose();
         _playback = null;
