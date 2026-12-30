@@ -27,11 +27,7 @@ if not exist "%RSIMAGE%\Cargo.toml" (
 )
 
 echo Building rsimage...
-pushd "%RSIMAGE%" || goto end
-cargo build --release --locked --target %TARGET% --target-dir target
-set "BUILD_RESULT=%ERRORLEVEL%"
-popd
-if not "%BUILD_RESULT%"=="0" (echo ERROR: Failed to build rsimage. & goto end)
+call "%RSIMAGE%\build64.bat" --no-pause || (echo ERROR: Failed to build rsimage. & goto end)
 
 copy /y "%RSIMAGE%\target\%TARGET%\release\rsimage.dll" "%DEST%rsimage.dll" >nul || (echo ERROR: Failed to copy rsimage.dll. & goto end)
 copy /y "%DAV1D_DLL%" "%DEST%dav1d.dll" >nul || (echo ERROR: Failed to copy dav1d.dll. & goto end)
