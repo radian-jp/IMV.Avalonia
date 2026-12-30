@@ -1,4 +1,4 @@
-﻿namespace RadianTools.UI.Interop;
+﻿namespace RadianTools.UI.Windows.Interop;
 
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;

@@ -4,7 +4,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 
-namespace RadianTools.UI.Interop;
+namespace RadianTools.UI.Windows.Interop;
 
 // --- Constants ---
 public class Constants

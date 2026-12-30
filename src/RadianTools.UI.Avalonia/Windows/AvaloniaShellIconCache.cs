@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using RadianTools.UI.Interop;
+using RadianTools.UI.Windows.Interop;
 
 namespace RadianTools.UI.Windows;
 

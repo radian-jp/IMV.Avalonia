@@ -3,7 +3,7 @@ using Avalonia.Controls.Selection;
 using Avalonia.Interactivity;
 using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
-using RadianTools.UI.Interop;
+using RadianTools.UI.Windows.Interop;
 
 namespace IMV.Views;
 

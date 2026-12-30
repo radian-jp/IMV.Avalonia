@@ -188,9 +188,9 @@ rsimage をビルドし、`rsimage.dll` と、vcpkg の `dav1d.dll` を `src/Rad
 
 ## Win32 の定義の更新
 
-Win32 や COM の定義（`Interop/CppTypes.cs`）は、サブモジュール `external/Cpp2CS` の [Cpp2CS](https://github.com/radian-jp/Cpp2CS) で出力しています。Visual Studio の「C++ によるデスクトップ開発」ワークロードが必要です。
+Win32 や COM の定義（`Windows/Interop/CppTypes.cs`）は、サブモジュール `external/Cpp2CS` の [Cpp2CS](https://github.com/radian-jp/Cpp2CS) で出力しています。Visual Studio の「C++ によるデスクトップ開発」ワークロードが必要です。
 
-1. `src/RadianTools.UI.Avalonia/Interop/CppTypes.config.json` に、使いたい関数や定数などを加える（書き方は Cpp2CS の README を参照）
+1. `src/RadianTools.UI.Avalonia/Windows/Interop/CppTypes.config.json` に、使いたい関数や定数などを加える（書き方は Cpp2CS の README を参照）
 2. バッチファイルを実行する。サブモジュールが未取得の場合は、自動で取得する
 
 ```powershell

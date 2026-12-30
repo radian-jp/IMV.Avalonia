@@ -1,5 +1,5 @@
 @echo off
-rem Generates Interop\CppTypes.cs from Interop\CppTypes.config.json with Cpp2CS (external/Cpp2CS).
+rem Generates Windows\Interop\CppTypes.cs from Windows\Interop\CppTypes.config.json with Cpp2CS (external/Cpp2CS).
 rem See README.md for the required tools.
 rem Usage: update_cpptypes.bat [--no-pause]
 setlocal
@@ -15,7 +15,7 @@ if not exist "%CPP2CS%\Cpp2CS.csproj" (
 )
 
 rem OutputFile in the config is relative to the current folder
-pushd "%~dp0Interop" || goto end
+pushd "%~dp0Windows\Interop" || goto end
 dotnet run -c Release --project "%CPP2CS%\Cpp2CS.csproj" -- CppTypes.config.json
 set "RUN_RESULT=%ERRORLEVEL%"
 popd
@@ -23,7 +23,7 @@ if not "%RUN_RESULT%"=="0" (echo ERROR: Failed to generate CppTypes.cs. & goto e
 
 echo.
 echo Updated:
-echo   %~dp0Interop\CppTypes.cs
+echo   %~dp0Windows\Interop\CppTypes.cs
 set "RESULT=0"
 
 :end

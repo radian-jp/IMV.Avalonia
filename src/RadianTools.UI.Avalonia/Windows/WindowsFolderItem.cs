@@ -1,7 +1,7 @@
 ﻿namespace RadianTools.UI.Windows;
 
 using RadianTools.UI.Common;
-using RadianTools.UI.Interop;
+using RadianTools.UI.Windows.Interop;
 
 /// <summary>
 /// WindowsシェルのPIDL（項目識別子リスト）を保持し、フォルダ情報を抽象化するアイテムクラス。

@@ -1,6 +1,6 @@
 {
   "AccessModifier": "public",
-  "Namespace": "RadianTools.UI.Interop",
+  "Namespace": "RadianTools.UI.Windows.Interop",
   "GenerateComUtilityType": true,
   "Includes": [
     "<sdkddkver.h>",

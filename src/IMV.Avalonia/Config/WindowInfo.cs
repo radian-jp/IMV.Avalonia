@@ -2,8 +2,8 @@ namespace IMV.Config;
 
 using Avalonia;
 using Avalonia.Controls;
-using RadianTools.UI.Interop;
-using static RadianTools.UI.Interop.Constants;
+using RadianTools.UI.Windows.Interop;
+using static RadianTools.UI.Windows.Interop.Constants;
 
 /// <summary>
 /// ウィンドウの位置・サイズ・状態。

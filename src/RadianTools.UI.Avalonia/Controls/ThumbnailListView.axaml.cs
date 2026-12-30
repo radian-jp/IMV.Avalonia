@@ -10,7 +10,7 @@ using Avalonia.VisualTree;
 using RadianTools.UI.Imaging;
 using RadianTools.UI.Threading;
 using RadianTools.UI.ViewModels;
-using RadianTools.UI.Interop;
+using RadianTools.UI.Windows.Interop;
 using RadianTools.UI.IO;
 using RadianTools.UI.Logging;
 using System.Diagnostics;

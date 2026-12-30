@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
-using RadianTools.UI.Interop;
+using RadianTools.UI.Windows.Interop;
 using System.Runtime.InteropServices;
-using static RadianTools.UI.Interop.Constants;
+using static RadianTools.UI.Windows.Interop.Constants;
 
 namespace RadianTools.UI.Windows;
 

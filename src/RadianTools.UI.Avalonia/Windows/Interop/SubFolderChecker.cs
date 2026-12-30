@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.IO.Enumeration;
 using System.Runtime.InteropServices;
 
-namespace RadianTools.UI.Interop;
+namespace RadianTools.UI.Windows.Interop;
 
 /// <summary>
 /// 展開すると表示される子フォルダがあるかどうかを調べるクラス。
