@@ -74,11 +74,13 @@ public class Constants
     public const uint SFGAO_STREAM = 0x00400000U;
     public const uint SFGAO_SYSTEM = 0x00001000U;
     public const uint SFGAO_VALIDATE = 0x01000000U;
+    public const uint SHCNE_ASSOCCHANGED = 0x08000000U;
     public const uint SHCNE_DRIVEADD = 0x00000100U;
     public const uint SHCNE_DRIVEADDGUI = 0x00010000U;
     public const uint SHCNE_DRIVEREMOVED = 0x00000080U;
     public const uint SHCNE_MEDIAINSERTED = 0x00000020U;
     public const uint SHCNE_MEDIAREMOVED = 0x00000040U;
+    public const uint SHCNF_IDLIST = 0x00000000U;
     public const uint SHCNRF_InterruptLevel = 0x00000001U;
     public const uint SHCNRF_NewDelivery = 0x00008000U;
     public const uint SHCNRF_RecursiveInterrupt = 0x00001000U;
@@ -128,6 +130,34 @@ public class Constants
 }
 
 // --- Enums ---
+public enum ASSOCSTR : uint
+{
+    ASSOCSTR_COMMAND = 0x00000001,
+    ASSOCSTR_EXECUTABLE = 0x00000002,
+    ASSOCSTR_FRIENDLYDOCNAME = 0x00000003,
+    ASSOCSTR_FRIENDLYAPPNAME = 0x00000004,
+    ASSOCSTR_NOOPEN = 0x00000005,
+    ASSOCSTR_SHELLNEWVALUE = 0x00000006,
+    ASSOCSTR_DDECOMMAND = 0x00000007,
+    ASSOCSTR_DDEIFEXEC = 0x00000008,
+    ASSOCSTR_DDEAPPLICATION = 0x00000009,
+    ASSOCSTR_DDETOPIC = 0x0000000A,
+    ASSOCSTR_INFOTIP = 0x0000000B,
+    ASSOCSTR_QUICKTIP = 0x0000000C,
+    ASSOCSTR_TILEINFO = 0x0000000D,
+    ASSOCSTR_CONTENTTYPE = 0x0000000E,
+    ASSOCSTR_DEFAULTICON = 0x0000000F,
+    ASSOCSTR_SHELLEXTENSION = 0x00000010,
+    ASSOCSTR_DROPTARGET = 0x00000011,
+    ASSOCSTR_DELEGATEEXECUTE = 0x00000012,
+    ASSOCSTR_SUPPORTED_URI_PROTOCOLS = 0x00000013,
+    ASSOCSTR_PROGID = 0x00000014,
+    ASSOCSTR_APPID = 0x00000015,
+    ASSOCSTR_APPPUBLISHER = 0x00000016,
+    ASSOCSTR_APPICONREFERENCE = 0x00000017,
+    ASSOCSTR_MAX = 0x00000018,
+}
+
 public enum FFFP_MODE : uint
 {
     FFFP_EXACTMATCH = 0x00000000,
@@ -744,6 +774,10 @@ public static partial class Shell32
 
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial void SHChangeNotify(int wEventId, uint uFlags, void* dwItem1, void* dwItem2);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial BOOL SHChangeNotifyDeregister(uint ulID);
 
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
@@ -781,6 +815,10 @@ public static partial class Shell32
 
 public static partial class Shlwapi
 {
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("shlwapi.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial HRESULT AssocQueryStringW(uint flags, ASSOCSTR str, char* pszAssoc, char* pszExtra, char* pszOut, uint* pcchOut);
+
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("shlwapi.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static unsafe partial int StrCmpLogicalW(char* psz1, char* psz2);

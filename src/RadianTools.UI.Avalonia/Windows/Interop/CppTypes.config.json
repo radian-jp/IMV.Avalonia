@@ -36,6 +36,7 @@
     "SearchList": [
       "MAX_PATH",
       "ASFW_ANY",
+      "ASSOCSTR",
       "SFGAO_",
       "SHGFI_",
       "SHIL_",
@@ -59,8 +60,10 @@
       "IOCTL_STORAGE_GET_DEVICE_NUMBER",
       "IOCTL_STORAGE_QUERY_PROPERTY",
       "OPEN_EXISTING",
+      "SHCNE_ASSOCCHANGED",
       "SHCNE_MEDIA",
       "SHCNE_DRIVE",
+      "SHCNF_IDLIST",
       "SHCNRF_",
       "SWP_",
       "SW_RESTORE",
@@ -83,6 +86,10 @@
   },
   "Replace": {
     "ExactList": [
+      {
+        "Before": "ASSOCF",
+        "After": "uint"
+      },
       {
         "Before": "GPFIDL_FLAGS",
         "After": "GPFIDL"
@@ -128,6 +135,7 @@
           "SHGetImageList",
           "SHGetKnownFolderIDList",
           "SHGetNameFromIDList",
+          "SHChangeNotify",
           "SHChangeNotifyRegister",
           "SHChangeNotifyDeregister",
           "ILCombine",
@@ -139,6 +147,7 @@
       {
         "DllName": "shlwapi.dll",
         "FindExact": [
+          "AssocQueryStringW",
           "StrCmpLogicalW"
         ]
       },

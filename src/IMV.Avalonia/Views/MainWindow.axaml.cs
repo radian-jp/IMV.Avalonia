@@ -168,7 +168,7 @@ public partial class MainWindow : Window, IFolderView
     }
 
     /// <summary>
-    /// サムネイルのキャッシュ、設定ファイル、エラーの記録を削除し、設定を保存せずにウィンドウを閉じる。
+    /// サムネイルのキャッシュ、設定ファイル、エラーの記録、関連付けの登録を削除し、設定を保存せずにウィンドウを閉じる。
     /// </summary>
     private async Task DeleteAllAndCloseAsync()
     {
@@ -199,10 +199,11 @@ public partial class MainWindow : Window, IFolderView
                 await DeleteAsync(() => ThumbnailFactory.DeleteFilesAsync(folder), errors);
             await DeleteAsync(() => { IMVConfig.Shared.DeleteFile(); return Task.CompletedTask; }, errors);
             await DeleteAsync(() => { Logger.Shared.DeleteFiles(); return Task.CompletedTask; }, errors);
+            await DeleteAsync(() => { FileAssociations.Shared.Apply([]); return Task.CompletedTask; }, errors);
 
             if (errors.Count > 0)
                 await MessageBoxWindow.ShowError(
-                    this, $"削除できないファイルがありました。\n\n{string.Join("\n", errors)}", "全削除して終了");
+                    this, $"削除できないものがありました。\n\n{string.Join("\n", errors)}", "全削除して終了");
         }
         finally
         {
@@ -478,7 +479,7 @@ public partial class MainWindow : Window, IFolderView
         if (_imageWindow != null)
             config.ImageWindowPageMode = _imageWindow.PageMode;
 
-        var dialog = new WindowConfigs(config);
+        var dialog = new WindowConfigs(config, FileAssociations.Shared);
         switch (await dialog.ShowDialog<WindowConfigsResult>(this))
         {
             case WindowConfigsResult.Cancel:
@@ -528,19 +529,48 @@ public partial class MainWindow : Window, IFolderView
             if (pdfDpi != PagedDocument.ViewDpi)
                 await imageWindow.ReloadPagesAsync();
         }
+
+        if (dialog.AssociationsToApply is { } extensions)
+            await ApplyAssociationsAsync(extensions, dialog.AddsAssociations);
+    }
+
+    /// <param name="adds">新しく登録する拡張子があるかどうか。ある場合は、既定のアプリを選ぶ画面を案内する</param>
+    private async Task ApplyAssociationsAsync(IReadOnlyCollection<string> extensions, bool adds)
+    {
+        const string Title = "関連付け";
+        try
+        {
+            await Task.Run(() => FileAssociations.Shared.Apply(extensions));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await MessageBoxWindow.ShowError(this, $"関連付けを登録できませんでした。\n\n{ex.Message}", Title);
+            return;
+        }
+
+        if (!adds)
+            return;
+
+        var result = await MessageBoxWindow.ShowOKCancel(
+            this,
+            "IMV を Windows に登録しました。\n\n" +
+            "ダブルクリックで IMV を開くには、Windows の設定で既定のアプリに選びます。設定を開きますか？",
+            Title);
+        if (result == DialogResult.OK)
+            await OpenUrlAsync(FileAssociations.SettingsUrl, Title);
     }
 
     private async void OnManualClick(object? sender, RoutedEventArgs e) => await OpenUrlAsync(ManualUrl, "マニュアル");
 
     /// <summary>
-    /// ブラウザーで開く
+    /// ブラウザーか、Windows の設定で開く
     /// </summary>
     /// <param name="url">開くページ</param>
     /// <param name="title">開けなかった場合のメッセージのタイトル</param>
     private async Task OpenUrlAsync(string url, string title)
     {
         if (!await Launcher.LaunchUriAsync(new Uri(url)))
-            await MessageBoxWindow.ShowError(this, $"ブラウザーを開けませんでした。\n\n{url}", title);
+            await MessageBoxWindow.ShowError(this, $"開けませんでした。\n\n{url}", title);
     }
 
     private async void OnAboutClick(object? sender, RoutedEventArgs e) => await new WindowAbout().ShowDialog(this);

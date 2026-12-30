@@ -6,6 +6,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using IMV.Config;
+using IMV.IO;
 using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
 using System.Globalization;
@@ -62,7 +63,8 @@ public partial class WindowConfigs : Window
     public WindowConfigs() => InitializeComponent();
 
     /// <param name="config">現在の設定（この画面では書き換えない）</param>
-    public WindowConfigs(IMVConfig config) : this()
+    /// <param name="associations">ファイルの関連付け。null の場合は「関連付け」タブを表示しない</param>
+    public WindowConfigs(IMVConfig config, FileAssociations? associations = null) : this()
     {
         _original = config;
         loadThreadsNote.Text = string.Format(loadThreadsNote.Text!, ThumbnailListView.DefaultLoadThreads, Environment.ProcessorCount);
@@ -80,6 +82,8 @@ public partial class WindowConfigs : Window
         this.FitToScreen();
         AddHandler(LostFocusEvent, (_, _) => RestoreEmptyNumbers(), handledEventsToo: true);
         ShowConfig(config);
+        if (associations != null)
+            InitializeAssociations(associations);
     }
 
     private void ShowConfig(IMVConfig config)
@@ -143,6 +147,7 @@ public partial class WindowConfigs : Window
             return;
 
         ShowConfig(new IMVConfig());
+        CheckAll(false);
         await ApplyAsync();
     }
 
@@ -150,7 +155,7 @@ public partial class WindowConfigs : Window
     {
         var result = await MessageBoxWindow.ShowOKCancel(
             this,
-            "サムネイルのキャッシュ、設定ファイル、エラーの記録をすべて削除して、IMV を終了します。よろしいですか？\n\n" +
+            "サムネイルのキャッシュ、設定ファイル、エラーの記録、関連付けの登録をすべて削除して、IMV を終了します。よろしいですか？\n\n" +
             "削除したファイルは元に戻せません。画像や動画のファイルは削除しません。",
             "全削除して終了",
             MessageBoxDefaultButton.Button2);

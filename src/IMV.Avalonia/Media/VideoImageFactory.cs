@@ -11,7 +11,8 @@ namespace IMV.Media;
 /// </summary>
 public sealed class VideoImageFactory : IImageFactory
 {
-    private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>動画として扱う拡張子</summary>
+    public static IReadOnlySet<string> Extensions { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         ".mp4", ".avi", ".wmv", ".mov", ".mpeg", ".mpg"
     };

@@ -4,7 +4,9 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using IMV.Config;
+using IMV.IO;
 using IMV.Views;
+using RadianTools.UI.Logging;
 
 namespace IMV;
 
@@ -24,9 +26,25 @@ public partial class App : Application
                 window.Opened += (_, _) => requests.Start(path => Dispatcher.UIThread.Post(() => _ = window.OpenExternalAsync(path)));
                 window.Closing += (_, _) => requests.Dispose();
             }
+            _ = Task.Run(RepairAssociations);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// IMV.exe が移された場合に、関連付けの登録を直す。登録していない場合は何もしない。
+    /// </summary>
+    private static void RepairAssociations()
+    {
+        try
+        {
+            FileAssociations.Shared.Repair();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Shared.Error($"関連付けの登録を直せませんでした。\n{ex}");
+        }
     }
 
     /// <summary>

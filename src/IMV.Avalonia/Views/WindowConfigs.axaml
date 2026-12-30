@@ -364,6 +364,73 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem
+                x:Name="associationTab"
+                Header="関連付け"
+                IsVisible="False">
+                <ScrollViewer>
+                    <StackPanel Classes="page" Grid.IsSharedSizeScope="True">
+                        <TextBlock Classes="note" Text="チェックした拡張子を、IMV で開けるファイルとして Windows に登録します。エクスプローラーの「プログラムから開く」に IMV が出るようになります。&#10;ダブルクリックで開くアプリは、登録した後に、Windows の設定で選びます。" />
+                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                            <Button
+                                x:Name="checkAllButton"
+                                Click="OnCheckAllClick"
+                                Content="すべて選択" />
+                            <Button
+                                x:Name="uncheckAllButton"
+                                Grid.Column="1"
+                                Click="OnUncheckAllClick"
+                                Content="すべて解除" />
+                            <Button
+                                x:Name="defaultAppsButton"
+                                Grid.Column="3"
+                                Click="OnDefaultAppsClick"
+                                Content="既定のアプリを選ぶ（Windows の設定）"
+                                ToolTip.ShowOnDisabled="True"
+                                ToolTip.Tip="登録し、「変更を適用」した後に選べます" />
+                        </Grid>
+                        <StackPanel>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition SharedSizeGroup="Extension" Width="Auto" />
+                                    <ColumnDefinition SharedSizeGroup="Kind" Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Classes="note" Text="拡張子" />
+                                <TextBlock Grid.Column="1" Classes="note" Text="種類" />
+                                <TextBlock Grid.Column="2" Classes="note" Text="今の既定のアプリ" />
+                            </Grid>
+                            <ItemsControl x:Name="associationList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="views:FileAssociationItem">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition SharedSizeGroup="Extension" Width="Auto" />
+                                                <ColumnDefinition SharedSizeGroup="Kind" Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox
+                                                Margin="0,0,40,0"
+                                                Content="{Binding Extension}"
+                                                IsChecked="{Binding IsChecked}" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Margin="0,0,40,0"
+                                                VerticalAlignment="Center"
+                                                Text="{Binding Kind}" />
+                                            <TextBlock
+                                                Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                Text="{Binding DefaultApp}"
+                                                TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

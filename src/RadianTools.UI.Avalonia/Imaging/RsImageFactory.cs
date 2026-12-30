@@ -13,6 +13,9 @@ namespace RadianTools.UI.Imaging;
 /// </summary>
 public sealed class RsImageFactory : IImageFactory
 {
+    /// <summary>開ける画像の拡張子</summary>
+    public static IReadOnlyList<string> Extensions => _extensions;
+
     private readonly static string[] _extensions =
     {
         ".jpg",
