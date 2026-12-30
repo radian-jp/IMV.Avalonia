@@ -683,6 +683,15 @@ public partial class ThumbnailListView : UserControl, IDisposable
         // サムネイル生成可能なファイルのみ。機器の中の動画は、全体を読み込む必要があるため対象にしない
         => ImageFactory.CanCreate(file) && (file is not PortableFileEntry || _stillImageFactory.CanCreate(file));
 
+    private bool CanShowPortable(string fileName)
+        => ImageFactory.CanCreate(fileName, out _) && _stillImageFactory.CanCreate(fileName, out _);
+
+    /// <summary>
+    /// 機器の中のフォルダのサムネイルを作るときに、調べる項目の数の上限。
+    /// 初めて調べるときは1件に 10～20 ミリ秒かかり、その間は写真の読み込みが待たされる。
+    /// </summary>
+    private const int MaxPortableSearchCount = 50;
+
     /// <summary>
     /// 今の並び順と絞り込みで、<see cref="_entries"/> と <see cref="_items"/> を作り直します。
     /// </summary>
@@ -732,9 +741,9 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// <param name="skipOnlineOnly">オンラインにだけあるファイルを除くかどうか</param>
     private IFileEntry? FindFirstImage(string folder, CancellationToken token, bool skipOnlineOnly = false)
     {
-        // 機器の中では、フォルダを調べている間、写真の読み込みが待たされるため、探さない
+        // 機器の中では時間がかかるため、直下だけを調べ、名前の順ではなく、最初に見つかった画像を使う
         if (PortableDevices.IsPortablePath(folder))
-            return null;
+            return PortableDevices.FindFile(folder, CanShowPortable, MaxPortableSearchCount, token);
 
         var maxDepth = Math.Max(1, MaxSearchDepth);
         List<string> folders = [folder];
@@ -845,11 +854,15 @@ public partial class ThumbnailListView : UserControl, IDisposable
         var cache = GetThumbnailFactory();
 
         // 各アイテムに対してサムネイルロードタスクを生成し、並列実行
-        var tasks = targets.Select(item => LoadThumbnailAsync(item, size, cache, linkedToken));
+        // 機器の中は1つずつしか読めないため、写真を先に読み込み、フォルダは後で1つずつ調べる
+        var portableFolders = PortableDevices.IsPortablePath(Folder) ? targets.Where(x => x.FolderPath != null).ToArray() : [];
+        var tasks = targets.Except(portableFolders).Select(item => LoadThumbnailAsync(item, size, cache, linkedToken));
         var fillTargets = cache != null ? GetFillTargets(startIndex, endIndex) : [];
         var ssdOnlyFolder = CacheInfo?.FillMode == ThumbnailFillMode.SsdOnly ? Folder : null;
         var fillThreads = Math.Max(1, LoadThreads / 4);
         await Task.WhenAll(tasks).ConfigureAwait(false);
+        foreach (var item in portableFolders)
+            await LoadThumbnailAsync(item, size, cache, linkedToken).ConfigureAwait(false);
 
         if (cache != null)
             StartFilling(fillTargets, ssdOnlyFolder, size, cache, fillThreads, linkedToken);

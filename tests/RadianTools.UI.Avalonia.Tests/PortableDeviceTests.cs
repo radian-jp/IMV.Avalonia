@@ -125,6 +125,67 @@ public class PortableDeviceTests : TestBase
     });
 
     [TestMethod]
+    public Task フォルダのサムネイルは写真の後に直下の最初の画像で作る() => RunOnUI(async () =>
+    {
+        _shell.Add($@"{_device}\Storage\DCIM\top1.jpg", Samples.Image(SKEncodedImageFormat.Jpeg, 40, 20, SKColors.Red));
+        _shell.Add($@"{_device}\Storage\DCIM\top2.jpg", Samples.Image(SKEncodedImageFormat.Jpeg, 40, 20, SKColors.Red));
+        _shell.Add($@"{_device}\Storage\DCIM\Movies\m.mp4", [1]);
+        PortableDevices.Open(PathOf(@"Storage\DCIM"));
+        _shell.Calls.Clear();
+        var list = new ThumbnailListView { ImageFactory = new AnyFactory(), LoadThreads = 1 };
+        var window = new Window { Width = 660, Height = 500, Content = list };
+        window.Show();
+        list.Folder = PathOf(@"Storage\DCIM");
+        var folders = list.FindControl<ListBox>("PART_ListBox")!.ItemsSource!.Cast<ThumbnailItemViewModel>()
+            .Where(x => x.FolderPath != null).ToDictionary(x => x.DisplayName);
+
+        for (var i = 0; i < 500 && !folders.Values.All(x => x.Thumbnail != null || x.HasNoThumbnail); i++)
+            await Task.Delay(10);
+
+        // 列挙した順で最初の画像を使う。動画だけのフォルダと空のフォルダは、アイコンのまま
+        Assert.IsNotNull(folders["Camera"].Thumbnail);
+        Assert.IsTrue(folders["Movies"].HasNoThumbnail);
+        Assert.IsTrue(folders["Old"].HasNoThumbnail);
+        var calls = _shell.Calls.Distinct().ToArray();
+        CollectionAssert.AreEquivalent(
+            new[] { "読込 top1.jpg", "読込 top2.jpg", "検索 Camera", "読込 b.jpg", "検索 Movies", "検索 Old" }, calls);
+        CollectionAssert.AreEquivalent(new[] { "読込 top1.jpg", "読込 top2.jpg" }, calls[..2]);
+        Assert.AreEqual(1, _shell.MaxConcurrency);
+        window.Close();
+    });
+
+    [TestMethod]
+    public void 調べる数の上限を超えたら画像を探すのをやめる()
+    {
+        PortableDevices.Open(PathOf(@"Storage\DCIM"));
+        static bool IsText(string name) => name.EndsWith(".txt");
+        var path = PathOf(@"Storage\DCIM\Camera");
+        Assert.AreEqual($@"{path}\d.txt", PortableDevices.FindFile(path, IsText, 4, default)?.LogicalPath);
+        Assert.IsNull(PortableDevices.FindFile(path, IsText, 3, default));
+
+        _shell.Disconnected = true;
+        Assert.IsNull(PortableDevices.FindFile(path, IsText, 4, default));
+    }
+
+    [TestMethod]
+    public async Task 別のフォルダを開くと画像を探す処理を中止する()
+    {
+        PortableDevices.Open(PathOf(@"Storage\DCIM"));
+        using var started = new ManualResetEventSlim();
+        _shell.Finding = token =>
+        {
+            started.Set();
+            token.WaitHandle.WaitOne(5000);
+            token.ThrowIfCancellationRequested();
+        };
+        var find = Task.Run(() => PortableDevices.FindFile(PathOf(@"Storage\DCIM\Camera"), _ => true, 50, default));
+        Assert.IsTrue(started.Wait(5000));
+
+        Assert.IsNotNull(PortableDevices.Open(PathOf("Storage")));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => find);
+    }
+
+    [TestMethod]
     public Task ツリーの機器は中身が見えるまで開き直せる() => RunOnUI(async () =>
     {
         var locked = $"{_device}L";

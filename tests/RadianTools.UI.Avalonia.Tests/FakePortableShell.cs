@@ -67,6 +67,22 @@ internal sealed class FakePortableShell : IPortableShell
                 .ToArray();
         });
 
+    /// <summary><see cref="FindFile"/> の途中で行う処理</summary>
+    public Action<CancellationToken>? Finding { get; set; }
+
+    public PortableItem? FindFile(PortableItem folder, Func<string, bool> isMatch, int maxCount, CancellationToken token)
+        => Run($"検索 {folder.Name}", () =>
+        {
+            var path = ToPath(folder);
+            Finding?.Invoke(token);
+            return _items.Keys
+                .Where(x => Path.GetDirectoryName(x) == path)
+                .Take(maxCount)
+                .Where(x => !_items[x].Item.IsFolder && isMatch(Path.GetFileName(x)))
+                .Select(ToItem)
+                .FirstOrDefault();
+        });
+
     public byte[] Read(PortableItem file, CancellationToken token)
         => Run($"読込 {file.Name}", () => _items[ToPath(file)].Data);
 }

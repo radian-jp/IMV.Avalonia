@@ -28,6 +28,7 @@ internal sealed unsafe class PortableShell : IPortableShell
             if (GetParsingName(pidl)?.Contains(DeviceInterface, StringComparison.OrdinalIgnoreCase) == true
                 && GetDisplayName(pidl) is { Length: > 0 } name)
                 devices.Add(new PortableItem(name, true, 0, default, ToBytes(pidl), GetIconIndex(pidl)));
+            return true;
         });
         return devices;
     }
@@ -42,9 +43,26 @@ internal sealed unsafe class PortableShell : IPortableShell
             {
                 if (Create((IShellFolder*)shellFolder, child, pidl) is { } item)
                     items.Add(item);
+                return true;
             });
         }
         return items;
+    }
+
+    public PortableItem? FindFile(PortableItem folder, Func<string, bool> isMatch, int maxCount, CancellationToken token)
+    {
+        PortableItem? found = null;
+        var count = 0;
+        fixed (byte* pFolder = folder.Id)
+        {
+            Enumerate((ITEMIDLIST*)pFolder, SHCONTF.SHCONTF_FOLDERS | SHCONTF.SHCONTF_NONFOLDERS, token, (shellFolder, child, pidl) =>
+            {
+                if (Create((IShellFolder*)shellFolder, child, pidl, filesOnly: true) is { } item && isMatch(item.Name))
+                    found = item;
+                return found == null && ++count < maxCount;
+            });
+        }
+        return found;
     }
 
     public byte[] Read(PortableItem file, CancellationToken token)
@@ -75,7 +93,8 @@ internal sealed unsafe class PortableShell : IPortableShell
         return data;
     }
 
-    private delegate void ChildAction(IntPtr shellFolder, PIDL child, PIDL absolute);
+    /// <returns>続きを列挙する場合は true</returns>
+    private delegate bool ChildAction(IntPtr shellFolder, PIDL child, PIDL absolute);
 
     private static void Enumerate(PIDL folder, SHCONTF flags, CancellationToken token, ChildAction action)
     {
@@ -99,7 +118,8 @@ internal sealed unsafe class PortableShell : IPortableShell
             PIDL absolute = Shell32.ILCombine(folder, child);
             try
             {
-                action((IntPtr)shellFolder.Value, child, absolute);
+                if (!action((IntPtr)shellFolder.Value, child, absolute))
+                    return;
             }
             finally
             {
@@ -109,7 +129,7 @@ internal sealed unsafe class PortableShell : IPortableShell
         }
     }
 
-    private static PortableItem? Create(IShellFolder* folder, PIDL child, PIDL absolute)
+    private static PortableItem? Create(IShellFolder* folder, PIDL child, PIDL absolute, bool filesOnly = false)
     {
         using var item = new ComPtr<IShellItem2>();
         var id = IShellItem2.IID;
@@ -122,6 +142,9 @@ internal sealed unsafe class PortableShell : IPortableShell
 
         // STREAM が付いているのは、ZIP のようにファイルをフォルダとして扱うもの
         var isFolder = (attributes & (Constants.SFGAO_FOLDER | Constants.SFGAO_STREAM)) == Constants.SFGAO_FOLDER;
+        if (isFolder && filesOnly)
+            return null;
+
         var name = GetFileName(item.Value) ?? GetDisplayName(absolute);
         if (string.IsNullOrEmpty(name))
             return null;

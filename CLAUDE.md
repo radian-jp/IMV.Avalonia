@@ -40,6 +40,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 - ドライブとして見えず、`File` や `Directory` では読めない。`PortableDevices` が「PC\機器の名前\…」の形のパスで扱い、
   `PortableShell` がシェルの機能で読む。パスを扱う処理では、`PortableDevices.IsPortablePath` の場合を分ける
 - 機器とのやり取りは時間がかかる。UI スレッドで待たないよう、`PortableDevices.Open` を別スレッドで呼んでから一覧に表示する
+- フォルダのサムネイルは、写真の後に1つずつ、直下で最初に見つかった画像で作る（`PortableDevices.FindFile`。途中でフォルダを開くと中止する）
 - 動画、PDF、ZIP、複数ページの TIFF の2ページ目以降は対象外
 - テストでは、`FakePortableShell` に置き換える
 

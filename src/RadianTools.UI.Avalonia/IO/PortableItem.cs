@@ -23,6 +23,13 @@ internal interface IPortableShell
     /// <exception cref="IOException">取り外された場合など</exception>
     IReadOnlyList<PortableItem> GetChildren(PortableItem folder, bool foldersOnly, CancellationToken token);
 
+    /// <summary>直下のファイルを調べ、最初に見つかったものを返す。すべてを調べると時間がかかるため、見つかったところで止める</summary>
+    /// <param name="isMatch">名前から、対象のファイルかどうかを判定する処理</param>
+    /// <param name="maxCount">調べる項目の数の上限。フォルダも数える</param>
+    /// <returns>見つからない場合は null</returns>
+    /// <exception cref="IOException">取り外された場合など</exception>
+    PortableItem? FindFile(PortableItem folder, Func<string, bool> isMatch, int maxCount, CancellationToken token);
+
     /// <summary>ファイルの全体を読み込む</summary>
     /// <exception cref="IOException">取り外された場合など</exception>
     byte[] Read(PortableItem file, CancellationToken token);

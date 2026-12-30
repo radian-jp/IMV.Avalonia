@@ -26,6 +26,9 @@ public static class PortableDevices
     private static Listing? _listing;
     private static CancellationTokenSource? _openCts;
 
+    /// <summary>ファイルを探している途中の処理。フォルダを開くときに中止し、待たせないようにする</summary>
+    private static CancellationTokenSource? _findCts;
+
     /// <summary>中身を読む処理。テストで置き換える</summary>
     internal static IPortableShell Shell { get; set; } = new PortableShell();
 
@@ -61,6 +64,7 @@ public static class PortableDevices
     {
         var cts = new CancellationTokenSource();
         Interlocked.Exchange(ref _openCts, cts)?.Cancel();
+        Interlocked.Exchange(ref _findCts, null)?.Cancel();
         try
         {
             return Run(token => OpenCore(path, token), cts.Token);
@@ -101,6 +105,35 @@ public static class PortableDevices
         try
         {
             return Run(token => LoadFolder(path, token), default);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// フォルダの直下から、最初に見つかったファイルを取得する。探している間に <see cref="Open"/> が呼ばれた場合は、中止する。
+    /// </summary>
+    /// <param name="isMatch">名前から、対象のファイルかどうかを判定する処理</param>
+    /// <param name="maxCount">調べる項目の数の上限</param>
+    /// <returns>見つからない場合と、読み込めない場合は null</returns>
+    /// <exception cref="OperationCanceledException">中止された場合</exception>
+    internal static PortableFileEntry? FindFile(string path, Func<string, bool> isMatch, int maxCount, CancellationToken token)
+    {
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Interlocked.Exchange(ref _findCts, cts);
+        try
+        {
+            return Run(ct =>
+            {
+                if (GetDevicePath(path) is not { } devicePath || FindFolder(path, devicePath, ct) is not { } folder)
+                    return null;
+
+                return Shell.FindFile(folder.Item, isMatch, maxCount, ct) is { } file
+                    ? new PortableFileEntry($@"{folder.Path}\{ToFileName(file.Name)}", file)
+                    : null;
+            }, cts.Token);
         }
         catch (IOException)
         {
