@@ -20,8 +20,12 @@ public interface IFolderView
     /// 一覧にフォルダを表示する。表示中のフォルダの場合は、読み込み直す。
     /// </summary>
     /// <param name="focus">ファイルか先頭の項目を選択して、フォーカスを移すかどうか</param>
+    /// <param name="entry">「戻る」「進む」の場合は、移動先の履歴。検索と選択も元に戻す</param>
     /// <returns>ファイルが指定されていて、一覧で選択できなかった場合は false</returns>
-    bool ShowFolder(AddressTarget target, bool focus);
+    bool ShowFolder(AddressTarget target, bool focus, FolderHistoryEntry? entry);
+
+    /// <summary>一覧で選択しているファイルかフォルダのパス。ない場合は null</summary>
+    string? SelectedPath { get; }
 
     /// <summary>
     /// ツリーでフォルダを探して選択する。ツリーにないフォルダ（ネットワーク共有など）の場合は、選択を外す。
@@ -224,6 +228,22 @@ public sealed class FolderNavigator(IFolderView view)
         view.ShowMessage(treeItem != null ? "読み込めませんでした" : "見つかりません");
     }
 
+    /// <summary>
+    /// 今のフォルダで行った検索を、履歴に加える。一覧を検索の結果に変える前に呼び出す。
+    /// </summary>
+    /// <param name="search">検索をやめて、元の一覧に戻す場合は null</param>
+    public void SetSearch(FolderSearch? search)
+    {
+        SaveSelection();
+        History.SetSearch(search);
+    }
+
+    private void SaveSelection()
+    {
+        if (History.Current is { } current)
+            current.SelectedPath = view.SelectedPath;
+    }
+
     private async Task OpenAsync(AddressTarget target, FolderHistoryEntry? entry = null, IFolderItem? treeItem = null)
     {
         var version = _version;
@@ -233,8 +253,9 @@ public sealed class FolderNavigator(IFolderView view)
             !await view.SelectInTreeAsync(treePath, isTreePath: true, () => IsCurrent(version)))
             return;
 
+        SaveSelection();
         CurrentFolder = target.Folder;
-        var selected = view.ShowFolder(target, focus: treeItem == null);
+        var selected = view.ShowFolder(target, focus: treeItem == null, entry);
 
         if (entry != null)
             History.MoveTo(entry);
@@ -243,7 +264,7 @@ public sealed class FolderNavigator(IFolderView view)
 
         // 同じフォルダを開き直した場合も、入力した文字列を実際のパスに揃える
         view.UpdateLocation();
-        if (GetProblem(target, selected) is { } message)
+        if (entry?.Search == null && GetProblem(target, selected) is { } message)
             view.ShowMessage(message);
 
         // ツリーの読み込みには時間がかかることがあるため、一覧を開いた後に選択を合わせる

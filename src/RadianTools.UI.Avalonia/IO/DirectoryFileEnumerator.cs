@@ -17,7 +17,7 @@ public sealed class DirectoryFileEnumerator : IFileEnumerator
         if (!Directory.Exists(_folder))
             yield break;
 
-        foreach (var file in Directory.EnumerateFiles(_folder))
+        foreach (var file in new DirectoryInfo(_folder).EnumerateFiles())
             yield return new DirectoryFileEntry(file);
     }
 

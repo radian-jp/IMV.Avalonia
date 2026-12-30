@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using IMV.Config;
 using IMV.Views;
+using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -16,7 +17,8 @@ public class WindowConfigsTests : TestBase
     private static readonly string[] StateNames =
     [
         nameof(IMVConfig.MainWindowInfo), nameof(IMVConfig.ImageWindowInfo), nameof(IMVConfig.TreeColumnWidth),
-        nameof(IMVConfig.LastFolder), nameof(IMVConfig.AddressHistory)
+        nameof(IMVConfig.LastFolder), nameof(IMVConfig.AddressHistory),
+        nameof(IMVConfig.ThumbnailSortKey), nameof(IMVConfig.ThumbnailSortDescending)
     ];
 
     /// <summary>設定の項目名と値。サムネイルのキャッシュの設定は、中の項目に分ける</summary>
@@ -99,6 +101,7 @@ public class WindowConfigsTests : TestBase
         {
             LastFolder = @"C:\写真", AddressHistory = [@"C:\写真"], TreeColumnWidth = 300,
             MainWindowInfo = new WindowInfo { Left = 1 }, ImageWindowInfo = new WindowInfo { Left = 2 },
+            ThumbnailSortKey = ThumbnailSortKey.Time, ThumbnailSortDescending = true,
             ImageWindowPageMode = ImageWindowPageMode.DoubleLR
         };
         Assert.IsEmpty(GetChanges(current, window.GetConfig(current)));

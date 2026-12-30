@@ -14,8 +14,12 @@ public sealed class ZipFileEntry : IFileEntry
     public long Length { get; }
     public DateTime LastWriteTimeUtc => File.GetLastWriteTimeUtc(_zipPath);
 
-    public ZipFileEntry(string zipPath, long length, string entryFullName)
+    public DateTime ListedTimeUtc { get; }
+
+    /// <param name="entryTime">ZIP に記録されている、中のファイルの更新日時。省略した場合は、ZIP の更新日時を使う</param>
+    public ZipFileEntry(string zipPath, long length, string entryFullName, DateTimeOffset? entryTime = null)
     {
+        ListedTimeUtc = entryTime?.UtcDateTime ?? File.GetLastWriteTimeUtc(zipPath);
         _zipPath = zipPath;
         _entryFullName = entryFullName;
         Length = length;

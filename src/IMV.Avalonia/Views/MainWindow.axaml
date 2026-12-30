@@ -40,6 +40,13 @@
             <Setter Property="Background" Value="#5CB8FF" />
             <Setter Property="Foreground" Value="White" />
         </Style>
+        <Style Selector="ToggleButton#subfoldersButton:checked /template/ ContentPresenter">
+            <Setter Property="Background" Value="#4A6E94" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="ToggleButton#subfoldersButton:checked:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#5A80A8" />
+        </Style>
         <Style Selector="TextBlock.addressError">
             <Setter Property="Foreground" Value="#FF9A9A" />
         </Style>
@@ -237,12 +244,81 @@
                 ResizeDirection="Columns" />
 
             <!--  右: サムネイル一覧  -->
-            <controls:ThumbnailListView
-                x:Name="thumbnailList"
-                Grid.Column="2"
-                FolderInvoked="OnFolderInvoked"
-                ItemDoubleClick="OnThumbnailDoubleClick"
-                SelectedIndex="{Binding SelectedThumbnailIndex, Mode=TwoWay}" />
+            <DockPanel Grid.Column="2">
+
+                <!--  検索と並べ替え  -->
+                <Grid
+                    Margin="4,2,4,4"
+                    ClipToBounds="True"
+                    ColumnDefinitions="*,Auto,Auto,Auto"
+                    DockPanel.Dock="Top"
+                    RowDefinitions="Auto,Auto">
+                    <TextBox
+                        x:Name="searchBox"
+                        MinHeight="28"
+                        Padding="8,4"
+                        VerticalContentAlignment="Center"
+                        PlaceholderText="名前で検索（Enter で決定）" />
+                    <ToggleButton
+                        x:Name="subfoldersButton"
+                        Grid.Column="1"
+                        MinHeight="28"
+                        Margin="4,0,0,0"
+                        Padding="8,2"
+                        VerticalContentAlignment="Center"
+                        Content="サブフォルダも検索"
+                        ToolTip.Tip="オンにすると、次に Enter を押したときに、サブフォルダの中も探します" />
+                    <ComboBox
+                        x:Name="sortKeyBox"
+                        Grid.Column="2"
+                        MinHeight="28"
+                        Margin="12,0,0,0"
+                        Padding="8,2"
+                        ToolTip.Tip="並び順（フォルダは、いつも名前の順）">
+                        <ComboBoxItem Content="名前" Tag="{x:Static controls:ThumbnailSortKey.Name}" />
+                        <ComboBoxItem Content="更新日時" Tag="{x:Static controls:ThumbnailSortKey.Time}" />
+                        <ComboBoxItem Content="サイズ" Tag="{x:Static controls:ThumbnailSortKey.Size}" />
+                    </ComboBox>
+                    <Button
+                        x:Name="sortDirectionButton"
+                        Grid.Column="3"
+                        Margin="2,0,0,0"
+                        VerticalAlignment="Center"
+                        Classes="toolButton"
+                        Click="OnSortDirectionClick">
+                        <Panel>
+                            <PathIcon x:Name="sortAscendingIcon" Data="M6,0 L12,10 H0 Z" />
+                            <PathIcon x:Name="sortDescendingIcon" Data="M0,0 H12 L6,10 Z" />
+                        </Panel>
+                    </Button>
+
+                    <!--  件数（検索中と、検索や絞り込みの結果を表示しているときだけ）  -->
+                    <StackPanel
+                        x:Name="searchStatusBar"
+                        Grid.Row="1"
+                        Grid.ColumnSpan="4"
+                        Height="28"
+                        Margin="4,4,0,0"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <TextBlock x:Name="searchStatus" VerticalAlignment="Center" />
+                        <Button
+                            x:Name="searchCancelButton"
+                            Padding="8,2"
+                            VerticalAlignment="Stretch"
+                            VerticalContentAlignment="Center"
+                            Click="OnSearchCancelClick"
+                            Content="中止"
+                            ToolTip.Tip="探すのをやめ、見つかったものを表示します" />
+                    </StackPanel>
+                </Grid>
+
+                <controls:ThumbnailListView
+                    x:Name="thumbnailList"
+                    FolderInvoked="OnFolderInvoked"
+                    ItemDoubleClick="OnThumbnailDoubleClick"
+                    SelectedIndex="{Binding SelectedThumbnailIndex, Mode=TwoWay}" />
+            </DockPanel>
 
         </Grid>
     </DockPanel>

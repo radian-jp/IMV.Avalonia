@@ -12,7 +12,7 @@
         </FluentTheme>
 
         <!--  スクロールバーを自動で細くせず、常に通常の太さで表示する  -->
-        <Style Selector="TreeView, ListBox">
+        <Style Selector="ListBox">
             <Setter Property="ScrollViewer.AllowAutoHide" Value="False" />
         </Style>
     </Application.Styles>

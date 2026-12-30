@@ -24,6 +24,9 @@ public class ImageContextMenu : ContextMenu
     // ContextMenu のテーマをそのまま使う
     protected override Type StyleKeyOverride => typeof(ContextMenu);
 
+    /// <summary>検索の結果から、ファイルのあるフォルダを開く処理。設定しない場合は、項目を表示しない</summary>
+    public Func<ThumbnailItemViewModel, Task>? OpenLocation { get; init; }
+
     /// <param name="owner">メニューを表示するコントロール</param>
     /// <param name="getItem">表示時に対象アイテムを取得する関数。null を返すとメニューを表示しない</param>
     public ImageContextMenu(Control owner, Func<ThumbnailItemViewModel?> getItem)
@@ -39,6 +42,14 @@ public class ImageContextMenu : ContextMenu
         var itemExplorer = new MenuItem { Header = "エクスプローラーで開く" };
         itemExplorer.Click += async (_, _) => await OpenWithExplorerAsync();
 
+        var itemLocation = new MenuItem { Header = "ファイルの場所を開く" };
+        itemLocation.Click += async (_, _) =>
+        {
+            if (_vm != null && OpenLocation != null)
+                await OpenLocation(_vm);
+        };
+
+        Items.Add(itemLocation);
         Items.Add(itemOpen);
         Items.Add(itemExplorer);
         Items.Add(itemImageCopy);
@@ -52,6 +63,7 @@ public class ImageContextMenu : ContextMenu
             itemExplorer.IsVisible = _vm?.Kind == ThumbnailItemKind.Folder;
             itemOpen.IsVisible = !itemExplorer.IsVisible;
             itemImageCopy.IsVisible = _vm?.IsFolder == false;
+            itemLocation.IsVisible = _vm?.Location != null && OpenLocation != null;
         };
     }
 

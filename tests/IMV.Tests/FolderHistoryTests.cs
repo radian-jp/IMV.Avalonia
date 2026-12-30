@@ -81,4 +81,34 @@ public class FolderHistoryTests
         history.Visit(new FolderHistoryEntry("c"));
         Assert.AreEqual("b", history.Previous?.Folder);
     }
+
+    [TestMethod]
+    public void 検索をやり直すと入れ替えてやめると元に戻る()
+    {
+        var history = Create("a", "b");
+        history.SetSearch(null);
+        history.SetSearch(new FolderSearch("1"));
+        history.SetSearch(new FolderSearch("2"));
+        Assert.AreEqual(("b", "2"), (history.Current?.Folder, history.Current?.Search?.Text));
+        Assert.AreEqual(("b", null), (history.Previous?.Folder, history.Previous?.Search));
+        CollectionAssert.AreEqual(new[] { "b", "a" }, history.Recent);
+
+        history.SetSearch(null);
+        Assert.IsNull(history.Current?.Search);
+        Assert.AreEqual("a", history.Previous?.Folder);
+        Assert.AreEqual("2", history.Next?.Search?.Text, "「進む」で結果に戻れる");
+    }
+
+    [TestMethod]
+    public void 検索する前のフォルダが履歴から消えていても検索をやめられる()
+    {
+        var history = Create("a");
+        history.SetSearch(new FolderSearch("1"));
+        history.MaxCount = 1;
+        history.SetSearch(null);
+        Assert.AreEqual(new FolderHistoryEntry("a"), history.Current);
+        Assert.IsNull(history.Previous);
+
+        new FolderHistory().SetSearch(new FolderSearch("1"));
+    }
 }

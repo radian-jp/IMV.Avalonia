@@ -26,6 +26,12 @@ public interface IFileEntry
     /// <summary>更新日時。ZIP内や、PDFなどのページの場合は、元のファイルの更新日時</summary>
     DateTime LastWriteTimeUtc { get; }
 
+    /// <summary>並べ替えに使う更新日時。一覧を作ったときの値で、ZIP の中では、中のファイルの日時になる</summary>
+    DateTime ListedTimeUtc => LastWriteTimeUtc;
+
+    /// <summary>並べ替えに使うサイズ。一覧を作ったときの値</summary>
+    long ListedLength => Length;
+
     Task<Stream> OpenReadAsync(CancellationToken token = default);
 }
 

@@ -38,7 +38,10 @@ public partial class MainWindow : Window, IFolderView
         InitializeComponent();
 
         thumbnailList.ImageFactory = IMVImageFactory.Shared;
-        thumbnailList.ContextMenu = new ImageContextMenu(thumbnailList, () => thumbnailList.SelectedItem);
+        thumbnailList.ContextMenu = new ImageContextMenu(thumbnailList, () => thumbnailList.SelectedItem)
+        {
+            OpenLocation = item => _navigator!.OpenPathAsync(item.FileEntry?.LogicalPath.Replace('/', '\\') ?? item.Location!)
+        };
 
         // 一覧と画像ウィンドウで、選択中の画像を共有する
         DataContext = ImageViewState.Shared;
@@ -66,6 +69,7 @@ public partial class MainWindow : Window, IFolderView
 
         // ウィンドウ状態を復元
         config.MainWindowInfo.Restore(this);
+        InitializeSearch(config);
 
         if (!string.IsNullOrEmpty(config.LastFolder))
             Opened += async (_, _) => await _navigator.RestoreAsync(config.LastFolder);
@@ -106,6 +110,7 @@ public partial class MainWindow : Window, IFolderView
         if (!_closing)
         {
             _closing = true;
+            StopSearch();
             SaveAndRelease(out var exitMode);
 
             // Windows の終了時は、待つとシャットダウンを妨げるため破棄する
@@ -160,6 +165,7 @@ public partial class MainWindow : Window, IFolderView
         // 終了時の保存を行わないようにし、削除が終わるまでは閉じられないようにする
         _closing = true;
         _waitingToClose = true;
+        StopSearch();
         IsEnabled = false;
         try
         {
@@ -219,6 +225,8 @@ public partial class MainWindow : Window, IFolderView
         config.MainWindowInfo = WindowInfo.FromWindow(this);
         config.TreeColumnWidth = FolderTreeColumn.ActualWidth;
         config.LastFolder = _navigator.FolderToRestore;
+        config.ThumbnailSortKey = thumbnailList.SortKey;
+        config.ThumbnailSortDescending = thumbnailList.SortDescending;
         config.AddressHistory = [.. _navigator.History.Recent];
         IMVConfig.Shared.Save(config);
         exitMode = config.ThumbnailCacheOnExit;
@@ -269,20 +277,29 @@ public partial class MainWindow : Window, IFolderView
             await _navigator.UpdateDrivesAsync(e);
     }
 
+    string? IFolderView.SelectedPath => thumbnailList.SelectedItem?.FullPath;
+
     bool IFolderView.IsListEmpty => thumbnailList.Items.Count == 0;
 
-    bool IFolderView.ShowFolder(AddressTarget target, bool focus)
+    bool IFolderView.ShowFolder(AddressTarget target, bool focus, FolderHistoryEntry? entry)
     {
+        ClearSearch();
+        if (entry?.Search is { } search)
+            RestoreSearch(search);
+
         // 表示中のフォルダの場合も、後から追加されたファイルを表示する
-        if (thumbnailList.Folder == target.Folder)
+        if (entry?.Search is { Folders: { } folders, Files: { } files })
+            thumbnailList.ShowSearchResult(target.Folder, folders, files);
+        else if (thumbnailList.Folder == target.Folder)
             thumbnailList.Reload();
         else
             thumbnailList.Folder = target.Folder;
+        UpdateSearchStatus();
 
         if (target.FileName != null)
             return thumbnailList.SelectItem(target.FileName);
 
-        if (focus)
+        if (focus && (entry?.SelectedPath is not { } path || !thumbnailList.SelectPath(path)))
             thumbnailList.SelectFirstItem();
         return true;
     }

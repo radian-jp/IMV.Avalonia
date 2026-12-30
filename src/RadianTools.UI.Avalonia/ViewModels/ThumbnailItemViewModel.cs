@@ -32,6 +32,14 @@ public class ThumbnailItemViewModel : ViewModelBase
         ? Path.GetFileName(FolderPath)
         : FileEntry?.DisplayName ?? string.Empty;
 
+    /// <summary>フォルダかファイルのパス</summary>
+    public string? FullPath => FolderPath ?? FileEntry?.LogicalPath;
+
+    /// <summary>検索の結果の場合に、このファイルやフォルダのある場所。通常の一覧では null</summary>
+    public string? Location { get; init; }
+
+    public string ToolTipText => Location == null ? DisplayName : $"{DisplayName}\n{Location}";
+
     public Bitmap? Thumbnail
     {
         get => _thumbnail;

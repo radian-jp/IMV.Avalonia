@@ -1,6 +1,7 @@
 ﻿namespace IMV.Config;
 
 using IMV.Views;
+using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
 
 /// <summary>アプリの終了時に、キャッシュへの登録が終わっていないサムネイルの扱い</summary>
@@ -96,6 +97,10 @@ public class IMVConfig
         };
     }
 
+    // 一覧の並び順。フォルダごとではなく、全体で1つ
+    public ThumbnailSortKey ThumbnailSortKey { get; set; } = ThumbnailSortKey.Name;
+    public bool ThumbnailSortDescending { get; set; } = false;
+
     // ImageWindow設定
     public WindowInfo ImageWindowInfo { get; set; } = new WindowInfo();
     public ImageWindowPageMode ImageWindowPageMode { get; set; } = ImageWindowPageMode.DoubleRL;
@@ -122,5 +127,7 @@ public class IMVConfig
         TreeColumnWidth = source.TreeColumnWidth;
         LastFolder = source.LastFolder;
         AddressHistory = source.AddressHistory;
+        ThumbnailSortKey = source.ThumbnailSortKey;
+        ThumbnailSortDescending = source.ThumbnailSortDescending;
     }
 }

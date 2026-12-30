@@ -30,7 +30,7 @@ public sealed class ZipFileEnumerator : IFileEnumerator
             if (!IsTarget(entry.FullName))
                 continue;
 
-            yield return new ZipFileEntry(_zipPath, entry.Length, entry.FullName);
+            yield return new ZipFileEntry(_zipPath, entry.Length, entry.FullName, entry.LastWriteTime);
         }
     }
 

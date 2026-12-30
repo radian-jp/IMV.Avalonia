@@ -23,8 +23,12 @@ public class FolderNavigatorTests : TestBase
         /// <summary>ツリーの検索が終わるまで待たせる場合に設定する</summary>
         public Task TreeSearch { get; set; } = Task.CompletedTask;
 
-        public bool ShowFolder(AddressTarget target, bool focus)
+        public string? SelectedPath { get; set; }
+        public FolderHistoryEntry? Entry { get; private set; }
+
+        public bool ShowFolder(AddressTarget target, bool focus, FolderHistoryEntry? entry)
         {
+            Entry = entry;
             Target = target;
             Calls.Add($"一覧 {target.Folder}{(focus ? " フォーカス" : "")}");
             return target.FileName == null || CanSelectFile;
@@ -236,5 +240,36 @@ public class FolderNavigatorTests : TestBase
 
         await _navigator.OpenFromTreeAsync(Item(Path.Combine(Folder, "c.pdf")));
         Assert.AreEqual("読み込めませんでした", _view.Message);
+    });
+
+    [TestMethod]
+    public Task 検索の結果と選択に戻る() => RunOnUI(async () =>
+    {
+        await _navigator.OpenFolderAsync(Folder);
+        _view.SelectedPath = "検索前の選択";
+        var search = new FolderSearch("a", [_a], []);
+        _navigator.SetSearch(search);
+
+        _view.SelectedPath = _a;
+        await _navigator.OpenFolderAsync(_a);
+        Assert.IsNull(_view.Entry);
+
+        await _navigator.MoveInHistoryAsync(_navigator.History.Previous);
+        Assert.AreSame(search, _view.Entry?.Search);
+        Assert.AreEqual(_a, _view.Entry?.SelectedPath);
+        Assert.AreEqual(Folder, _navigator.CurrentFolder);
+
+        await _navigator.MoveInHistoryAsync(_navigator.History.Previous);
+        Assert.AreEqual(new FolderHistoryEntry(Folder) { SelectedPath = "検索前の選択" }, _view.Entry);
+        Assert.IsNull(_navigator.History.Previous);
+
+        await _navigator.MoveInHistoryAsync(_navigator.History.Next);
+        await _navigator.MoveInHistoryAsync(_navigator.History.Next);
+        Assert.AreEqual(_a, _navigator.CurrentFolder);
+
+        // 結果が0件で、開けない PDF などと間違えたメッセージを出さない
+        _view.IsListEmpty = true;
+        await _navigator.MoveInHistoryAsync(_navigator.History.Previous);
+        Assert.IsNull(_view.Message);
     });
 }

@@ -177,7 +177,10 @@ public partial class ThumbnailListView : UserControl, IDisposable
         if (change.Property == SelectedIndexProperty)
             OnSelectedIndexChanged(change.GetNewValue<int>());
         else if (change.Property == FolderProperty)
-            OnFolderChanged(change.GetOldValue<string?>(), change.GetNewValue<string?>());
+        {
+            if (!_skipLoadingFolder)
+                OnFolderChanged(change.GetOldValue<string?>(), change.GetNewValue<string?>());
+        }
         else if (change.Property == LoadThreadsProperty)
             UpdateSemaphore();
         else if (change.Property == CacheInfoProperty)
@@ -320,6 +323,21 @@ public partial class ThumbnailListView : UserControl, IDisposable
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// 指定したパスのフォルダかファイルを選択し、見える位置までスクロールしてフォーカスを移します。
+    /// </summary>
+    /// <param name="path"><see cref="ThumbnailItemViewModel.FullPath"/> の値</param>
+    /// <returns>一覧に見つかった場合は true。</returns>
+    public bool SelectPath(string path)
+    {
+        var index = _entries.ToList().FindIndex(x => path.Equals(x.FullPath, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+            return false;
+
+        SelectAndFocus(index);
+        return true;
     }
 
     /// <summary>
@@ -515,6 +533,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
         // 既存のロード処理をキャンセル
         CancelLoading(null);
 
+        IsSearchResult = false;
         _isLoadingFolder = true;
         try
         {
@@ -562,11 +581,129 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
     private static readonly RsImageFactory _stillImageFactory = new();
 
-    private void LoadEntries()
+    #region 並べ替え、絞り込み、検索の結果
+
+    /// <summary>絞り込む前の、すべてのフォルダとファイル。</summary>
+    private readonly List<ThumbnailItemViewModel> _allFolders = [], _allFiles = [];
+
+    /// <summary>並び順。変えた後に <see cref="Rearrange"/> を呼び出す。フォルダは、常に名前の順に並べる。</summary>
+    public ThumbnailSortKey SortKey { get; set; }
+
+    /// <summary>降順に並べるかどうか。</summary>
+    public bool SortDescending { get; set; }
+
+    /// <summary>名前の絞り込み。変えた後に <see cref="Rearrange"/> を呼び出す。</summary>
+    public NameFilter Filter { get; set; } = new("");
+
+    /// <summary>フォルダの内容ではなく、検索の結果を表示しているかどうか。フォルダを読み込み直すと、元の表示に戻る。</summary>
+    public bool IsSearchResult { get; private set; }
+
+    /// <summary>検索の結果を表示するために、内容を読み込まずに <see cref="Folder"/> だけを変えている間は true。</summary>
+    private bool _skipLoadingFolder;
+
+    /// <summary>表示しているフォルダとファイルの数。</summary>
+    public int VisibleCount => _entries.Count;
+
+    /// <summary>絞り込む前の、フォルダとファイルの数。</summary>
+    public int TotalCount => _allFolders.Count + _allFiles.Count;
+
+    /// <summary>
+    /// 読み込み済みのサムネイルと選択を保ったまま、今の並び順と絞り込みで並べ直します。
+    /// </summary>
+    public void Rearrange()
+    {
+        var selected = SelectedItem;
+        ReplaceEntries(() => { }, selected);
+    }
+
+    /// <summary>
+    /// フォルダの内容の代わりに、検索の結果を表示します。
+    /// </summary>
+    /// <param name="folder">検索したフォルダ。<see cref="Folder"/> もこのフォルダになりますが、内容は読み込みません。</param>
+    /// <param name="folders">見つけたフォルダ</param>
+    /// <param name="files">見つけたファイル</param>
+    public void ShowSearchResult(string folder, IEnumerable<string> folders, IEnumerable<IFileEntry> files)
+    {
+        IsSearchResult = true;
+        _skipLoadingFolder = true;
+        try
+        {
+            Folder = folder;
+        }
+        finally
+        {
+            _skipLoadingFolder = false;
+        }
+
+        ReplaceEntries(() =>
+        {
+            _allFolders.Clear();
+            _allFolders.AddRange(folders
+                .Select(x => new ThumbnailItemViewModel { FolderPath = x, Kind = GetFolderKind(x), Location = Path.GetDirectoryName(x) })
+                .OrderBy(x => x.DisplayName, NaturalStringComparer.Shared));
+            _allFiles.Clear();
+            _allFiles.AddRange(files
+                .Select(x => new ThumbnailItemViewModel { FileEntry = x, Location = Path.GetDirectoryName(x.LogicalPath) }));
+        }, null);
+    }
+
+    private void ReplaceEntries(Action update, ThumbnailItemViewModel? selected)
+    {
+        CancelLoading(null);
+        _anchorIndex = null;
+        _isLoadingFolder = true;
+        try
+        {
+            update();
+            ArrangeEntries();
+            var index = selected == null ? -1 : _items.IndexOf(selected);
+            SetCurrentValue(SelectedIndexProperty, _items.Count == 0 ? -1 : Math.Max(0, index));
+        }
+        finally
+        {
+            _isLoadingFolder = false;
+        }
+
+        if (_entries.Count > 0)
+        {
+            var index = Math.Max(0, selected == null ? 0 : _entries.IndexOf(selected));
+            PART_ListBox.SelectedIndex = index;
+            PART_ListBox.ScrollIntoView(index);
+        }
+        PART_ListBox.UpdateLayout();
+        RestartLoading();
+    }
+
+    /// <summary>一覧に表示できるファイルかどうか。</summary>
+    public bool CanShow(IFileEntry file)
+        // サムネイル生成可能なファイルのみ。機器の中の動画は、全体を読み込む必要があるため対象にしない
+        => ImageFactory.CanCreate(file) && (file is not PortableFileEntry || _stillImageFactory.CanCreate(file));
+
+    /// <summary>
+    /// 今の並び順と絞り込みで、<see cref="_entries"/> と <see cref="_items"/> を作り直します。
+    /// </summary>
+    private void ArrangeEntries()
     {
         _items.Clear();
         _entries.Clear();
-        _folderCount = 0;
+
+        foreach (var folder in _allFolders.Where(x => Filter.IsMatch(x.DisplayName)))
+            _entries.Add(folder);
+        _folderCount = _entries.Count;
+
+        foreach (var file in ThumbnailSort.Sort(_allFiles.Where(x => Filter.IsMatch(x.DisplayName)), SortKey, SortDescending))
+        {
+            _items.Add(file);
+            _entries.Add(file);
+        }
+    }
+
+    #endregion
+
+    private void LoadEntries()
+    {
+        _allFolders.Clear();
+        _allFiles.Clear();
 
         // フォルダ内のファイルを走査
         var enumerator = FileEnumeratorFactory.Create(Folder);
@@ -576,27 +713,12 @@ public partial class ThumbnailListView : UserControl, IDisposable
             .OrderBy(x => Path.GetFileName(x), NaturalStringComparer.Shared);
 
         foreach (var folder in folders)
-            _entries.Add(new ThumbnailItemViewModel { FolderPath = folder, Kind = GetFolderKind(folder) });
-        _folderCount = _entries.Count;
+            _allFolders.Add(new ThumbnailItemViewModel { FolderPath = folder, Kind = GetFolderKind(folder) });
 
-        var files = enumerator
-            .Enumerate()
-            .OrderBy(x => x.DisplayName, NaturalStringComparer.Shared);
+        foreach (var file in enumerator.Enumerate().Where(CanShow))
+            _allFiles.Add(new ThumbnailItemViewModel { FileEntry = file });
 
-        foreach (var file in files)
-        {
-            // サムネイル生成可能なファイルのみ追加
-            if (!ImageFactory.CanCreate(file))
-                continue;
-
-            // 機器の中の動画は、全体を読み込む必要があるため対象にしない
-            if (file is PortableFileEntry && !_stillImageFactory.CanCreate(file))
-                continue;
-
-            var item = new ThumbnailItemViewModel { FileEntry = file };
-            _items.Add(item);
-            _entries.Add(item);
-        }
+        ArrangeEntries();
     }
 
     /// <summary>
@@ -944,10 +1066,13 @@ public partial class ThumbnailListView : UserControl, IDisposable
         => Dispatcher.UIThread.Post(() => FolderInvoked?.Invoke(this, new FolderInvokedEventArgs(folder)));
 
     /// <summary>
-    /// 名前が表示しきれていない場合だけ、ツールチップを表示する。
+    /// 名前が表示しきれていない場合と、検索の結果の場合だけ、ツールチップを表示する。
     /// </summary>
     private void Item_ToolTipOpening(object? sender, CancelRoutedEventArgs e)
     {
+        if (sender is StyledElement { DataContext: ThumbnailItemViewModel { Location: not null } })
+            return;
+
         var text = (sender as Visual)?.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault();
         e.Cancel = text == null || !IsTextClipped(text);
     }

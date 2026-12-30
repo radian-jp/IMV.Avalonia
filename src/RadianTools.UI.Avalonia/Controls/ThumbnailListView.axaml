@@ -130,9 +130,9 @@
                     Background="Transparent"
                     BorderThickness="1"
                     ToolTip.ToolTipOpening="Item_ToolTipOpening">
-                    <!--  名前が表示しきれていない場合だけ表示する  -->
+                    <!--  名前が表示しきれていない場合と、検索の結果の場合だけ表示する  -->
                     <ToolTip.Tip>
-                        <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ToolTipText}" TextWrapping="Wrap" />
                     </ToolTip.Tip>
                     <StackPanel>
                         <Panel>
