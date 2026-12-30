@@ -87,6 +87,8 @@ public partial class WindowConfigs : Window
         _editing = config.Clone();
         if (!Enum.IsDefined(_editing.ImageWindowPageMode) || _editing.ImageWindowPageMode == ImageWindowPageMode.NotSet)
             _editing.ImageWindowPageMode = ImageWindowPageMode.Single;
+        if (!IMVConfig.PdfDpiChoices.Contains(_editing.PdfDpi))
+            _editing.PdfDpi = IMVConfig.PdfDpiChoices[0];
         DataContext = _editing;
 
         foreach (var input in this.GetLogicalDescendants().OfType<NumericUpDown>())

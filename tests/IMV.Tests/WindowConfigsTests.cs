@@ -78,7 +78,7 @@ public class WindowConfigsTests : TestBase
         {
             FontSize = 20, ThumbnailSize = 200, ThumbnailNameLines = 0, CheckUpdateOnStartup = true, MaxHistory = 5,
             MaxImageMB = 2048, ThumbnailLoadThreads = 1, MaxThumbnailSearchDepth = 7, MaxThumbnailBufferMB = 0,
-            ImageWindowPageMode = ImageWindowPageMode.DoubleLR, ImagePrefetchMB = 0,
+            ImageWindowPageMode = ImageWindowPageMode.DoubleLR, ImagePrefetchMB = 0, PdfDpi = 400,
             ThumbnailCacheInfo = new ThumbnailCacheInfo
             {
                 Enabled = false, FillMode = ThumbnailFillMode.All, Folder = @"D:\cache", RetentionDays = 0, MaxSizeMB = 100, Quality = 70, SkipThresholdMs = 9
@@ -87,7 +87,8 @@ public class WindowConfigsTests : TestBase
         var window = new WindowConfigs(config);
 
         Assert.AreEqual(20, window.fontSize.Value);
-        Assert.AreEqual((2, 1, 2), (window.pageMode.SelectedIndex, window.checkUpdate.SelectedIndex, window.fillMode.SelectedIndex));
+        Assert.AreEqual((2, 1, 2, 2),
+            (window.pageMode.SelectedIndex, window.checkUpdate.SelectedIndex, window.fillMode.SelectedIndex, window.pdfDpi.SelectedIndex));
         Assert.AreEqual((false, @"D:\cache"), (window.cacheEnabled.IsChecked, window.cacheFolder.Text));
         Assert.IsEmpty(GetChanges(config, window.GetConfig(config)));
         return Task.CompletedTask;
@@ -114,11 +115,13 @@ public class WindowConfigsTests : TestBase
     [TestMethod]
     public Task 範囲の外の値と空の欄を直す() => RunOnUI(() =>
     {
-        var config = new IMVConfig { FontSize = 100, ThumbnailSize = 1, MaxImageMB = 0, ImageWindowPageMode = ImageWindowPageMode.NotSet };
+        var config = new IMVConfig { FontSize = 100, ThumbnailSize = 1, MaxImageMB = 0, PdfDpi = 1000, ImageWindowPageMode = ImageWindowPageMode.NotSet };
         var window = new WindowConfigs(config);
         var result = window.GetConfig(config);
         Assert.AreEqual((IMVConfig.MaxFontSize, IMVConfig.MinThumbnailSize, IMVConfig.MinMaxImageMB, ImageWindowPageMode.Single),
             (result.FontSize, result.ThumbnailSize, result.MaxImageMB, result.ImageWindowPageMode));
+
+        Assert.AreEqual(200, result.PdfDpi, "選べない値");
 
         // 1文字ずつ消した場合。途中の「2」ではなく、表示したときの値に戻る
         window.maxHistory.Value = 2;

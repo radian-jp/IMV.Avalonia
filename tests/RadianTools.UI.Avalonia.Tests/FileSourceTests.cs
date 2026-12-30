@@ -210,6 +210,32 @@ public class FileSourceTests : TestBase
     }
 
     [TestMethod]
+    public async Task PDFの解像度を変えると描き直す()
+    {
+        using var document = new PagedDocument(new DirectoryFileEntry(WriteFile("a.pdf", Samples.Pdf(SKColors.Red))));
+        var entry = FileEnumeratorFactory.Create(Path.Combine(Folder, "a.pdf")).Enumerate().Single();
+        using var factory = new RsImageFactory();
+        using var image = await LoadedImage.LoadAsync(factory, entry, CancellationToken.None);
+        Assert.IsTrue(await image!.IsCurrentAsync());
+        try
+        {
+            PagedDocument.ViewDpi = 400;
+            Assert.IsFalse(await image.IsCurrentAsync());
+            using var bitmap = await Task.Run(() => document.RenderPage(0, null));
+            Assert.AreEqual(new Avalonia.PixelSize(2400, 4800), bitmap.PixelSize);
+
+            // サムネイルの大きさは変わらない
+            using var thumbnail = await Task.Run(() => document.RenderPage(0, new Avalonia.Size(100, 100)));
+            Assert.AreEqual(new Avalonia.PixelSize(50, 100), thumbnail.PixelSize);
+        }
+        finally
+        {
+            PagedDocument.ViewDpi = PagedDocument.DefaultViewDpi;
+        }
+        Assert.IsTrue(await image.IsCurrentAsync());
+    }
+
+    [TestMethod]
     public void 読み込み済みの文書は更新されるまで再利用する()
     {
         var path = WriteFile("a.pdf", Samples.Pdf(SKColors.Red));

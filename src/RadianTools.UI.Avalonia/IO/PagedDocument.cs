@@ -12,12 +12,33 @@ namespace RadianTools.UI.IO;
 /// </summary>
 public sealed class PagedDocument : IDisposable
 {
-    /// <summary>PDF を画面に表示するときの解像度</summary>
-    private const float ViewDpi = 200;
+    /// <summary><see cref="ViewDpi"/> の初期値</summary>
+    public const int DefaultViewDpi = 200;
 
-    /// <summary>PDF を画面に表示するときの長辺の範囲（ピクセル）。小さなページは拡大し、大きなページは縮小する</summary>
+    /// <summary>
+    /// PDF を画面に表示するときの解像度。上げると、拡大してもぼやけにくくなるが、描画の時間とメモリ使用量が増える。
+    /// アプリ全体で共通で、サムネイルには影響しない
+    /// </summary>
+    public static int ViewDpi
+    {
+        get => _viewDpi;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            _viewDpi = value;
+        }
+    }
+    private static volatile int _viewDpi = DefaultViewDpi;
+
+    /// <summary>
+    /// 初期値の解像度で、PDF を画面に表示するときの長辺の範囲（ピクセル）。小さなページは拡大し、大きなページは縮小する。
+    /// 解像度を変えると、同じ割合で変わる
+    /// </summary>
     private const float MinViewPixels = 2400;
     private const float MaxViewPixels = 6000;
+
+    /// <summary>描画できる画素数。rsimage の上限（512MB）より、端数の分だけ小さくする</summary>
+    private const double MaxRenderPixels = 512.0 * 1024 * 1024 / 4 * 0.999;
 
     /// <summary>
     /// PDF を縮小して表示するときに、描画する大きさの倍率。
@@ -134,8 +155,13 @@ public sealed class PagedDocument : IDisposable
         if (info.kind == RSIPageKind.Raster)
             return (0, 0);
 
-        var pixels = (uint)Math.Clamp(Math.Max(info.width, info.height) / 72 * ViewDpi, MinViewPixels, MaxViewPixels);
-        return (pixels, pixels);
+        var dpi = ViewDpi;
+        var (longSide, shortSide) = (Math.Max(info.width, info.height), Math.Min(info.width, info.height));
+        var pixels = Math.Clamp(longSide / 72 * DefaultViewDpi, MinViewPixels, MaxViewPixels) * dpi / DefaultViewDpi;
+
+        // 図面などの大きなページは、描画できる大きさに収める
+        var side = (uint)Math.Min(pixels, Math.Sqrt(MaxRenderPixels * longSide / shortSide));
+        return (side, side);
     }
 
     private RSIPageInfo GetPageInfo(int index)

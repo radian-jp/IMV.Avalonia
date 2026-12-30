@@ -105,6 +105,7 @@ public partial class MainWindow : Window, IFolderView
         thumbnailList.MaxBufferSize = config.MaxThumbnailBufferMB * 1024L * 1024;
         RsImageFactory.MaxImageBytes =
             Math.Clamp(config.MaxImageMB, IMVConfig.MinMaxImageMB, IMVConfig.MaxMaxImageMB) * 1024L * 1024;
+        PagedDocument.ViewDpi = IMVConfig.PdfDpiChoices.Contains(config.PdfDpi) ? config.PdfDpi : IMVConfig.PdfDpiChoices[0];
         thumbnailList.CacheInfo = config.GetResolvedThumbnailCacheInfo();
         if (!config.CheckUpdateOnStartup)
             updateButton.IsVisible = false;
@@ -506,6 +507,7 @@ public partial class MainWindow : Window, IFolderView
         var searchDepth = thumbnailList.MaxSearchDepth;
         var bufferSize = thumbnailList.MaxBufferSize;
         var maxImageBytes = RsImageFactory.MaxImageBytes;
+        var pdfDpi = PagedDocument.ViewDpi;
         ApplyConfig(config);
         UpdateNavigationButtons();
 
@@ -523,6 +525,8 @@ public partial class MainWindow : Window, IFolderView
         {
             imageWindow.SetPrefetchLimit(config.ImagePrefetchMB);
             await imageWindow.SetPageModeAsync(config.ImageWindowPageMode);
+            if (pdfDpi != PagedDocument.ViewDpi)
+                await imageWindow.ReloadPagesAsync();
         }
     }
 

@@ -699,6 +699,15 @@ public partial class ImageWindow : Window
         await RefreshAsync();
     }
 
+    /// <summary>
+    /// PDF のページを表示している場合に、今の解像度で表示し直す。
+    /// </summary>
+    public async Task ReloadPagesAsync()
+    {
+        if (_currentLeft?.FileEntry is IRenderableFileEntry || _currentRight?.FileEntry is IRenderableFileEntry)
+            await RefreshAsync();
+    }
+
     private void OnPageModeChanged(ImageWindowPageMode newValue)
     {
         ApplyPageModeLayout(newValue);

@@ -3,6 +3,7 @@
 using IMV.Views;
 using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
+using RadianTools.UI.IO;
 
 public class IMVConfig
 {
@@ -93,6 +94,12 @@ public class IMVConfig
     // ImageWindow設定
     public WindowInfo ImageWindowInfo { get; set; } = new WindowInfo();
     public ImageWindowPageMode ImageWindowPageMode { get; set; } = ImageWindowPageMode.DoubleRL;
+
+    /// <summary>PDF の解像度（dpi）として選べる値。先頭が初期値</summary>
+    public static readonly int[] PdfDpiChoices = [PagedDocument.DefaultViewDpi, 300, 400];
+
+    /// <summary>画像ウィンドウで表示する PDF の解像度（dpi）。上げると、拡大してもぼやけにくくなる</summary>
+    public int PdfDpi { get; set; } = PagedDocument.DefaultViewDpi;
 
     /// <summary>次と前のページの画像を先に読み込んでおくための、メモリの上限（MB）。0 は先に読み込まない</summary>
     public int ImagePrefetchMB { get; set; } = 512;

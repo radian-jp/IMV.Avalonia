@@ -147,6 +147,32 @@
                         </Grid>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
+                                <TextBlock Text="PDF の解像度（dpi）" />
+                                <TextBlock Classes="note" Text="画像ウィンドウで、ページを描く細かさです。上げると、拡大してもぼやけにくくなりますが、表示に時間がかかります。&#10;A4 の1ページで使うメモリは、200 で約 16MB、300 で約 35MB、400 で約 62MB です。" />
+                            </StackPanel>
+                            <ComboBox
+                                x:Name="pdfDpi"
+                                SelectedValue="{Binding PdfDpi}"
+                                SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}">
+                                <ComboBoxItem Content="200">
+                                    <ComboBoxItem.Tag>
+                                        <x:Int32>200</x:Int32>
+                                    </ComboBoxItem.Tag>
+                                </ComboBoxItem>
+                                <ComboBoxItem Content="300">
+                                    <ComboBoxItem.Tag>
+                                        <x:Int32>300</x:Int32>
+                                    </ComboBoxItem.Tag>
+                                </ComboBoxItem>
+                                <ComboBoxItem Content="400">
+                                    <ComboBoxItem.Tag>
+                                        <x:Int32>400</x:Int32>
+                                    </ComboBoxItem.Tag>
+                                </ComboBoxItem>
+                            </ComboBox>
+                        </Grid>
+                        <Grid Classes="item" ColumnDefinitions="*,Auto">
+                            <StackPanel>
                                 <TextBlock Text="アドレス履歴の最大件数" />
                             </StackPanel>
                             <NumericUpDown
