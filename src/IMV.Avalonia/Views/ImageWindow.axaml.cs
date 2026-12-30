@@ -153,6 +153,7 @@ public partial class ImageWindow : Window
         LeftImage.ContextMenu = CreateMenu(LeftImage);
         RightImage.ContextMenu = CreateMenu(RightImage);
         InitializeZoom();
+        InitializeZoomBar();
 
         _initialized = true;
     }
@@ -601,6 +602,12 @@ public partial class ImageWindow : Window
             _heldKey = e.Key;
         }
 
+        if (ZoomInput.IsFocused && e.Key != Key.F11)
+        {
+            e.Handled = HandleZoomInputKey(e.Key);
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.F11:
@@ -616,6 +623,7 @@ public partial class ImageWindow : Window
                 break;
 
             case Key.D0 or Key.NumPad0 when e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                _keepsActualSize = false;
                 ResetView(LeftImage, RightImage);
                 break;
 
@@ -643,8 +651,7 @@ public partial class ImageWindow : Window
 
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            _view.ZoomTo(_view.Zoom * Math.Pow(ZoomStep, e.Delta.Y), e.GetPosition(ImageGrid));
-            ApplyView();
+            ZoomBy(Math.Pow(ZoomStep, e.Delta.Y), e.GetPosition(ImageGrid));
         }
         else
         {

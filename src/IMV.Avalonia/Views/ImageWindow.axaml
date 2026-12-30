@@ -100,7 +100,7 @@
             x:Name="TopBar"
             Grid.Row="0"
             Background="#2D2D2D"
-            ColumnDefinitions="Auto,*,Auto"
+            ColumnDefinitions="Auto,*,Auto,Auto"
             ZIndex="1">
 
             <StackPanel Grid.Column="0" Orientation="Horizontal">
@@ -195,9 +195,96 @@
                 SmallChange="1"
                 ValueChanged="PageSlider_ValueChanged" />
 
+            <!--  拡大  -->
+            <StackPanel
+                x:Name="ZoomPanel"
+                Grid.Column="2"
+                Orientation="Horizontal">
+                <Border
+                    Width="1"
+                    Height="32"
+                    Margin="8,0,5,0"
+                    BorderBrush="#555"
+                    BorderThickness="1" />
+
+                <Button
+                    x:Name="FitButton"
+                    Height="32"
+                    Padding="7,0"
+                    Click="FitButton_Click"
+                    Focusable="False"
+                    ToolTip.Tip="ウィンドウに合わせる">
+                    <PathIcon
+                        Width="18"
+                        Height="16"
+                        Data="F0 M0,0 H18 V16 H0 Z M2,2 H16 V14 H2 Z M4.5,4.5 H13.5 V11.5 H4.5 Z" />
+                </Button>
+
+                <!--  1:1  -->
+                <Button
+                    x:Name="ActualSizeButton"
+                    Height="32"
+                    Margin="3,0,0,0"
+                    Padding="7,0"
+                    Click="ActualSizeButton_Click"
+                    Focusable="False"
+                    ToolTip.Tip="原寸で表示">
+                    <PathIcon
+                        Width="18"
+                        Height="12"
+                        Data="M0,2 L3,0 H5 V12 H2.5 V3 L0,4.5 Z M8,3 H10.5 V5.5 H8 Z M8,8 H10.5 V10.5 H8 Z M13,2 L16,0 H18 V12 H15.5 V3 L13,4.5 Z" />
+                </Button>
+
+                <RepeatButton
+                    x:Name="ZoomOutButton"
+                    Height="32"
+                    Margin="3,0,0,0"
+                    Padding="8,0"
+                    Background="Transparent"
+                    Click="ZoomStepButton_Click"
+                    Focusable="False"
+                    ToolTip.Tip="縮小（Ctrl + ホイール）">
+                    <PathIcon
+                        Width="12"
+                        Height="2"
+                        Data="M0,0 H12 V2 H0 Z" />
+                </RepeatButton>
+
+                <TextBox
+                    x:Name="ZoomInput"
+                    Width="58"
+                    Height="24"
+                    MinHeight="0"
+                    Padding="2,0"
+                    VerticalAlignment="Center"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center" />
+
+                <RepeatButton
+                    x:Name="ZoomInButton"
+                    Height="32"
+                    Padding="8,0"
+                    Background="Transparent"
+                    Click="ZoomStepButton_Click"
+                    Focusable="False"
+                    ToolTip.Tip="拡大（Ctrl + ホイール）">
+                    <PathIcon
+                        Width="12"
+                        Height="12"
+                        Data="M5,0 H7 V5 H12 V7 H7 V12 H5 V7 H0 V5 H5 Z" />
+                </RepeatButton>
+
+                <Border
+                    Width="1"
+                    Height="32"
+                    Margin="5,0,0,0"
+                    BorderBrush="#555"
+                    BorderThickness="1" />
+            </StackPanel>
+
             <Button
                 x:Name="FullScreenButton"
-                Grid.Column="2"
+                Grid.Column="3"
                 Height="32"
                 Margin="5,0,3,0"
                 Padding="7,0"
@@ -224,7 +311,9 @@
             x:Name="ImageGrid"
             Grid.Row="1"
             ClipToBounds="True"
-            ColumnDefinitions="*,*">
+            ColumnDefinitions="*,*"
+            Focusable="True"
+            KeyboardNavigation.IsTabStop="False">
 
             <Border
                 Grid.Column="0"

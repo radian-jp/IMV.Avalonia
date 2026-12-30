@@ -38,10 +38,10 @@ public partial class ImageWindow
     private void InitializeZoom()
     {
         _pageBorderBrush = ImageGrid.Children.OfType<Border>().First().BorderBrush;
-        ImageGrid.SizeChanged += (_, _) => ApplyView();
+        ImageGrid.SizeChanged += (_, _) => RefreshView();
         foreach (var viewer in new[] { LeftImage, RightImage })
         {
-            viewer.SizeChanged += (_, _) => ApplyView();
+            viewer.SizeChanged += (_, _) => RefreshView();
             // 移動を始めたときではなく、画像が替わるときに戻し、前の画像が縮んで見えないようにする
             viewer.ContentChanging += (_, _) => ResetView(viewer);
 
@@ -72,29 +72,40 @@ public partial class ImageWindow
         var size = ImageGrid.Bounds.Size;
         _view.Resize(size);
 
-        // 左右のページは、それぞれ自分の側だけに表示する。回して上下と外側にはみ出した部分は、動かして見られるようにする
-        var boundary = ImageGrid.ColumnDefinitions[0].ActualWidth;
-        var isDouble = PageMode != ImageWindowPageMode.Single;
-        var content = new Rect(size);
-        foreach (var viewer in new[] { LeftImage, RightImage })
-        {
-            if (viewer.Rotation == 0)
-                continue;
-            var bounds = viewer.RotatedImageBounds.Translate(GetOrigin(viewer));
-            content = content.Union(isDouble ? bounds.Intersect(GetSide(viewer, boundary)) : bounds);
-        }
-        _view.SetContent(content);
+        _view.SetContent(GetContentBounds());
 
-        var visibleBoundary = new Point(boundary, 0).Transform(_view.GetMatrix(default)).X;
+        // 左右のページは、それぞれ自分の側だけに表示する
+        var isDouble = PageMode != ImageWindowPageMode.Single;
+        var visibleBoundary = new Point(ImageGrid.ColumnDefinitions[0].ActualWidth, 0).Transform(_view.GetMatrix(default)).X;
         foreach (var viewer in new[] { LeftImage, RightImage })
         {
             var origin = GetOrigin(viewer);
-            viewer.ViewMatrix = _view.GetMatrix(new Point(origin.X, origin.Y));
+            viewer.ViewMatrix = GetPageMatrix(viewer) * _view.GetMatrix(new Point(origin.X, origin.Y));
             viewer.ImageClip = isDouble ? GetSide(viewer, visibleBoundary).Translate(-origin) : null;
         }
         PageBoundary.RenderTransform = new TranslateTransform(visibleBoundary - PageBoundary.Width / 2, 0);
 
         UpdatePageBorders();
+        UpdateZoomBar();
+    }
+
+    /// <summary>
+    /// 1 倍のときに、画像がある範囲を求める。上下と外側にはみ出した部分も、動かして見られるように含める。
+    /// </summary>
+    private Rect GetContentBounds()
+    {
+        var content = new Rect(ImageGrid.Bounds.Size);
+        foreach (var viewer in new[] { LeftImage, RightImage })
+        {
+            var page = GetPageMatrix(viewer);
+            if (viewer.Rotation == 0 && page.IsIdentity)
+                continue;
+            var bounds = viewer.RotatedImageBounds.TransformToAABB(page).Translate(GetOrigin(viewer));
+            content = content.Union(PageMode == ImageWindowPageMode.Single
+                ? bounds
+                : bounds.Intersect(GetSide(viewer, ImageGrid.ColumnDefinitions[0].ActualWidth)));
+        }
+        return content;
     }
 
     private Vector GetOrigin(MediaViewerControl viewer) => viewer.TranslatePoint(default, ImageGrid) ?? default;
@@ -115,14 +126,14 @@ public partial class ImageWindow
     /// </summary>
     private void UpdatePageBorders()
     {
-        var isDefault = _view.IsDefault && LeftImage.Rotation == 0 && RightImage.Rotation == 0;
+        var isDefault = _view.IsDefault && !HasPageLayout && LeftImage.Rotation == 0 && RightImage.Rotation == 0;
         foreach (var border in ImageGrid.Children.OfType<Border>())
             border.BorderBrush = isDefault ? _pageBorderBrush : null;
         PageBoundary.IsVisible = !isDefault && !_isFullScreen && PageMode != ImageWindowPageMode.Single;
     }
 
     /// <summary>
-    /// 大きさ、位置、角度を元に戻す。
+    /// 位置と角度を元に戻し、大きさは、ボタンで選んだフィットか原寸に戻す。
     /// </summary>
     /// <param name="viewers">角度を戻す画像</param>
     private void ResetView(params MediaViewerControl[] viewers)
@@ -130,8 +141,11 @@ public partial class ImageWindow
         EndDrag();
         foreach (var viewer in viewers)
             viewer.Rotation = 0;
-        _view.Reset();
-        ApplyView();
+        ResetZoomToFit();
+        if (_keepsActualSize)
+            _pixelScale = 1;
+        _centersView = true;
+        RefreshView();
     }
 
     /// <summary>
@@ -169,7 +183,7 @@ public partial class ImageWindow
         {
             var viewer = GetViewer(position);
             if (GetItem(viewer) == null
-                || viewer.TranslatePoint(new Rect(viewer.Bounds.Size).Center, ImageGrid) is not { } center)
+                || viewer.TranslatePoint(new Rect(viewer.Bounds.Size).Center.Transform(GetPageMatrix(viewer)), ImageGrid) is not { } center)
                 return;
 
             _rotating = (viewer, new RotationDrag(center.Transform(_view.GetMatrix(default)), position, viewer.Rotation));
@@ -202,6 +216,7 @@ public partial class ImageWindow
         if (_panPosition is not { } from)
             return;
 
+        _centersView = false;
         _view.Pan(position - from);
         _panPosition = position;
         ApplyView();

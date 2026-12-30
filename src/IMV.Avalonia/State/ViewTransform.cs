@@ -7,8 +7,8 @@ namespace IMV.State;
 /// </summary>
 public sealed class ViewTransform
 {
-    public const double MinZoom = 0.1;
-    public const double MaxZoom = 32;
+    public double MinZoom { get; private set; } = 0.1;
+    public double MaxZoom { get; private set; } = 32;
 
     private Size _viewport;
 
@@ -53,14 +53,31 @@ public sealed class ViewTransform
     }
 
     /// <summary>
+    /// 原寸にする倍率を設定する。画像が大きくても小さくても原寸にでき、大きい画像はその先まで拡大できるように、上限と下限を広げる。
+    /// </summary>
+    public void SetActualZoom(double zoom)
+    {
+        MinZoom = Math.Min(0.1, zoom);
+        MaxZoom = Math.Max(32, zoom * 8);
+    }
+
+    /// <summary>
+    /// 今の倍率に掛けて、少しずつ変える。1 倍を通り過ぎるときは、1 倍で止める。
+    /// </summary>
+    public void ZoomBy(double factor, Point center)
+    {
+        // 上限と下限で端数になった後も、1 倍に戻せるようにする
+        var zoom = Zoom * factor;
+        ZoomTo((Zoom - 1) * (zoom - 1) < 0 ? 1 : zoom, center);
+    }
+
+    /// <summary>
     /// 指定した位置に見えているものを動かさずに、倍率を変える。1 倍より小さい場合は、中央に置く。
     /// </summary>
     public void ZoomTo(double zoom, Point center)
     {
-        // 1 倍を通り過ぎるときは、1 倍で止める。計算の誤差や、上限と下限での端数で、1 倍に戻せなくなるのも防ぐ
-        zoom = Math.Abs(zoom - 1) < 0.001 || (Zoom - 1) * (zoom - 1) < 0
-            ? 1
-            : Math.Clamp(zoom, MinZoom, MaxZoom);
+        // 計算の誤差で、1 倍に戻らなくなるのを防ぐ
+        zoom = Math.Abs(zoom - 1) < 0.001 ? 1 : Math.Clamp(zoom, MinZoom, MaxZoom);
 
         Offset = center + (Offset - center) * (zoom / Zoom);
         Zoom = zoom;

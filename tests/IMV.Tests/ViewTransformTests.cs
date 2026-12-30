@@ -87,9 +87,9 @@ public class ViewTransformTests
     public void 続けて倍率を変えても1倍で止まる()
     {
         for (var i = 0; i < 10; i++)
-            _view.ZoomTo(_view.Zoom * 1.25, new Point(100, 100));
+            _view.ZoomBy(1.25, new Point(100, 100));
         for (var i = 0; i < 10; i++)
-            _view.ZoomTo(_view.Zoom / 1.25, new Point(700, 500));
+            _view.ZoomBy(1 / 1.25, new Point(700, 500));
         Assert.IsTrue(_view.IsDefault);
         Assert.AreEqual(default, _view.Offset);
 
@@ -97,9 +97,9 @@ public class ViewTransformTests
         foreach (var (first, step) in new[] { (1000.0, 1 / 1.25), (0.001, 1.25) })
         {
             _view.ZoomTo(first, default);
-            Assert.AreEqual(first > 1 ? ViewTransform.MaxZoom : ViewTransform.MinZoom, _view.Zoom);
+            Assert.AreEqual(first > 1 ? _view.MaxZoom : _view.MinZoom, _view.Zoom);
             for (var i = 0; i < 30 && !_view.IsDefault; i++)
-                _view.ZoomTo(_view.Zoom * step, default);
+                _view.ZoomBy(step, default);
             Assert.IsTrue(_view.IsDefault);
             Assert.AreEqual(default, _view.Offset);
         }
@@ -119,5 +119,32 @@ public class ViewTransformTests
         _view.Reset();
         Assert.IsTrue(_view.IsDefault);
         Assert.AreEqual(default, _view.Offset);
+    }
+
+    [TestMethod]
+    public void 大きい画像も小さい画像も原寸にできる()
+    {
+        _view.SetActualZoom(50);
+        _view.ZoomTo(50, default);
+        Assert.AreEqual(50, _view.Zoom);
+        _view.SetActualZoom(0.02);
+        _view.ZoomTo(0.02, default);
+        Assert.AreEqual(0.02, _view.Zoom, "倍率を直接指定したときは、1 倍で止めない");
+        _view.ZoomTo(1000, default);
+        Assert.AreEqual(32, _view.Zoom);
+    }
+
+    [TestMethod]
+    public void 倍率を文字に変換して読み取る()
+    {
+        foreach (var (scale, text) in new[] { (0.03512, "3.51%"), (0.05, "5%"), (0.6349, "63.5%"), (1, "100%"), (12.5, "1250%") })
+            Assert.AreEqual(text, ZoomText.Format(scale));
+
+        foreach (var (text, scale) in new (string?, double?)[]
+        {
+            ("63.5%", 0.635), (" 200 ", 2), ("１５０％", 1.5), ("100 %", 1),
+            ("", null), (null, null), ("abc", null), ("0", null), ("-50", null), ("1e999", null), ("NaN", null),
+        })
+            Assert.AreEqual(scale, ZoomText.Parse(text), text);
     }
 }

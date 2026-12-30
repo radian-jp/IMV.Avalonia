@@ -82,9 +82,51 @@ public partial class MediaViewerControl : UserControl
             * Matrix.CreateTranslation(center.X, center.Y);
     }
 
+    /// <summary>
+    /// 画像の1ピクセルに対する、画面のピクセル数。<see cref="ViewMatrix"/> は含めない。画像を表示していない場合は null
+    /// </summary>
+    public double? ImageScale
+        => PART_Image.Source is Bitmap bitmap && GetDrawnImageRect() is { Width: > 0 } rect
+            ? rect.Width * RenderScaling / bitmap.PixelSize.Width
+            : null;
+
+    /// <summary><see cref="ImageScale"/> が変わったときに発生するイベント。</summary>
+    public event EventHandler? ImageScaleChanged;
+
+    private double RenderScaling => TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+
+    /// <summary>
+    /// 画像を実際に描く範囲。Image の大きさは整数に丸められ、縦横比が画像とわずかに違うため、その中央に収める。
+    /// </summary>
+    private Rect GetDrawnImageRect()
+    {
+        var area = PART_Image.Bounds;
+        if (PART_Image.Source is not { Size: { Width: > 0, Height: > 0 } size })
+            return default;
+
+        var drawn = size * Math.Min(area.Width / size.Width, area.Height / size.Height);
+        return area.CenterRect(new Rect(drawn));
+    }
+
+    /// <summary>
+    /// 原寸で表示する場合に、画像の画素を画面の画素に揃え、ぼやけないようにする。
+    /// </summary>
+    private Matrix AlignToPixels(Matrix matrix)
+    {
+        var scaling = RenderScaling;
+        if (_rotation != 0 || ImageScale is not { } scale || Math.Abs(matrix.M11 * scale - 1) > 0.0001
+            || TopLevel.GetTopLevel(this) is not { } window || this.TranslatePoint(default, window) is not { } origin)
+            return matrix;
+
+        var position = origin + GetDrawnImageRect().Position.Transform(matrix);
+        return matrix * Matrix.CreateTranslation(
+            Math.Round(position.X * scaling) / scaling - position.X,
+            Math.Round(position.Y * scaling) / scaling - position.Y);
+    }
+
     private void UpdateView()
     {
-        var matrix = _rotation == 0 ? _viewMatrix : GetRotationMatrix() * _viewMatrix;
+        var matrix = _rotation == 0 ? AlignToPixels(_viewMatrix) : GetRotationMatrix() * _viewMatrix;
         PART_View.RenderTransform = matrix.IsIdentity ? null : new MatrixTransform(matrix);
         // UserControl は、初期設定ではみ出した部分を切り取る
         ClipToBounds = matrix.IsIdentity;
@@ -130,6 +172,14 @@ public partial class MediaViewerControl : UserControl
 
         // 回転の中心が変わる
         SizeChanged += (_, _) => UpdateView();
+
+        PART_Image.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != Image.SourceProperty && e.Property != BoundsProperty)
+                return;
+            UpdateView();
+            ImageScaleChanged?.Invoke(this, EventArgs.Empty);
+        };
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
