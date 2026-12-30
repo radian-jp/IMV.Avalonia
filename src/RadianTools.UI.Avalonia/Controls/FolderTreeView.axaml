@@ -2,38 +2,74 @@
     x:Class="RadianTools.UI.Controls.FolderTreeView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:RadianTools.UI.Controls"
     xmlns:vm="using:RadianTools.UI.ViewModels"
     x:Name="root">
 
-    <TreeView x:Name="treeView" SelectionChanged="TreeView_SelectionChanged">
+    <UserControl.Resources>
+        <!--  展開の矢印  -->
+        <ControlTheme x:Key="ExpanderTheme" TargetType="ToggleButton">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border
+                        Width="20"
+                        Height="20"
+                        Background="Transparent">
+                        <Path
+                            x:Name="Arrow"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Data="M0,0 L4.5,4.5 L0,9"
+                            Stroke="{DynamicResource SystemControlForegroundBaseMediumHighBrush}"
+                            StrokeThickness="1.4" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Path#Arrow">
+                <Setter Property="RenderTransform" Value="rotate(90deg)" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
 
-        <TreeView.Styles>
-            <Style x:DataType="vm:FolderTreeItemViewModel" Selector="TreeViewItem">
-                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-                <!--  IsSelected をバインドすると、コンテナ生成時に TreeView.SelectedItem の選択が解除されるためバインドしない  -->
+    <!--  TreeView は画面外の項目も作るため、見える行だけを並べた一覧で、ツリーを表示する  -->
+    <ListBox
+        x:Name="treeList"
+        Padding="0"
+        Background="Transparent"
+        DoubleTapped="TreeList_DoubleTapped"
+        SelectionChanged="TreeList_SelectionChanged">
+
+        <ListBox.Styles>
+            <Style x:DataType="vm:FolderTreeItemViewModel" Selector="ListBoxItem">
                 <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Padding" Value="0" />
                 <Setter Property="IsEnabled" Value="{Binding IsSelectable}" />
             </Style>
-        </TreeView.Styles>
+        </ListBox.Styles>
 
-        <TreeView.ItemTemplate>
-            <TreeDataTemplate x:DataType="vm:FolderTreeItemViewModel" ItemsSource="{Binding Children}">
-                <Grid ColumnDefinitions="Auto,*">
+        <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:FolderTreeItemViewModel">
+                <Grid Margin="{Binding Depth, Converter={x:Static local:FolderTreeView.IndentConverter}}" ColumnDefinitions="24,Auto,*">
+                    <ToggleButton
+                        HorizontalAlignment="Center"
+                        IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                        IsVisible="{Binding HasChildren}"
+                        Theme="{StaticResource ExpanderTheme}" />
                     <Image
-                        Grid.Column="0"
+                        Grid.Column="1"
                         Width="{Binding #root.IconSize}"
                         Height="{Binding #root.IconSize}"
                         Margin="{Binding #root.IconMargin}"
                         Source="{Binding Item.Icon}" />
                     <TextBlock
-                        Grid.Column="1"
+                        Grid.Column="2"
                         Margin="{Binding #root.TextMargin}"
                         VerticalAlignment="Center"
-                        Loaded="TreeViewItem_Loaded"
                         Text="{Binding Name}"
                         TextTrimming="CharacterEllipsis" />
                 </Grid>
-            </TreeDataTemplate>
-        </TreeView.ItemTemplate>
-    </TreeView>
+            </DataTemplate>
+        </ListBox.ItemTemplate>
+    </ListBox>
 </UserControl>

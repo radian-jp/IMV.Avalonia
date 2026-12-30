@@ -1,6 +1,5 @@
 ﻿namespace RadianTools.UI.ViewModels;
 
-using Avalonia.Threading;
 using RadianTools.UI.Common;
 using RadianTools.UI.Interop;
 using RadianTools.UI.IO;
@@ -37,11 +36,24 @@ public class FolderTreeItemViewModel : ViewModelBase, IDisposable
         get => _isExpanded;
         set
         {
-            if (SetProperty(ref _isExpanded, value) && _isExpanded)
+            if (!SetProperty(ref _isExpanded, value))
+                return;
+
+            StructureChanged?.Invoke(this);
+            if (_isExpanded)
                 _ = LoadChildrenAsync();
         }
     }
     private bool _isExpanded;
+
+    /// <summary>展開と折りたたみをしたときと、子アイテムを読み込んだときに発生するイベント</summary>
+    internal event Action<FolderTreeItemViewModel>? StructureChanged;
+
+    /// <summary>ツリーの階層。最上位は 0</summary>
+    public int Depth { get; }
+
+    /// <summary>展開できるかどうか（展開の矢印を表示するかどうか）</summary>
+    public bool HasChildren => _children.Count > 0;
 
     /// <summary>
     /// フォルダ選択有無
@@ -55,9 +67,6 @@ public class FolderTreeItemViewModel : ViewModelBase, IDisposable
 
     /// <summary>選択できるかどうか（「読み込み中」の表示は選択できない）</summary>
     public bool IsSelectable => !Item.IsDummy;
-
-    /// <summary>一度に追加する子アイテムの数。増やしても全体はほとんど速くならず、画面の止まる時間が延びる</summary>
-    private const int AddBatchSize = 100;
 
     private readonly CancellationTokenSource _loadCts = new();
     private Task? _loadTask;
@@ -73,10 +82,11 @@ public class FolderTreeItemViewModel : ViewModelBase, IDisposable
         ItemFactory = itemFactory;
         Item = item;
         Parent = parent;
+        Depth = parent == null ? 0 : parent.Depth + 1;
 
         // 子フォルダを持つ可能性がある場合、ダミーアイテムを追加して「展開矢印」を表示させる
         if (Item.HasSubFolder)
-            _children.Add(new FolderTreeItemViewModel(itemFactory, itemFactory.GetDummyItem(), parent));
+            _children.Add(new FolderTreeItemViewModel(itemFactory, itemFactory.GetDummyItem(), this));
     }
 
     /// <summary>
@@ -113,20 +123,21 @@ public class FolderTreeItemViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        // 「読み込み中」のダミーアイテムを削除
-        _children.Clear();
-
-        // TreeView は画面外の項目も生成するため、まとめて追加すると固まる。少しずつ追加し、合間に操作や描画を処理する
-        for (int i = 0; i < folders.Length; i++)
+        // 子フォルダがあるかどうかを1件ずつ調べるため、別スレッドで作る
+        var children = await Task.Run(() => folders.Select(x => new FolderTreeItemViewModel(ItemFactory, x, this)).ToArray());
+        if (_loadCts.IsCancellationRequested)
         {
-            if (i > 0 && i % AddBatchSize == 0)
-                await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
-
-            if (_loadCts.IsCancellationRequested)
-                return;
-
-            _children.Add(new FolderTreeItemViewModel(ItemFactory, folders[i], this));
+            foreach (var child in children)
+                child.Dispose();
+            return;
         }
+
+        // 画面に見える行だけが作られるため、「読み込み中」のダミーアイテムと、まとめて入れ替えてよい
+        _children.Clear();
+        foreach (var child in children)
+            _children.Add(child);
+        OnPropertyChanged(nameof(HasChildren));
+        StructureChanged?.Invoke(this);
     }
 
     /// <summary>

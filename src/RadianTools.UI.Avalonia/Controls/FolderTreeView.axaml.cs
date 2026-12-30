@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Data.Converters;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using RadianTools.UI.Windows;
@@ -88,7 +91,18 @@ public partial class FolderTreeView : UserControl, IDisposable
     /// </summary>
     public event EventHandler<DrivesChangedEventArgs>? DrivesChanged;
 
-    private FolderTreeItemViewModel? _loadingTreeItemVm = null;
+    /// <summary>階層を、行の左の余白にする変換</summary>
+    public static readonly IValueConverter IndentConverter =
+        new FuncValueConverter<int, Thickness>(static depth => new Thickness(depth * 16, 0, 0, 0));
+
+    /// <summary>見えるアイテムだけを並べた一覧</summary>
+    private readonly FolderTreeRows _rows;
+
+    /// <summary>選択中のアイテム。親が折りたたまれて見えない場合も残し、もう一度展開したときに選択を戻す</summary>
+    private FolderTreeItemViewModel? _selected;
+
+    /// <summary>プログラムから、一覧の選択だけを合わせている間は true</summary>
+    private bool _syncingSelection;
 
     private IFolderItemFactory _factory;
 
@@ -108,7 +122,10 @@ public partial class FolderTreeView : UserControl, IDisposable
         InitializeComponent();
 
         _factory = new WindowsFolderItemFactory { RootMode = RootMode };
-        treeView.ItemsSource = _rootItems;
+        _rows = new FolderTreeRows(_rootItems);
+        _rows.Updated += SyncSelection;
+        treeList.ItemsSource = _rows.Rows;
+        treeList.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
 
         CreateRootItems();
 
@@ -286,7 +303,7 @@ public partial class FolderTreeView : UserControl, IDisposable
         foreach (var drive in removed)
         {
             // 配下を選択したまま取り除くと、残ったアイテムが選択されることがあるため、先に解除する
-            if (treeView.SelectedItem is FolderTreeItemViewModel selected && IsInTree(selected, drive))
+            if (_selected != null && IsInTree(_selected, drive))
                 ClearSelection();
 
             _rootItems.Remove(drive);
@@ -343,7 +360,7 @@ public partial class FolderTreeView : UserControl, IDisposable
     /// <summary>
     /// 選択を解除します。
     /// </summary>
-    public void ClearSelection() => treeView.SelectedItem = null;
+    public void ClearSelection() => Select(null);
 
     /// <summary>
     /// 指定したパスが、フォルダの配下にあるかどうかを判定します。
@@ -393,14 +410,11 @@ public partial class FolderTreeView : UserControl, IDisposable
     /// <param name="vmItem">選択するアイテム</param>
     public void SelectItem(FolderTreeItemViewModel vmItem)
     {
-        // SelectedItem / SelectedTreePath は TreeView_SelectionChanged で更新される
-        treeView.SelectedItem = vmItem;
+        for (var parent = vmItem.Parent; parent != null; parent = parent.Parent)
+            parent.IsExpanded = true;
 
-        if (treeView.TreeContainerFromItem(vmItem) is { } container)
-            container.BringIntoView();
-        else
-            // 展開直後でコンテナが未生成の場合は、生成後（TreeViewItem_Loaded）にスクロールする
-            _loadingTreeItemVm = vmItem;
+        Select(vmItem);
+        treeList.ScrollIntoView(vmItem);
     }
 
     #region IDisposable
@@ -422,24 +436,49 @@ public partial class FolderTreeView : UserControl, IDisposable
         foreach (var item in _rootItems)
             item.Dispose();
 
-        treeView.DataContext = null;
-        _loadingTreeItemVm = null;
+        treeList.DataContext = null;
     }
 
     #endregion
 
     /// <summary>
-    /// TreeViewの選択変更をプロパティへ反映します。
+    /// 利用者が選択を変えたときに、プロパティへ反映します。
     /// </summary>
-    /// <param name="sender">送信元</param>
-    /// <param name="e">イベント引数</param>
-    private void TreeView_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void TreeList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        var vmItem = treeView.SelectedItem as FolderTreeItemViewModel;
+        if (!_syncingSelection && !_rows.IsUpdating)
+            Select(treeList.SelectedItem as FolderTreeItemViewModel);
+    }
 
-        // ViewModel の選択状態を同期する
-        foreach (var removed in e.RemovedItems.OfType<FolderTreeItemViewModel>())
-            removed.IsSelected = false;
+    /// <summary>
+    /// 一覧の選択を、選択中のアイテムに合わせます。折りたたまれていて見えない場合は、一覧では何も選択しません。
+    /// </summary>
+    private void SyncSelection()
+    {
+        _syncingSelection = true;
+        try
+        {
+            treeList.SelectedIndex = _selected == null ? -1 : _rows.Rows.IndexOf(_selected);
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+    }
+
+    private void Select(FolderTreeItemViewModel? vmItem)
+    {
+        if (_selected == vmItem)
+        {
+            SyncSelection();
+            return;
+        }
+
+        if (_selected != null)
+            _selected.IsSelected = false;
+        _selected = vmItem;
+        SyncSelection();
+
         if (vmItem != null)
         {
             vmItem.IsSelected = true;
@@ -471,17 +510,95 @@ public partial class FolderTreeView : UserControl, IDisposable
     }
 
     /// <summary>
-    /// UIのロード完了時に、選択待ちのアイテムを表示範囲までスクロールします。
+    /// 矢印以外の場所をダブルクリックしたときに、展開と折りたたみを切り替えます。
     /// </summary>
-    private void TreeViewItem_Loaded(object? sender, RoutedEventArgs e)
+    private void TreeList_DoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (_loadingTreeItemVm == null ||
-            sender is not TextBlock { DataContext: FolderTreeItemViewModel vmItem } textBlock ||
-            vmItem != _loadingTreeItemVm)
+        if (e.Source is Visual source && source.FindAncestorOfType<ToggleButton>(includeSelf: true) == null &&
+            source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: FolderTreeItemViewModel { HasChildren: true } item })
+            item.IsExpanded = !item.IsExpanded;
+    }
+
+    /// <summary>
+    /// ツリーのキー操作。↑ と ↓ は、一覧のコントロールに任せます。
+    /// </summary>
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None || treeList.SelectedItem is not FolderTreeItemViewModel item)
             return;
 
-        textBlock.FindAncestorOfType<TreeViewItem>()?.BringIntoView();
-        _loadingTreeItemVm = null;
+        var rows = _rows.Rows;
+        var index = treeList.SelectedIndex;
+        switch (e.Key)
+        {
+            case Key.Enter when item.HasChildren:
+                item.IsExpanded = !item.IsExpanded;
+                break;
+
+            case Key.Add when item.HasChildren:
+                item.IsExpanded = true;
+                break;
+
+            case Key.Subtract:
+                item.IsExpanded = false;
+                break;
+
+            case Key.Left when item is { IsExpanded: true, HasChildren: true }:
+                item.IsExpanded = false;
+                break;
+
+            case Key.Left when item.Parent != null:
+                MoveTo(rows.IndexOf(item.Parent));
+                break;
+
+            case Key.Right when item is { IsExpanded: false, HasChildren: true }:
+                item.IsExpanded = true;
+                break;
+
+            case Key.Right when item is { IsExpanded: true, HasChildren: true } && item.Children[0].IsSelectable:
+                MoveTo(index + 1);
+                break;
+
+            case Key.Home:
+                MoveTo(0);
+                break;
+
+            case Key.End:
+                MoveTo(rows.Count - 1);
+                break;
+
+            case Key.PageUp:
+                MoveTo(Math.Max(0, index - GetPageRows()));
+                break;
+
+            case Key.PageDown:
+                MoveTo(Math.Min(rows.Count - 1, index + GetPageRows()));
+                break;
+
+            case Key.Left or Key.Right:
+                break;
+
+            default:
+                return;
+        }
+        e.Handled = true;
+
+        void MoveTo(int target)
+        {
+            if (!rows[target].IsSelectable)
+                return;
+
+            Select(rows[target]);
+            treeList.ScrollIntoView(target);
+            treeList.UpdateLayout();
+            treeList.ContainerFromIndex(target)?.Focus(NavigationMethod.Directional);
+        }
+
+        int GetPageRows()
+        {
+            var height = treeList.ContainerFromIndex(index)?.Bounds.Height ?? 0;
+            return height > 0 ? Math.Max(1, (int)(treeList.Bounds.Height / height) - 1) : 1;
+        }
     }
 
     /// <summary>
