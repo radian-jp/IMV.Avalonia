@@ -46,6 +46,7 @@
       "DBT_DEV",
       "DIB_RGB_COLORS",
       "FILE_SHARE_",
+      "IOCTL_STORAGE_QUERY_PROPERTY",
       "OPEN_EXISTING",
       "SHCNE_MEDIA",
       "SHCNE_DRIVE",

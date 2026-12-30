@@ -27,11 +27,15 @@ public class Constants
     public const uint FILE_SHARE_DELETE = 0x00000004U;
     public const uint FILE_SHARE_READ = 0x00000001U;
     public const uint FILE_SHARE_WRITE = 0x00000002U;
+    public const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400U;
     public const int MAX_PATH = 260;
     public const int OPEN_EXISTING = 3;
     public const uint SFGAO_BROWSABLE = 0x08000000U;
+    public const int SFGAO_CANCOPY = 1;
     public const uint SFGAO_CANDELETE = 0x00000020U;
+    public const int SFGAO_CANLINK = 4;
     public const uint SFGAO_CANMONIKER = 0x00400000U;
+    public const int SFGAO_CANMOVE = 2;
     public const uint SFGAO_CANRENAME = 0x00000010U;
     public const uint SFGAO_CAPABILITYMASK = 0x00000177U;
     public const uint SFGAO_COMPRESSED = 0x04000000U;
@@ -92,10 +96,12 @@ public class Constants
     public const int SHIL_EXTRALARGE = 2;
     public const int SHIL_JUMBO = 4;
     public const int SHIL_LARGE = 0;
+    public const int SHIL_LAST = 4;
     public const int SHIL_SMALL = 1;
     public const int SHIL_SYSSMALL = 3;
     public const uint SWP_ASYNCWINDOWPOS = 0x00004000U;
     public const uint SWP_DEFERERASE = 0x00002000U;
+    public const int SWP_DRAWFRAME = 32;
     public const uint SWP_FRAMECHANGED = 0x00000020U;
     public const uint SWP_HIDEWINDOW = 0x00000080U;
     public const uint SWP_NOACTIVATE = 0x00000010U;
@@ -104,6 +110,7 @@ public class Constants
     public const uint SWP_NONE = 0x00000000U;
     public const uint SWP_NOOWNERZORDER = 0x00000200U;
     public const uint SWP_NOREDRAW = 0x00000008U;
+    public const int SWP_NOREPOSITION = 512;
     public const uint SWP_NOSENDCHANGING = 0x00000400U;
     public const uint SWP_NOSIZE = 0x00000001U;
     public const uint SWP_NOZORDER = 0x00000004U;

@@ -8,9 +8,6 @@ namespace RadianTools.UI.IO;
 /// </summary>
 internal static unsafe class DriveSpeed
 {
-    // 入れ子のマクロで、Cpp2CS が正しい値を出力できないため、直接書く
-    private const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400;
-
     /// <summary>
     /// SSD のように、読み取り位置の移動に時間がかからないと確かめられたドライブかどうか。ディスクは読まずに、ドライバーに問い合わせる。
     /// </summary>
@@ -38,7 +35,7 @@ internal static unsafe class DriveSpeed
             var descriptor = new DEVICE_SEEK_PENALTY_DESCRIPTOR();
             uint size;
             return Kernel32.DeviceIoControl(
-                    handle, IOCTL_STORAGE_QUERY_PROPERTY,
+                    handle, Constants.IOCTL_STORAGE_QUERY_PROPERTY,
                     &query, (uint)Marshal.SizeOf<STORAGE_PROPERTY_QUERY>(),
                     &descriptor, (uint)Marshal.SizeOf<DEVICE_SEEK_PENALTY_DESCRIPTOR>(), &size, null)
                 && size >= Marshal.SizeOf<DEVICE_SEEK_PENALTY_DESCRIPTOR>()
