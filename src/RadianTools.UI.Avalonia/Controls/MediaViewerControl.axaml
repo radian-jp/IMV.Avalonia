@@ -8,11 +8,13 @@
     <Panel Background="Transparent">
 
         <!--  静止画・動画・アニメーション（静止画以外はフレームごとに画像を書き換える）  -->
-        <Panel x:Name="PART_View" RenderTransformOrigin="0,0">
-            <Image
-                x:Name="PART_Image"
-                RenderOptions.BitmapInterpolationMode="HighQuality"
-                Stretch="Uniform" />
+        <Panel x:Name="PART_Clip">
+            <Panel x:Name="PART_View" RenderTransformOrigin="0,0">
+                <Image
+                    x:Name="PART_Image"
+                    RenderOptions.BitmapInterpolationMode="HighQuality"
+                    Stretch="Uniform" />
+            </Panel>
         </Panel>
 
         <!--  動画とアニメーションの操作バー（その上でマウスを動かすと表示する）  -->

@@ -12,15 +12,18 @@ public sealed class ViewTransform
 
     private Size _viewport;
 
+    /// <summary>1 倍のときに、内容がある範囲</summary>
+    private Rect _content;
+
     public double Zoom { get; private set; } = 1;
 
     /// <summary>拡大した内容の左上の位置</summary>
     public Point Offset { get; private set; }
 
-    public bool IsDefault => Zoom == 1;
+    public bool IsDefault => Zoom == 1 && Offset == default;
 
     /// <summary>範囲に収まらない部分があり、見える場所を動かせるかどうか</summary>
-    public bool CanPan => Zoom > 1;
+    public bool CanPan => _content.Width * Zoom > _viewport.Width + 0.5 || _content.Height * Zoom > _viewport.Height + 0.5;
 
     public void Reset() => (Zoom, Offset) = (1, default);
 
@@ -36,6 +39,16 @@ public sealed class ViewTransform
         if (_viewport != default)
             Offset = new Point(Offset.X * viewport.Width / _viewport.Width, Offset.Y * viewport.Height / _viewport.Height);
         _viewport = viewport;
+        SetContent(default);
+    }
+
+    /// <summary>
+    /// 表示する範囲の外にも内容がある場合に、その範囲を設定する。
+    /// </summary>
+    /// <param name="content">1 倍のときに、内容がある範囲。表示する範囲の内側は、常に含める</param>
+    public void SetContent(Rect content)
+    {
+        _content = new Rect(_viewport).Union(content);
         Clamp();
     }
 
@@ -63,15 +76,20 @@ public sealed class ViewTransform
         Clamp();
     }
 
-    /// <summary>内容の外側が見えないようにする。範囲より小さい場合は、中央に置く</summary>
+    /// <summary>内容の外側が見えないようにする。全体が収まる場合は、はみ出さない範囲で中央に置く</summary>
     private void Clamp()
     {
-        Offset = new Point(ClampAxis(Offset.X, _viewport.Width), ClampAxis(Offset.Y, _viewport.Height));
+        Offset = new Point(
+            ClampAxis(Offset.X, _viewport.Width, _content.Left, _content.Right),
+            ClampAxis(Offset.Y, _viewport.Height, _content.Top, _content.Bottom));
 
-        double ClampAxis(double offset, double length)
+        double ClampAxis(double offset, double length, double start, double end)
         {
-            var space = length * (1 - Zoom);
-            return space >= 0 ? space / 2 : Math.Clamp(offset, space, 0);
+            var atStart = -start * Zoom;
+            var atEnd = length - end * Zoom;
+            return atStart <= atEnd
+                ? Math.Clamp(length * (1 - Zoom) / 2, atStart, atEnd)
+                : Math.Clamp(offset, atEnd, atStart);
         }
     }
 

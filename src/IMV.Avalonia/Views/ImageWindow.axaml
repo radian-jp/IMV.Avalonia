@@ -227,7 +227,6 @@
             ColumnDefinitions="*,*">
 
             <Border
-                x:Name="LeftPage"
                 Grid.Column="0"
                 BorderBrush="#444"
                 BorderThickness="1">
@@ -240,6 +239,16 @@
                 BorderThickness="1">
                 <controls:MediaViewerControl x:Name="RightImage" />
             </Border>
+
+            <!--  拡大や回転をしたときの、見開きのページの境界（元の大きさでは、上の枠線を使う）  -->
+            <Rectangle
+                x:Name="PageBoundary"
+                Grid.ColumnSpan="2"
+                Width="2"
+                HorizontalAlignment="Left"
+                Fill="#444"
+                IsHitTestVisible="False"
+                IsVisible="False" />
         </Grid>
 
         <!--  全画面表示にした直後に出す、戻り方の案内  -->

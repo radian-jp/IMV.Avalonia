@@ -45,6 +45,35 @@ public class ViewTransformTests
     }
 
     [TestMethod]
+    public void はみ出した内容の端まで動かせる()
+    {
+        Assert.IsFalse(_view.CanPan);
+        _view.SetContent(new Rect(0, -100, 900, 800));
+        Assert.AreEqual(default, _view.Offset, "はみ出しても、見えている場所は変わらない");
+        Assert.IsTrue(_view.IsDefault);
+        Assert.IsTrue(_view.CanPan);
+        _view.Pan(new Vector(-999, 999));
+        Assert.AreEqual(new Point(-100, 100), _view.Offset);
+        Assert.IsFalse(_view.IsDefault);
+
+        _view.ZoomTo(2, default);
+        _view.Pan(new Vector(-9999, 9999));
+        Assert.AreEqual(new Point(-1000, 200), _view.Offset);
+
+        // 全体が収まれば動かせない。中央に置くとはみ出す場合は、その分だけずらす
+        _view.Reset();
+        _view.SetContent(new Rect(0, 0, 1600, 600));
+        _view.ZoomTo(0.5, default);
+        Assert.IsFalse(_view.CanPan);
+        Assert.AreEqual(new Point(0, 150), _view.Offset);
+
+        _view.Reset();
+        _view.SetContent(default);
+        Assert.IsTrue(_view.IsDefault);
+        Assert.IsFalse(_view.CanPan);
+    }
+
+    [TestMethod]
     public void 大きさを変えても同じ場所が見える()
     {
         _view.ZoomTo(3, new Point(400, 300));

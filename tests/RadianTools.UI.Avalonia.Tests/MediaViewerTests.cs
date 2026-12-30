@@ -48,6 +48,56 @@ public class MediaViewerTests : TestBase
     private static Image ImageOf(MediaViewerControl viewer) => viewer.FindControl<Image>("PART_Image")!;
 
     [TestMethod]
+    public Task 大きさを変えずに回し指定した範囲だけに表示する() => RunOnUI(async () =>
+    {
+        var viewer = new MediaViewerControl();
+        await viewer.ShowAsync(Entry("wide.png", Samples.Image(SKEncodedImageFormat.Png, 20, 10, SKColors.Red)));
+        viewer.Width = viewer.Height = 200;
+        var window = new Window { Content = viewer, Width = 300, Height = 300, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        viewer.UpdateLayout();
+        Assert.AreEqual(new Rect(0, 50, 200, 100), viewer.RotatedImageBounds);
+
+        viewer.Rotation = 90;
+        var bounds = viewer.RotatedImageBounds;
+        Assert.AreEqual(50, bounds.X, 1e-6);
+        Assert.AreEqual(0, bounds.Y, 1e-6);
+        Assert.AreEqual(100, bounds.Width, 1e-6);
+        Assert.AreEqual(200, bounds.Height, 1e-6);
+        Assert.IsFalse(viewer.ClipToBounds);
+
+        // 回転や拡大とは別に、コントロールの位置を基準にして切り取る
+        using var bitmap = new RenderTargetBitmap(new PixelSize(300, 300));
+        viewer.ViewMatrix = Matrix.CreateScale(2, 2) * Matrix.CreateTranslation(-100, -100);
+        viewer.ImageClip = new Rect(-1000, -1000, 1100, 2000);
+        Assert.AreEqual(new Rect(-1000, -1000, 1100, 2000), viewer.ImageClip);
+        bitmap.Render(window);
+        var origin = viewer.TranslatePoint(default, window)!.Value;
+        Samples.AssertColor(SKColors.Red, bitmap.GetPixel((int)origin.X + 90, (int)origin.Y + 100));
+        Assert.AreNotEqual(SKColors.Red, bitmap.GetPixel((int)origin.X + 110, (int)origin.Y + 100));
+        viewer.ImageClip = null;
+        bitmap.Render(window);
+        Samples.AssertColor(SKColors.Red, bitmap.GetPixel((int)origin.X + 110, (int)origin.Y + 100));
+        viewer.Clear();
+        window.Close();
+    });
+
+    [TestMethod]
+    public Task 操作バーを取り外しても動画に合わせて表示する() => RunOnUI(async () =>
+    {
+        var viewer = new MediaViewerControl { PlaybackFactory = new FakeFactory(() => new FakePlayback()) };
+        var bar = viewer.DetachControlBar();
+        Assert.IsNull(bar.Parent);
+        viewer.ShowControlBar();
+        Assert.IsFalse(bar.IsVisible, "再生していなければ表示しない");
+        await viewer.ShowAsync(Entry("a.vid"));
+        viewer.ShowControlBar();
+        Assert.IsTrue(bar.IsVisible);
+        viewer.Clear();
+        Assert.IsFalse(bar.IsVisible);
+    });
+
+    [TestMethod]
     public Task 拡大しても操作バーは変わらず替わる直前に知らせる() => RunOnUI(async () =>
     {
         var viewer = new MediaViewerControl();

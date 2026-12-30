@@ -150,8 +150,8 @@ public partial class ImageWindow : Window
         PageSlider.AddHandler(PointerPressedEvent, (_, _) => _isDragging = true, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnPreviewPointerReleased, RoutingStrategies.Tunnel);
 
-        LeftImage.ContextMenu = new ImageContextMenu(LeftImage, () => GetMenuItem(_currentLeft));
-        RightImage.ContextMenu = new ImageContextMenu(RightImage, () => GetMenuItem(_currentRight));
+        LeftImage.ContextMenu = CreateMenu(LeftImage);
+        RightImage.ContextMenu = CreateMenu(RightImage);
         InitializeZoom();
 
         _initialized = true;
@@ -616,7 +616,7 @@ public partial class ImageWindow : Window
                 break;
 
             case Key.D0 or Key.NumPad0 when e.KeyModifiers.HasFlag(KeyModifiers.Control):
-                ResetView();
+                ResetView(LeftImage, RightImage);
                 break;
 
             case Key.Escape when _isFullScreen:

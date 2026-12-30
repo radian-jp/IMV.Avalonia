@@ -11,7 +11,7 @@ using RadianTools.UI.ViewModels;
 namespace IMV.Views;
 
 /// <summary>
-/// 画像の拡大と移動。見開きは、2枚を並べた全体を1枚の画像のように扱う
+/// 画像の拡大、移動、回転。回転はページごとに行い、拡大と移動は、2枚を並べた全体を1枚の画像のように扱う
 /// </summary>
 public partial class ImageWindow
 {
@@ -19,14 +19,18 @@ public partial class ImageWindow
     private const double ZoomStep = 1.25;
 
     private static readonly Cursor _panCursor = new(StandardCursorType.SizeAll);
+    private static readonly Cursor _rotateCursor = new(StandardCursorType.Hand);
 
     private readonly ViewTransform _view = new();
 
     /// <summary>ドラッグで移動しているときの、前のマウスの位置。移動していない場合は null</summary>
     private Point? _panPosition;
 
-    /// <summary>右クリックなどでメニューを求められた位置。キーの場合は null</summary>
-    private Point? _menuPosition;
+    /// <summary>掴んで回している画像。回していない場合は null</summary>
+    private (MediaViewerControl Viewer, RotationDrag Drag)? _rotating;
+
+    /// <summary>右クリックなどでメニューを求められた画像。キーの場合は null</summary>
+    private MediaViewerControl? _menuViewer;
 
     /// <summary>左右のページの枠線</summary>
     private IBrush? _pageBorderBrush;
@@ -39,18 +43,24 @@ public partial class ImageWindow
         {
             viewer.SizeChanged += (_, _) => ApplyView();
             // 移動を始めたときではなく、画像が替わるときに戻し、前の画像が縮んで見えないようにする
-            viewer.ContentChanging += (_, _) => ResetView();
+            viewer.ContentChanging += (_, _) => ResetView(viewer);
+
+            // 隣のページから広がった画像より前に置く
+            var bar = viewer.DetachControlBar();
+            bar.ZIndex = 1;
+            Grid.SetColumn(bar, viewer == LeftImage ? 0 : 1);
+            ImageGrid.Children.Add(bar);
         }
 
-        ImageGrid.PointerPressed += OnPanStarted;
-        ImageGrid.PointerMoved += OnPanMoved;
-        ImageGrid.PointerReleased += (_, _) => EndPan();
-        ImageGrid.PointerCaptureLost += (_, _) => EndPan();
+        ImageGrid.PointerPressed += OnDragStarted;
+        ImageGrid.PointerMoved += OnDragMoved;
+        ImageGrid.PointerReleased += (_, _) => EndDrag();
+        ImageGrid.PointerCaptureLost += (_, _) => EndDrag();
 
         // それぞれのメニューが開く前に受け取る
         ImageGrid.AddHandler(
             ContextRequestedEvent,
-            (_, e) => _menuPosition = e.TryGetPosition(ImageGrid, out var position) ? position : null,
+            (_, e) => _menuViewer = e.TryGetPosition(ImageGrid, out var position) ? GetViewer(position) : null,
             RoutingStrategies.Tunnel);
     }
 
@@ -59,72 +69,149 @@ public partial class ImageWindow
     /// </summary>
     private void ApplyView()
     {
-        _view.Resize(ImageGrid.Bounds.Size);
+        var size = ImageGrid.Bounds.Size;
+        _view.Resize(size);
+
+        // 左右のページは、それぞれ自分の側だけに表示する。回して上下と外側にはみ出した部分は、動かして見られるようにする
+        var boundary = ImageGrid.ColumnDefinitions[0].ActualWidth;
+        var isDouble = PageMode != ImageWindowPageMode.Single;
+        var content = new Rect(size);
         foreach (var viewer in new[] { LeftImage, RightImage })
         {
-            if (viewer.TranslatePoint(default, ImageGrid) is { } origin)
-                viewer.ViewMatrix = _view.GetMatrix(origin);
+            if (viewer.Rotation == 0)
+                continue;
+            var bounds = viewer.RotatedImageBounds.Translate(GetOrigin(viewer));
+            content = content.Union(isDouble ? bounds.Intersect(GetSide(viewer, boundary)) : bounds);
         }
+        _view.SetContent(content);
 
-        // 大きさを変えた画像に、元の大きさの枠線を重ねない
-        foreach (var border in ImageGrid.Children.OfType<Border>())
-            border.BorderBrush = _view.IsDefault ? _pageBorderBrush : null;
+        var visibleBoundary = new Point(boundary, 0).Transform(_view.GetMatrix(default)).X;
+        foreach (var viewer in new[] { LeftImage, RightImage })
+        {
+            var origin = GetOrigin(viewer);
+            viewer.ViewMatrix = _view.GetMatrix(new Point(origin.X, origin.Y));
+            viewer.ImageClip = isDouble ? GetSide(viewer, visibleBoundary).Translate(-origin) : null;
+        }
+        PageBoundary.RenderTransform = new TranslateTransform(visibleBoundary - PageBoundary.Width / 2, 0);
 
-        // 右の画像が左のページの場所まで広がったときは、左のページを前にし、動画などの操作バーが隠れないようにする。
-        // 逆の場合は、元から右のページが前にある
-        var boundary = ImageGrid.ColumnDefinitions[0].ActualWidth;
-        LeftPage.ZIndex = _view.ToContent(new Point(boundary, 0)).X > boundary ? 1 : 0;
+        UpdatePageBorders();
     }
 
-    private void ResetView()
-    {
-        if (_view.IsDefault)
-            return;
+    private Vector GetOrigin(MediaViewerControl viewer) => viewer.TranslatePoint(default, ImageGrid) ?? default;
 
-        EndPan();
+    /// <summary>
+    /// 見開きの境界から、左右どちらかの側のすべてを表す範囲を求める。
+    /// </summary>
+    private Rect GetSide(MediaViewerControl viewer, double boundary)
+    {
+        const double Far = 1_000_000;
+        return viewer == LeftImage
+            ? new Rect(new Point(-Far, -Far), new Point(boundary, Far))
+            : new Rect(new Point(boundary, -Far), new Point(Far, Far));
+    }
+
+    /// <summary>
+    /// 大きさや角度を変えた画像には、元の大きさの枠線を重ねず、ページの境界だけに線を表示する。全画面表示では、どちらも表示しない。
+    /// </summary>
+    private void UpdatePageBorders()
+    {
+        var isDefault = _view.IsDefault && LeftImage.Rotation == 0 && RightImage.Rotation == 0;
+        foreach (var border in ImageGrid.Children.OfType<Border>())
+            border.BorderBrush = isDefault ? _pageBorderBrush : null;
+        PageBoundary.IsVisible = !isDefault && !_isFullScreen && PageMode != ImageWindowPageMode.Single;
+    }
+
+    /// <summary>
+    /// 大きさ、位置、角度を元に戻す。
+    /// </summary>
+    /// <param name="viewers">角度を戻す画像</param>
+    private void ResetView(params MediaViewerControl[] viewers)
+    {
+        EndDrag();
+        foreach (var viewer in viewers)
+            viewer.Rotation = 0;
         _view.Reset();
         ApplyView();
     }
 
     /// <summary>
-    /// メニューの対象の項目を求める。拡大すると、画像が隣のページの場所まで広がるため、見えている画像で判定する。
+    /// 指定した位置に、左右どちらのページが見えているかを求める。拡大すると、境界も動く。
     /// </summary>
-    /// <param name="item">メニューを求められたコントロールの項目</param>
-    private ThumbnailItemViewModel? GetMenuItem(ThumbnailItemViewModel? item)
-    {
-        if (_view.IsDefault || _menuPosition is not { } position || PageMode == ImageWindowPageMode.Single)
-            return item;
+    private MediaViewerControl GetViewer(Point position)
+        => PageMode == ImageWindowPageMode.Single
+            || _view.ToContent(position).X < ImageGrid.ColumnDefinitions[0].ActualWidth
+                ? LeftImage
+                : RightImage;
 
-        return _view.ToContent(position).X < ImageGrid.ColumnDefinitions[0].ActualWidth ? _currentLeft : _currentRight;
-    }
+    private ThumbnailItemViewModel? GetItem(MediaViewerControl viewer)
+        => viewer == LeftImage ? _currentLeft : _currentRight;
 
-    private void OnPanStarted(object? sender, PointerPressedEventArgs e)
+    /// <param name="owner">メニューを付けるコントロール。マウスで開いた場合は、見えている画像を対象にする</param>
+    private ImageContextMenu CreateMenu(MediaViewerControl owner)
+        => new(owner, () => GetItem(_menuViewer ?? owner)) { GetRotation = () => (_menuViewer ?? owner).Rotation };
+
+    /// <summary>
+    /// 拡大した画像の移動か、Ctrl を押している場合は、画像の回転を始める。
+    /// </summary>
+    private void OnDragStarted(object? sender, PointerPressedEventArgs e)
     {
         // 動画などの操作バーの上では、つまみなどの操作を優先する
-        if (!_view.CanPan
-            || !e.GetCurrentPoint(ImageGrid).Properties.IsLeftButtonPressed
+        if (!e.GetCurrentPoint(ImageGrid).Properties.IsLeftButtonPressed
             || (e.Source as Visual)?.FindAncestorOfType<MediaControlBar>(includeSelf: true) != null)
             return;
 
-        _panPosition = e.GetPosition(ImageGrid);
+        var position = e.GetPosition(ImageGrid);
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            var viewer = GetViewer(position);
+            if (GetItem(viewer) == null
+                || viewer.TranslatePoint(new Rect(viewer.Bounds.Size).Center, ImageGrid) is not { } center)
+                return;
+
+            _rotating = (viewer, new RotationDrag(center.Transform(_view.GetMatrix(default)), position, viewer.Rotation));
+            ImageGrid.Cursor = _rotateCursor;
+        }
+        else if (_view.CanPan)
+        {
+            _panPosition = position;
+            ImageGrid.Cursor = _panCursor;
+        }
+        else
+        {
+            return;
+        }
         e.Pointer.Capture(ImageGrid);
-        ImageGrid.Cursor = _panCursor;
     }
 
-    private void OnPanMoved(object? sender, PointerEventArgs e)
+    private void OnDragMoved(object? sender, PointerEventArgs e)
     {
+        var position = e.GetPosition(ImageGrid);
+        (position.X < ImageGrid.ColumnDefinitions[0].ActualWidth ? LeftImage : RightImage).ShowControlBar();
+
+        if (_rotating is { } rotating)
+        {
+            rotating.Viewer.Rotation = rotating.Drag.Move(position);
+            UpdatePageBorders();
+            return;
+        }
+
         if (_panPosition is not { } from)
             return;
 
-        var position = e.GetPosition(ImageGrid);
         _view.Pan(position - from);
         _panPosition = position;
         ApplyView();
     }
 
-    private void EndPan()
+    private void EndDrag()
     {
+        var rotated = _rotating != null;
         _panPosition = null;
+        _rotating = null;
         ImageGrid.Cursor = null;
+
+        // 動かせる範囲を、回した後の大きさに合わせる
+        if (rotated)
+            ApplyView();
     }
 }

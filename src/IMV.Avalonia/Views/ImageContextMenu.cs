@@ -27,6 +27,11 @@ public class ImageContextMenu : ContextMenu
     /// <summary>検索の結果から、ファイルのあるフォルダを開く処理。設定しない場合は、項目を表示しない</summary>
     public Func<ThumbnailItemViewModel, Task>? OpenLocation { get; init; }
 
+    /// <summary>コピーする画像の角度（時計回り、度）を、メニューの表示時に取得する関数。設定しない場合は、回さずにコピーする</summary>
+    public Func<double>? GetRotation { get; init; }
+
+    private double _rotation;
+
     /// <param name="owner">メニューを表示するコントロール</param>
     /// <param name="getItem">表示時に対象アイテムを取得する関数。null を返すとメニューを表示しない</param>
     public ImageContextMenu(Control owner, Func<ThumbnailItemViewModel?> getItem)
@@ -57,6 +62,7 @@ public class ImageContextMenu : ContextMenu
         Opening += (_, e) =>
         {
             _vm = getItem();
+            _rotation = GetRotation?.Invoke() ?? 0;
             // スマートフォンの中のフォルダは、使える項目がない
             e.Cancel = _vm == null || PortableDevices.IsPortablePath(_vm.FolderPath);
 
@@ -141,8 +147,16 @@ public class ImageContextMenu : ContextMenu
             if (clipboard == null)
                 return;
 
+            var rotation = _rotation;
             if (await LoadImageAsync(_vm) is { } bitmap)
             {
+                // ちょうど1周した場合も、元の画像のままコピーする
+                if (Math.Abs(Math.IEEERemainder(rotation, 360)) > 0.001)
+                {
+                    using var source = bitmap;
+                    bitmap = await Task.Run(() => BitmapRotator.Rotate(source, rotation));
+                }
+
                 await clipboard.SetBitmapAsync(bitmap);
 
                 // アプリ終了後も貼り付けられるようにする

@@ -31,17 +31,61 @@ public partial class MediaViewerControl : UserControl
 
     /// <summary>
     /// 画像の拡大と移動。このコントロールの左上を原点とし、操作バーには影響しない。別のファイルを表示しても、そのまま残る。
-    /// 拡大した画像は、このコントロールの外にも広がるため、必要な場合は外側で切り取る。
+    /// 拡大した画像と回した画像は、このコントロールの外にも広がるため、必要な場合は、<see cref="ImageClip"/> か外側のコントロールで切り取る。
     /// </summary>
     public Matrix ViewMatrix
     {
-        get => PART_View.RenderTransform?.Value ?? Matrix.Identity;
+        get => _viewMatrix;
         set
         {
-            PART_View.RenderTransform = value.IsIdentity ? null : new MatrixTransform(value);
-            // UserControl は、初期設定ではみ出した部分を切り取る
-            ClipToBounds = value.IsIdentity;
+            _viewMatrix = value;
+            UpdateView();
         }
+    }
+    private Matrix _viewMatrix = Matrix.Identity;
+
+    /// <summary>
+    /// 画像の角度（時計回り、度）。このコントロールの中心を軸に、大きさを変えずに回す。<see cref="ViewMatrix"/> より先に適用する。
+    /// </summary>
+    public double Rotation
+    {
+        get => _rotation;
+        set
+        {
+            _rotation = value;
+            UpdateView();
+        }
+    }
+    private double _rotation;
+
+    /// <summary>
+    /// 回した画像を囲む範囲。<see cref="ViewMatrix"/> は含めない。
+    /// </summary>
+    public Rect RotatedImageBounds => PART_Image.Bounds.TransformToAABB(GetRotationMatrix());
+
+    /// <summary>
+    /// 画像を表示する範囲。このコントロールの左上を原点とし、外側にも広げられる。null の場合は切り取らない。
+    /// </summary>
+    public Rect? ImageClip
+    {
+        get => (PART_Clip.Clip as RectangleGeometry)?.Rect;
+        set => PART_Clip.Clip = value is { } rect ? new RectangleGeometry(rect) : null;
+    }
+
+    private Matrix GetRotationMatrix()
+    {
+        var center = new Rect(Bounds.Size).Center;
+        return Matrix.CreateTranslation(-center.X, -center.Y)
+            * Matrix.CreateRotation(Matrix.ToRadians(_rotation))
+            * Matrix.CreateTranslation(center.X, center.Y);
+    }
+
+    private void UpdateView()
+    {
+        var matrix = _rotation == 0 ? _viewMatrix : GetRotationMatrix() * _viewMatrix;
+        PART_View.RenderTransform = matrix.IsIdentity ? null : new MatrixTransform(matrix);
+        // UserControl は、初期設定ではみ出した部分を切り取る
+        ClipToBounds = matrix.IsIdentity;
     }
 
     /// <summary>
@@ -52,12 +96,32 @@ public partial class MediaViewerControl : UserControl
     public MediaViewerControl()
     {
         InitializeComponent();
+
+        // 回転の中心が変わる
+        SizeChanged += (_, _) => UpdateView();
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        PART_ControlBar.NotifyPointerActivity();
+
+        // このコントロールの外に広がった画像の上では、操作バーを表示しない
+        if (new Rect(Bounds.Size).Contains(e.GetPosition(this)))
+            ShowControlBar();
+    }
+
+    /// <summary>
+    /// 動画とアニメーションの場合に、しばらくの間、操作バーを表示する。
+    /// </summary>
+    public void ShowControlBar() => PART_ControlBar.NotifyPointerActivity();
+
+    /// <summary>
+    /// 操作バーを取り外す。並べて使うときに、隣から広がった画像で隠れない場所に置くために使う。操作バーの働きは変わらない。
+    /// </summary>
+    public MediaControlBar DetachControlBar()
+    {
+        (PART_ControlBar.Parent as Panel)?.Children.Remove(PART_ControlBar);
+        return PART_ControlBar;
     }
 
     /// <summary>
