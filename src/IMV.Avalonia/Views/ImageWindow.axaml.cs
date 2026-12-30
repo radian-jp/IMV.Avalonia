@@ -214,11 +214,14 @@ public partial class ImageWindow : Window
     /// キーやホイールでページを移動する。待たずに表示を始めるが、前のページを読み込んでいる間は、操作が止まるのを待つ。
     /// </summary>
     /// <param name="direction">次へは 1、前へは -1</param>
-    private async Task MovePageAsync(int direction)
+    /// <param name="onePage">見開きでも1ページだけ動かし、左右の組み合わせを変える</param>
+    private async Task MovePageAsync(int direction, bool onePage = false)
     {
+        var step = onePage ? 1 : (int)PageSlider.SmallChange;
+
         // 続けて操作した場合は、表示を待っているページから数える
         var current = (int)PageSlider.Value;
-        var index = Math.Clamp(current + direction * (int)PageSlider.SmallChange, 0, Math.Max(0, _items.Count - 1));
+        var index = Math.Clamp(current + direction * step, 0, Math.Max(0, _items.Count - 1));
         if (index == current)
             return;
 
@@ -233,6 +236,9 @@ public partial class ImageWindow : Window
         UpdateTitle(index, GetCurrentPageViewModel(index), true);
         await _pageRequests.RequestAsync(index);
     }
+
+    private void OnePageButton_Click(object? sender, RoutedEventArgs e) =>
+        _ = MovePageAsync(sender == NextPageButton ? 1 : -1, onePage: true);
 
     /// <summary>
     /// スライダーをページに合わせる。同じページの範囲にある場合は、ドラッグ中のつまみを引き戻さないよう、そのままにする。
@@ -601,11 +607,11 @@ public partial class ImageWindow : Window
                 break;
 
             case Key.Right:
-                _ = MovePageAsync(1);
+                _ = MovePageAsync(1, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
                 break;
 
             case Key.Left:
-                _ = MovePageAsync(-1);
+                _ = MovePageAsync(-1, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
                 break;
 
             case Key.Escape when _isFullScreen:

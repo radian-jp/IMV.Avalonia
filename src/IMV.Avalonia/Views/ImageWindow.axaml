@@ -145,6 +145,35 @@
                     Margin="5,0"
                     BorderBrush="#555"
                     BorderThickness="1" />
+
+                <!--  1ページ移動（見開きでも1ページだけ動かす）  -->
+                <RepeatButton
+                    x:Name="PreviousPageButton"
+                    Height="32"
+                    Padding="8,0"
+                    Background="Transparent"
+                    Click="OnePageButton_Click"
+                    Focusable="False"
+                    ToolTip.Tip="1ページ前へ（Shift + ←）">
+                    <PathIcon
+                        Width="12"
+                        Height="12"
+                        Data="M10,0 V12 L0,6 Z" />
+                </RepeatButton>
+
+                <RepeatButton
+                    x:Name="NextPageButton"
+                    Height="32"
+                    Padding="8,0"
+                    Background="Transparent"
+                    Click="OnePageButton_Click"
+                    Focusable="False"
+                    ToolTip.Tip="1ページ次へ（Shift + →）">
+                    <PathIcon
+                        Width="12"
+                        Height="12"
+                        Data="M0,0 V12 L10,6 Z" />
+                </RepeatButton>
             </StackPanel>
 
             <!--  シークバー  -->
