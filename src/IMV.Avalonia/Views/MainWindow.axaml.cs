@@ -12,6 +12,7 @@ using RadianTools.UI.Imaging;
 using RadianTools.UI.IO;
 using RadianTools.UI.Logging;
 using RadianTools.UI.ViewModels;
+using RadianTools.UI.Windows.Interop;
 
 namespace IMV.Views;
 
@@ -30,10 +31,16 @@ public partial class MainWindow : Window, IFolderView
 
     private ColumnDefinition FolderTreeColumn => rootGrid.ColumnDefinitions[0];
 
+    /// <summary>デザイナー用</summary>
+    public MainWindow() : this(null)
+    {
+    }
+
     /// <summary>
     /// コンストラクタ
     /// </summary>
-    public MainWindow()
+    /// <param name="startupPath">起動時に渡された、開くファイルかフォルダ。ない場合は、前回終了時のフォルダを開く</param>
+    public MainWindow(string? startupPath)
     {
         InitializeComponent();
 
@@ -71,7 +78,9 @@ public partial class MainWindow : Window, IFolderView
         config.MainWindowInfo.Restore(this);
         InitializeSearch(config);
 
-        if (!string.IsNullOrEmpty(config.LastFolder))
+        if (startupPath != null)
+            Opened += async (_, _) => await _navigator.OpenExternalAsync(startupPath, config.LastFolder ?? "");
+        else if (!string.IsNullOrEmpty(config.LastFolder))
             Opened += async (_, _) => await _navigator.RestoreAsync(config.LastFolder);
         if (isFirstRun || config.CheckUpdateOnStartup)
             Opened += async (_, _) => await CheckUpdateAsync(isFirstRun);
@@ -236,6 +245,12 @@ public partial class MainWindow : Window, IFolderView
     }
 
     private async void OnThumbnailDoubleClick(object? sender, ThumbnailItemEventArgs e)
+        => await OpenImageWindowAsync(e.Index);
+
+    /// <summary>
+    /// 画像ウィンドウを前に出し、一覧の画像を表示する。
+    /// </summary>
+    private async Task OpenImageWindowAsync(int index)
     {
         if (_imageWindow == null)
         {
@@ -244,7 +259,7 @@ public partial class MainWindow : Window, IFolderView
         }
 
         var window = _imageWindow;
-        ImageViewState.Shared.SelectedThumbnailIndex = e.Index;
+        ImageViewState.Shared.SelectedThumbnailIndex = index;
 
         if (!window.IsVisible)
         {
@@ -252,11 +267,45 @@ public partial class MainWindow : Window, IFolderView
             window.Show();
             window.Topmost = false;
         }
+        RestoreFromMinimized(window);
 
         // 画像の読み込みを待つ間に閉じられることがあるため、先に前面へ出す
         window.Activate();
         await window.ShowImagesAsync(thumbnailList.Items, ImageViewState.Shared);
     }
+
+    /// <summary>
+    /// 最小化されているウィンドウを、その前の状態に戻す。
+    /// </summary>
+    private static void RestoreFromMinimized(Window window)
+    {
+        // 最大化していた場合も戻せるよう、Windows に任せる
+        if (window.WindowState == WindowState.Minimized && window.TryGetPlatformHandle() is { } handle)
+            User32.ShowWindow(handle.Handle, Constants.SW_RESTORE);
+    }
+
+    /// <summary>
+    /// 後から起動した IMV に渡されたファイルかフォルダを、このウィンドウで開く。
+    /// </summary>
+    public async Task OpenExternalAsync(string path)
+    {
+        if (_closing)
+            return;
+
+        // 読み込みに時間がかかる場合も、すぐに反応が見えるようにする。画像ウィンドウがあれば、画像はそこに表示するため隠さない
+        RestoreFromMinimized(this);
+        if (_imageWindow == null)
+            Activate();
+
+        // 画像を開いた場合は、画像ウィンドウが前に出ている
+        _openedImage = false;
+        await _navigator.OpenExternalAsync(path);
+        if (!_closing && !_openedImage)
+            Activate();
+    }
+
+    /// <summary>渡されたファイルを、画像ウィンドウで開いたかどうか</summary>
+    private bool _openedImage;
 
     #region フォルダの移動
 
@@ -359,9 +408,14 @@ public partial class MainWindow : Window, IFolderView
             addressError.Foreground = addressBox.Foreground;
     }
 
-    async Task IFolderView.UpdateImageWindowAsync()
+    async Task IFolderView.UpdateImageWindowAsync(bool open)
     {
-        if (_imageWindow != null)
+        if (open && thumbnailList.SelectedItem is { } item && thumbnailList.Items.ToList().IndexOf(item) is >= 0 and var index)
+        {
+            _openedImage = true;
+            await OpenImageWindowAsync(index);
+        }
+        else if (_imageWindow != null)
             await _imageWindow.ShowImagesAsync(thumbnailList.Items, ImageViewState.Shared);
     }
 

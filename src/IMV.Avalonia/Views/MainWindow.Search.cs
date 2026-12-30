@@ -91,7 +91,7 @@ public partial class MainWindow
     private Task ShowArrangedAsync()
     {
         UpdateSearchStatus();
-        return ((IFolderView)this).UpdateImageWindowAsync();
+        return ((IFolderView)this).UpdateImageWindowAsync(open: false);
     }
 
     #endregion

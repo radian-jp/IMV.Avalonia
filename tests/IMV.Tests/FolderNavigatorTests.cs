@@ -45,7 +45,12 @@ public class FolderNavigatorTests : TestBase
 
         public void UpdateLocation() => Message = null;
         public void ShowMessage(string message, bool isError) => Message = message;
-        public Task UpdateImageWindowAsync() => Task.CompletedTask;
+        public Task UpdateImageWindowAsync(bool open)
+        {
+            if (open)
+                Calls.Add($"画像 {Target?.FileName}");
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeItem(string path, string treePath) : IFolderItem
@@ -202,6 +207,72 @@ public class FolderNavigatorTests : TestBase
         Assert.AreEqual(_b, _navigator.FolderToRestore);
         await task;
         Assert.AreEqual(_b, _navigator.CurrentFolder);
+    });
+
+    [TestMethod]
+    public Task 渡された画像は画像ウィンドウでも開き次の起動のフォルダは変えない() => RunOnUI(async () =>
+    {
+        var image = Path.Combine(_b, "1.png");
+        File.WriteAllText(image, "");
+
+        // 起動時に渡された場合
+        var task = _navigator.OpenExternalAsync(image, _a);
+        Assert.AreEqual(_a, _navigator.FolderToRestore);
+        Assert.IsTrue(await task);
+        Assert.AreEqual(_b, _navigator.CurrentFolder);
+        Assert.AreEqual(_a, _navigator.FolderToRestore);
+        CollectionAssert.AreEqual(new[] { $"一覧 {_b} フォーカス", $"ツリー {_b}", "画像 1.png" }, _view.Calls);
+
+        // 続けて渡されても、元のフォルダのままにする。自分でフォルダを開いたら、そこを次に開く
+        Assert.IsTrue(await _navigator.OpenExternalAsync(Folder));
+        Assert.AreEqual(_a, _navigator.FolderToRestore);
+        Assert.HasCount(1, _view.Calls.Where(x => x.StartsWith("画像")));
+        await _navigator.OpenFolderAsync(_b);
+        Assert.AreEqual(_b, _navigator.FolderToRestore);
+        Assert.IsTrue(await _navigator.OpenExternalAsync(_a));
+        Assert.AreEqual(_b, _navigator.FolderToRestore);
+    });
+
+    [TestMethod]
+    public Task 渡されたPDFも画像ウィンドウで開く() => RunOnUI(async () =>
+    {
+        var pdf = Path.Combine(_a, "1.pdf");
+        File.WriteAllBytes(pdf, Samples.Pdf(SkiaSharp.SKColors.Red, SkiaSharp.SKColors.Blue));
+        var broken = Path.Combine(_a, "2.pdf");
+        File.WriteAllText(broken, "PDF ではない");
+
+        await _navigator.OpenExternalAsync(pdf);
+        Assert.AreEqual(pdf, _navigator.CurrentFolder);
+        Assert.HasCount(1, _view.Calls.Where(x => x.StartsWith("画像")));
+
+        // 一覧などから開いた場合と、開けない場合は、一覧だけに表示する
+        await _navigator.OpenFolderAsync(pdf);
+        await _navigator.OpenExternalAsync(broken);
+        Assert.AreEqual(broken, _navigator.CurrentFolder);
+        Assert.HasCount(1, _view.Calls.Where(x => x.StartsWith("画像")));
+    });
+
+    [TestMethod]
+    public Task 前回のフォルダがなければ渡されたフォルダを次に開く() => RunOnUI(async () =>
+    {
+        Assert.IsTrue(await _navigator.OpenExternalAsync(_a, ""));
+        Assert.AreEqual(_a, _navigator.FolderToRestore);
+    });
+
+    [TestMethod]
+    public Task 渡されたファイルがない場合は前回のフォルダを開く() => RunOnUI(async () =>
+    {
+        var lost = Path.Combine(_b, "ない.png");
+        Assert.IsFalse(await _navigator.OpenExternalAsync(lost, _a));
+        Assert.AreEqual(_a, _navigator.CurrentFolder);
+        Assert.AreEqual("渡されたファイルが見つかりません", _view.Message);
+
+        // 起動中に渡された場合は、今のフォルダのままにする
+        _view.Calls.Clear();
+        Assert.IsFalse(await _navigator.OpenExternalAsync(lost));
+        Assert.IsEmpty(_view.Calls);
+        Assert.AreEqual(_a, _navigator.CurrentFolder);
+        Assert.AreEqual("見つかりません", _view.Message);
     });
 
     [TestMethod]

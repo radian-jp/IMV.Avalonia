@@ -41,7 +41,8 @@ public interface IFolderView
     void ShowMessage(string message, bool isError = true);
 
     /// <summary>画像ウィンドウを開いている場合は、一覧の画像に切り替える</summary>
-    Task UpdateImageWindowAsync();
+    /// <param name="open">開いていない場合も、一覧で選択している画像で開くかどうか</param>
+    Task UpdateImageWindowAsync(bool open);
 }
 
 /// <summary>
@@ -53,7 +54,7 @@ public sealed class FolderNavigator(IFolderView view)
     /// <summary>移動の番号。古い移動の結果を捨てるために使う</summary>
     private int _version;
 
-    /// <summary>復元中のフォルダ。復元していないときは null</summary>
+    /// <summary>復元中のフォルダか、ほかのアプリから渡されたファイルを開く前のフォルダ。別のフォルダに移ると使わなくなる</summary>
     private (string Folder, int Version)? _restoring;
 
     /// <summary>移動してきたフォルダの履歴</summary>
@@ -65,7 +66,10 @@ public sealed class FolderNavigator(IFolderView view)
     /// <summary>表示できるパス。「ごみ箱」などの仮想フォルダ（::{GUID}）の場合は空</summary>
     public string DisplayFolder => IsVirtualFolder(CurrentFolder) ? "" : CurrentFolder;
 
-    /// <summary>次の起動で開くフォルダ。復元が終わっていない場合は、次回も同じ場所を復元する</summary>
+    /// <summary>
+    /// 次の起動で開くフォルダ。復元が終わっていない場合は、次回も同じ場所を復元する。
+    /// ほかのアプリから渡されたファイルを見ただけの場合は、その前のフォルダにする。
+    /// </summary>
     public string FolderToRestore
         => _restoring is { } restoring && restoring.Version == _version ? restoring.Folder : DisplayFolder;
 
@@ -142,6 +146,29 @@ public sealed class FolderNavigator(IFolderView view)
                 entry);
 
     /// <summary>
+    /// ほかのアプリから渡されたファイルかフォルダを開く。画像、動画、PDF、複数ページの TIFF は、画像ウィンドウでも開く。
+    /// </summary>
+    /// <param name="path">完全なパス</param>
+    /// <param name="lastFolder">起動時に渡された場合は、前回終了時のフォルダ。渡されたものが見つからなければ、ここを開く</param>
+    /// <returns>開けたかどうか</returns>
+    public async Task<bool> OpenExternalAsync(string path, string? lastFolder = null)
+    {
+        var version = _version + 1;
+        var previous = lastFolder ?? FolderToRestore;
+        _restoring = previous.Length > 0 ? (previous, version) : null;
+        if (await ResolveAndOpenAsync(() => AddressResolver.ResolvePath(path), openImage: true))
+            return true;
+
+        if (IsCurrent(version) && !string.IsNullOrEmpty(lastFolder))
+        {
+            await RestoreAsync(lastFolder);
+            if (IsCurrent(version + 1))
+                view.ShowMessage("渡されたファイルが見つかりません");
+        }
+        return false;
+    }
+
+    /// <summary>
     /// 前回終了時のフォルダを開く。なくなっている場合は、残っている階層を開く。
     /// </summary>
     public async Task RestoreAsync(string folder)
@@ -156,7 +183,8 @@ public sealed class FolderNavigator(IFolderView view)
         }
         finally
         {
-            _restoring = null;
+            if (_restoring?.Version == version)
+                _restoring = null;
         }
 
         AddressTarget? FindExistingFolder()
@@ -219,8 +247,10 @@ public sealed class FolderNavigator(IFolderView view)
     /// <param name="resolve">開くフォルダを求める処理。見つからない場合は null を返す</param>
     /// <param name="entry">「戻る」「進む」の場合は、移動先の履歴</param>
     /// <param name="treeItem">ツリーで選択された場合は、その項目</param>
-    private async Task ResolveAndOpenAsync(
-        Func<AddressTarget?> resolve, FolderHistoryEntry? entry = null, IFolderItem? treeItem = null)
+    /// <param name="openImage">画像、動画、PDF などの場合に、画像ウィンドウでも開くかどうか</param>
+    /// <returns>開いた場合は true。見つからない場合と、待つ間に別のフォルダを開いた場合は false</returns>
+    private async Task<bool> ResolveAndOpenAsync(
+        Func<AddressTarget?> resolve, FolderHistoryEntry? entry = null, IFolderItem? treeItem = null, bool openImage = false)
     {
         var version = ++_version;
         var task = Task.Run(resolve);
@@ -229,12 +259,12 @@ public sealed class FolderNavigator(IFolderView view)
 
         var target = await task;
         if (!IsCurrent(version))
-            return;
+            return false;
 
         if (target != null)
         {
-            await OpenAsync(target, entry, treeItem);
-            return;
+            await OpenAsync(target, entry, treeItem, openImage);
+            return true;
         }
 
         if (entry != null)
@@ -243,6 +273,7 @@ public sealed class FolderNavigator(IFolderView view)
             view.UpdateLocation();
         }
         view.ShowMessage(treeItem != null ? "読み込めませんでした" : "見つかりません");
+        return false;
     }
 
     /// <summary>
@@ -261,7 +292,7 @@ public sealed class FolderNavigator(IFolderView view)
             current.SelectedPath = view.SelectedPath;
     }
 
-    private async Task OpenAsync(AddressTarget target, FolderHistoryEntry? entry = null, IFolderItem? treeItem = null)
+    private async Task OpenAsync(AddressTarget target, FolderHistoryEntry? entry = null, IFolderItem? treeItem = null, bool openImage = false)
     {
         var version = _version;
 
@@ -289,7 +320,9 @@ public sealed class FolderNavigator(IFolderView view)
             ? view.SelectInTreeAsync(target.Folder, isTreePath: false, () => IsCurrent(version))
             : Task.CompletedTask;
 
-        await view.UpdateImageWindowAsync();
+        // PDF などは、最初のページから表示する。開けなかった場合は、Document がない
+        var hasImage = selected && (target.FileName != null || target.Document != null);
+        await view.UpdateImageWindowAsync(open: openImage && hasImage);
         await treeTask;
     }
 

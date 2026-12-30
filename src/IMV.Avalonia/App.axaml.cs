@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Threading;
 using IMV.Config;
 using IMV.Views;
 
@@ -14,7 +15,16 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new MainWindow();
+        {
+            var window = new MainWindow(Program.StartupPath);
+            desktop.MainWindow = window;
+
+            if (Program.OpenRequests is { } requests)
+            {
+                window.Opened += (_, _) => requests.Start(path => Dispatcher.UIThread.Post(() => _ = window.OpenExternalAsync(path)));
+                window.Closing += (_, _) => requests.Dispose();
+            }
+        }
 
         base.OnFrameworkInitializationCompleted();
     }

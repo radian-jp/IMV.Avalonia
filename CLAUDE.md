@@ -7,6 +7,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 
 - `src/IMV.Avalonia`: アプリ本体（出力は `IMV.exe`）
   - フォルダを開く処理は、ツリー、一覧、アドレス欄、履歴のどこからでも `State/FolderNavigator.cs` を通す。`MainWindow` で直接開かない
+  - 起動時に渡されたファイルは、起動中の IMV があれば `State/OpenRequestChannel.cs`（名前付きパイプ）で渡して終了する。確認用に別の IMV を起動するときは、ユーザーの IMV に渡らないよう、名前を変える
 - `src/RadianTools.UI.Avalonia`: 共通ライブラリ。LibVLC には依存させない（動画の再生は、アプリが `IMediaPlaybackFactory` を実装して `MediaViewerControl` に渡す）
   - `Windows/Interop/CppTypes.cs` は Cpp2CS の出力なので、手で直さない。Win32 や COM の定義を加えるときは、
     `Windows/Interop/CppTypes.config.json` に加えて `update_cpptypes.bat --no-pause` を実行し、差分を確認する

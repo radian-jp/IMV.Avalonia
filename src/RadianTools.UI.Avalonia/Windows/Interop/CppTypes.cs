@@ -9,6 +9,7 @@ namespace RadianTools.UI.Windows.Interop;
 // --- Constants ---
 public class Constants
 {
+    public const uint ASFW_ANY = 0xFFFFFFFFU;
     public const uint CM_DEVCAP_REMOVABLE = 0x00000004U;
     public const uint CM_DRP_CAPABILITIES = 0x00000010U;
     public const uint CM_GET_DEVICE_INTERFACE_LIST_PRESENT = 0x00000000U;
@@ -106,6 +107,7 @@ public class Constants
     public const int SHIL_LAST = 4;
     public const int SHIL_SMALL = 1;
     public const int SHIL_SYSSMALL = 3;
+    public const int SW_RESTORE = 9;
     public const uint SWP_ASYNCWINDOWPOS = 0x00004000U;
     public const uint SWP_DEFERERASE = 0x00002000U;
     public const int SWP_DRAWFRAME = 32;
@@ -799,6 +801,10 @@ public static partial class User32
 {
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial BOOL AllowSetForegroundWindow(uint dwProcessId);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial BOOL DestroyIcon(HICON hIcon);
 
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
@@ -832,6 +838,10 @@ public static partial class User32
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial BOOL SetWindowPos(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial BOOL ShowWindow(HWND hWnd, int nCmdShow);
 
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]

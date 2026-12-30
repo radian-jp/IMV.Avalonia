@@ -35,6 +35,7 @@
     "RuleType": "startsWith",
     "SearchList": [
       "MAX_PATH",
+      "ASFW_ANY",
       "SFGAO_",
       "SHGFI_",
       "SHIL_",
@@ -62,6 +63,7 @@
       "SHCNE_DRIVE",
       "SHCNRF_",
       "SWP_",
+      "SW_RESTORE",
       "WM_DEVICECHANGE",
       "SICHINTF",
       "GETPROPERTYSTOREFLAGS",
@@ -150,6 +152,7 @@
       {
         "DllName": "user32.dll",
         "FindExact": [
+          "AllowSetForegroundWindow",
           "DestroyIcon",
           "GetIconInfo",
           "GetDC",
@@ -159,7 +162,8 @@
           "RegisterWindowMessageW",
           "GetWindowPlacement",
           "SetWindowPlacement",
-          "SetWindowPos"
+          "SetWindowPos",
+          "ShowWindow"
         ]
       }
     ]
