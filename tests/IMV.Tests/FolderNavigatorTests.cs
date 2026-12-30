@@ -226,6 +226,25 @@ public class FolderNavigatorTests : TestBase
     });
 
     [TestMethod]
+    public Task ドライブを取り出す前に残るドライブへ移る() => RunOnUI(async () =>
+    {
+        var root = Path.GetPathRoot(_a)!;
+        await _navigator.OpenFolderAsync(_a);
+        _view.Calls.Clear();
+
+        // ほかのドライブを開いている場合と、残るドライブがない場合は、そのままにする
+        Assert.IsFalse(await _navigator.LeaveDrivesAsync([@"0:\"], [_b, @"0:\"]));
+        Assert.IsFalse(await _navigator.LeaveDrivesAsync([root], [root]));
+        Assert.IsEmpty(_view.Calls);
+
+        Assert.IsTrue(await _navigator.LeaveDrivesAsync([root.ToLowerInvariant(), @"0:\"], [@"0:\", root, _b]));
+        Assert.AreEqual(_b, _navigator.CurrentFolder);
+
+        // 取り出せなかった場合は、履歴から元のフォルダに戻れる
+        Assert.AreEqual(_a, _navigator.History.Previous?.Folder);
+    });
+
+    [TestMethod]
     public Task ツリーからPDFを開くと先に読み込む() => RunOnUI(async () =>
     {
         var pdf = WriteFile("a.pdf", Samples.Pdf(SKColors.Red));

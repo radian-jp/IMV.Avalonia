@@ -234,6 +234,7 @@
                 x:Name="folderTree"
                 Grid.Column="0"
                 DrivesChanged="OnDrivesChanged"
+                ItemContextRequested="OnTreeContextRequested"
                 SelectedItemChanged="OnSelectedFolderChanged" />
 
             <!--  中央: GridSplitter  -->

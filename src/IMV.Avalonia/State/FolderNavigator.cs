@@ -197,6 +197,23 @@ public sealed class FolderNavigator(IFolderView view)
     }
 
     /// <summary>
+    /// 取り出すドライブを開いている場合に、残るドライブに移る。待っている移動は取り消す。
+    /// </summary>
+    /// <param name="leaving">取り出すドライブ</param>
+    /// <param name="drives">今のドライブ</param>
+    /// <returns>移った場合は true</returns>
+    public async Task<bool> LeaveDrivesAsync(IReadOnlyCollection<string> leaving, IEnumerable<string> drives)
+    {
+        _version++;
+        if (!leaving.Contains(Path.GetPathRoot(CurrentFolder), StringComparer.OrdinalIgnoreCase)
+            || drives.Except(leaving, StringComparer.OrdinalIgnoreCase).FirstOrDefault() is not { } drive)
+            return false;
+
+        await OpenAsync(new AddressTarget(drive, null));
+        return true;
+    }
+
+    /// <summary>
     /// 開くフォルダを別スレッドで求めてから開く。応答の遅いドライブやネットワークで、画面が固まらないようにする。
     /// </summary>
     /// <param name="resolve">開くフォルダを求める処理。見つからない場合は null を返す</param>

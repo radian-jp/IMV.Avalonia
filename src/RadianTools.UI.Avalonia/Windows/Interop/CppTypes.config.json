@@ -14,6 +14,7 @@
     "<propkey.h>",
     "<dbt.h>",
     "<winioctl.h>",
+    "<cfgmgr32.h>",
     "<PortableDevice.h>"
   ],
   "ComInterfaces": [
@@ -25,7 +26,9 @@
     "DEV_BROADCAST_DEVICEINTERFACE_W",
     "SHChangeNotifyEntry",
     "STORAGE_PROPERTY_QUERY",
-    "DEVICE_SEEK_PENALTY_DESCRIPTOR"
+    "DEVICE_SEEK_PENALTY_DESCRIPTOR",
+    "STORAGE_DEVICE_DESCRIPTOR",
+    "STORAGE_DEVICE_NUMBER"
   ],
   "OutputFile": "./CppTypes.cs",
   "ConstantsAllow": {
@@ -39,13 +42,20 @@
       "CLSID_",
       "IID_",
       "BHID_Stream",
+      "GUID_DEVINTERFACE_DISK",
       "GUID_DEVINTERFACE_WPD",
       "PKEY_FileName",
       "PKEY_Size",
       "PKEY_DateModified",
+      "CM_DEVCAP_REMOVABLE",
+      "CM_DRP_CAPABILITIES",
+      "CM_GET_DEVICE_INTERFACE_LIST_PRESENT",
+      "CR_SUCCESS",
+      "CR_REMOVE_VETOED",
       "DBT_DEV",
       "DIB_RGB_COLORS",
       "FILE_SHARE_",
+      "IOCTL_STORAGE_GET_DEVICE_NUMBER",
       "IOCTL_STORAGE_QUERY_PROPERTY",
       "OPEN_EXISTING",
       "SHCNE_MEDIA",
@@ -63,6 +73,8 @@
       "SHCONTF",
       "SHGDNF",
       "SIGDN",
+      "PNP_VETO_TYPE",
+      "STORAGE_BUS_TYPE",
       "STORAGE_PROPERTY_ID",
       "STORAGE_QUERY_TYPE"
     ]
@@ -89,6 +101,18 @@
           "CreateFileW",
           "DeviceIoControl",
           "CloseHandle"
+        ]
+      },
+      {
+        "DllName": "cfgmgr32.dll",
+        "FindExact": [
+          "CM_Get_Device_Interface_List_SizeW",
+          "CM_Get_Device_Interface_ListW",
+          "CM_Get_Device_Interface_PropertyW",
+          "CM_Locate_DevNodeW",
+          "CM_Get_Parent",
+          "CM_Get_DevNode_Registry_PropertyW",
+          "CM_Request_Device_EjectW"
         ]
       },
       {

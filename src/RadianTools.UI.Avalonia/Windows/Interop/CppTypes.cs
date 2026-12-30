@@ -9,6 +9,11 @@ namespace RadianTools.UI.Windows.Interop;
 // --- Constants ---
 public class Constants
 {
+    public const uint CM_DEVCAP_REMOVABLE = 0x00000004U;
+    public const uint CM_DRP_CAPABILITIES = 0x00000010U;
+    public const uint CM_GET_DEVICE_INTERFACE_LIST_PRESENT = 0x00000000U;
+    public const uint CR_REMOVE_VETOED = 0x00000017U;
+    public const uint CR_SUCCESS = 0x00000000U;
     public const uint DBT_DEVICEARRIVAL = 0x00008000U;
     public const uint DBT_DEVICEQUERYREMOVE = 0x00008001U;
     public const uint DBT_DEVICEQUERYREMOVEFAILED = 0x00008002U;
@@ -27,6 +32,8 @@ public class Constants
     public const uint FILE_SHARE_DELETE = 0x00000004U;
     public const uint FILE_SHARE_READ = 0x00000001U;
     public const uint FILE_SHARE_WRITE = 0x00000002U;
+    public const uint IOCTL_STORAGE_GET_DEVICE_NUMBER = 0x002D1080U;
+    public const uint IOCTL_STORAGE_GET_DEVICE_NUMBER_EX = 0x002D1084U;
     public const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400U;
     public const int MAX_PATH = 260;
     public const int OPEN_EXISTING = 3;
@@ -184,6 +191,24 @@ public enum KF_REDIRECT_FLAGS : uint
     KF_REDIRECT_EXCLUDE_ALL_KNOWN_SUBFOLDERS = 0x00000800,
 }
 
+public enum PNP_VETO_TYPE : uint
+{
+    PNP_VetoTypeUnknown = 0x00000000,
+    PNP_VetoLegacyDevice = 0x00000001,
+    PNP_VetoPendingClose = 0x00000002,
+    PNP_VetoWindowsApp = 0x00000003,
+    PNP_VetoWindowsService = 0x00000004,
+    PNP_VetoOutstandingOpen = 0x00000005,
+    PNP_VetoDevice = 0x00000006,
+    PNP_VetoDriver = 0x00000007,
+    PNP_VetoIllegalDeviceRequest = 0x00000008,
+    PNP_VetoInsufficientPower = 0x00000009,
+    PNP_VetoNonDisableable = 0x0000000A,
+    PNP_VetoLegacyDriver = 0x0000000B,
+    PNP_VetoInsufficientRights = 0x0000000C,
+    PNP_VetoAlreadyRemoved = 0x0000000D,
+}
+
 public enum SHCONTF : uint
 {
     SHCONTF_CHECKING_FOR_CHILDREN = 0x00000010,
@@ -230,6 +255,33 @@ public enum SIGDN : uint
     SIGDN_PARENTRELATIVEFORADDRESSBAR = 0x8007C001,
     SIGDN_PARENTRELATIVE = 0x80080001,
     SIGDN_PARENTRELATIVEFORUI = 0x80094001,
+}
+
+public enum STORAGE_BUS_TYPE : uint
+{
+    BusTypeUnknown = 0x00000000,
+    BusTypeScsi = 0x00000001,
+    BusTypeAtapi = 0x00000002,
+    BusTypeAta = 0x00000003,
+    BusType1394 = 0x00000004,
+    BusTypeSsa = 0x00000005,
+    BusTypeFibre = 0x00000006,
+    BusTypeUsb = 0x00000007,
+    BusTypeRAID = 0x00000008,
+    BusTypeiScsi = 0x00000009,
+    BusTypeSas = 0x0000000A,
+    BusTypeSata = 0x0000000B,
+    BusTypeSd = 0x0000000C,
+    BusTypeMmc = 0x0000000D,
+    BusTypeVirtual = 0x0000000E,
+    BusTypeFileBackedVirtual = 0x0000000F,
+    BusTypeSpaces = 0x00000010,
+    BusTypeNvme = 0x00000011,
+    BusTypeSCM = 0x00000012,
+    BusTypeUfs = 0x00000013,
+    BusTypeNvmeof = 0x00000014,
+    BusTypeMax = 0x00000015,
+    BusTypeMaxReserved = 0x0000007F,
 }
 
 public enum STORAGE_PROPERTY_ID : uint
@@ -537,6 +589,7 @@ public static class Guids
     public static Guid FOLDERID_Videos = new ("18989B1D-99B5-455B-841C-AB7C74E4DDFC");
     public static Guid FOLDERID_VideosLibrary = new ("491E922F-5643-4AF4-A7EB-4E7A138D8174");
     public static Guid FOLDERID_Windows = new ("F38BF404-1D43-42F2-9305-67DE0B28FC23");
+    public static Guid GUID_DEVINTERFACE_DISK = new ("53F56307-B6BF-11D0-94F2-00A0C91EFB8B");
     public static Guid GUID_DEVINTERFACE_WPD = new ("6AC27878-A6FA-4155-BA85-F98F491D4F33");
     public static Guid GUID_DEVINTERFACE_WPD_PRIVATE = new ("BA0C718F-4DED-49B7-BDD3-FABE28661211");
     public static Guid GUID_DEVINTERFACE_WPD_SERVICE = new ("9EF44F80-3D64-4246-A6AA-206F328D1EDC");
@@ -632,6 +685,37 @@ public static partial class Kernel32
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static unsafe partial BOOL DeviceIoControl(void* hDevice, uint dwIoControlCode, void* lpInBuffer, uint nInBufferSize, void* lpOutBuffer, uint nOutBufferSize, uint* lpBytesReturned, OVERLAPPED* lpOverlapped);
+}
+
+public static partial class Cfgmgr32
+{
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("cfgmgr32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial uint CM_Get_Device_Interface_List_SizeW(uint* pulLen, Guid* InterfaceClassGuid, char* pDeviceID, uint ulFlags);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("cfgmgr32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial uint CM_Get_Device_Interface_ListW(Guid* InterfaceClassGuid, char* pDeviceID, char* Buffer, uint BufferLen, uint ulFlags);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("cfgmgr32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial uint CM_Get_Device_Interface_PropertyW(char* pszDeviceInterface, DEVPROPKEY* PropertyKey, uint* PropertyType, byte* PropertyBuffer, uint* PropertyBufferSize, uint ulFlags);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("cfgmgr32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial uint CM_Get_DevNode_Registry_PropertyW(uint dnDevInst, uint ulProperty, uint* pulRegDataType, void* Buffer, uint* pulLength, uint ulFlags);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("cfgmgr32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial uint CM_Get_Parent(uint* pdnDevInst, uint dnDevInst, uint ulFlags);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("cfgmgr32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial uint CM_Locate_DevNodeW(uint* pdnDevInst, char* pDeviceID, uint ulFlags);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("cfgmgr32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial uint CM_Request_Device_EjectW(uint dnDevInst, int* pVetoType, char* pszVetoName, uint ulNameLength, uint ulFlags);
 }
 
 public static partial class Shell32
@@ -1818,6 +1902,13 @@ public struct DEVICE_SEEK_PENALTY_DESCRIPTOR
 }
 
 [StructLayout(LayoutKind.Sequential)]
+public struct DEVPROPKEY
+{
+    public Guid fmtid;
+    public uint pid;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 public struct FILETIME
 {
     public uint dwLowDateTime;
@@ -2015,6 +2106,32 @@ public struct STATSTG
     public Guid clsid;
     public uint grfStateBits;
     public uint reserved;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct STORAGE_DEVICE_DESCRIPTOR
+{
+    public uint Version;
+    public uint Size;
+    public byte DeviceType;
+    public byte DeviceTypeModifier;
+    public byte RemovableMedia;
+    public byte CommandQueueing;
+    public uint VendorIdOffset;
+    public uint ProductIdOffset;
+    public uint ProductRevisionOffset;
+    public uint SerialNumberOffset;
+    public STORAGE_BUS_TYPE BusType;
+    public uint RawPropertiesLength;
+    public byte RawDeviceProperties;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct STORAGE_DEVICE_NUMBER
+{
+    public uint DeviceType;
+    public uint DeviceNumber;
+    public uint PartitionNumber;
 }
 
 [StructLayout(LayoutKind.Sequential)]

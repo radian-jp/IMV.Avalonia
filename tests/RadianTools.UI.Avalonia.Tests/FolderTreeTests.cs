@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -5,6 +6,7 @@ using RadianTools.UI.Common;
 using RadianTools.UI.Controls;
 using RadianTools.UI.IO;
 using RadianTools.UI.ViewModels;
+using RadianTools.UI.Windows;
 using System.Collections.ObjectModel;
 
 namespace RadianTools.UI.Tests;
@@ -40,6 +42,19 @@ public class FolderTreeTests : TestBase
         public IEnumerable<IFolderItem> GetDeviceItems() => [];
         public IFolderItem GetDummyItem() => new FakeItem("", 0, true);
     }
+
+    private IPortableShell _originalShell = null!;
+
+    // 実際につながっているスマートフォンなどが、ツリーに加わらないようにする
+    [TestInitialize]
+    public void Setup()
+    {
+        _originalShell = PortableDevices.Shell;
+        PortableDevices.Shell = new FakePortableShell();
+    }
+
+    [TestCleanup]
+    public void Cleanup() => PortableDevices.Shell = _originalShell;
 
     private static FolderTreeItemViewModel Root(string name, int children)
         => new(new FakeItemFactory(), new FakeItem(@"Q:\" + name, children), null);
@@ -79,6 +94,65 @@ public class FolderTreeTests : TestBase
         roots.Add(Root("d", 0));
         Assert.AreEqual("0c 0b 0d", Text(rows));
     });
+
+    [TestMethod]
+    public Task 右クリックでは選択を変えずにメニューを求める() => RunOnUI(() =>
+    {
+        var view = new FolderTreeView();
+        view._rootItems.Clear();
+        view._rootItems.Add(Root("a", 2));
+        view._rootItems.Add(Root("b", 0));
+        var window = new Window { Content = view, Width = 300, Height = 400 };
+        window.Show();
+        try
+        {
+            var list = view.FindControl<ListBox>("treeList")!;
+            list.UpdateLayout();
+            view.SelectItem(view._rootItems[0]);
+
+            var requests = new List<(string Name, bool IsPointer)>();
+            view.ItemContextRequested += (_, e) => requests.Add((e.Item.DisplayName, e.IsPointer));
+            var changes = 0;
+            view.SelectedItemChanged += (_, _) => changes++;
+
+            // 描画した内容で、マウスの位置にあるものが判定される
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            var row = list.ContainerFromIndex(1)!;
+            var point = row.TranslatePoint(new(60, row.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(point, MouseButton.Right);
+            window.MouseUp(point, MouseButton.Right);
+            CollectionAssert.AreEqual(new[] { ("b", true) }, requests);
+            Assert.AreEqual(0, changes);
+            Assert.AreEqual(0, list.SelectedIndex);
+
+            // アイテムのない場所では、何も起こらない
+            window.MouseDown(new(60, 380), MouseButton.Right);
+            window.MouseUp(new(60, 380), MouseButton.Right);
+            Assert.HasCount(1, requests);
+
+            // 左クリックでは、これまでどおり選択する
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Assert.AreEqual(1, changes);
+            Assert.AreEqual("b", view.SelectedItem?.DisplayName);
+        }
+        finally
+        {
+            view.Dispose();
+            window.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public void USBでないドライブは取り出しの対象にしない()
+    {
+        // Windows が入っているドライブと、ドライブではないもの
+        Assert.IsNull(UsbStorage.Find(Path.GetPathRoot(Environment.SystemDirectory)!));
+        Assert.IsNull(UsbStorage.Find(@"\\server\share"));
+        Assert.IsNull(UsbStorage.Find(@"PC\Phone"));
+        Assert.IsNull(UsbStorage.Find(""));
+    }
 
     [TestMethod]
     public Task ツリーで見えるアイテムだけを作る() => RunOnUI(async () =>

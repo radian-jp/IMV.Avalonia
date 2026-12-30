@@ -87,6 +87,11 @@ public partial class FolderTreeView : UserControl, IDisposable
     public event EventHandler<FolderItemEventArgs>? SelectedItemChanged;
 
     /// <summary>
+    /// 右クリックなどで、アイテムのメニューが求められたときのイベント。アイテムは選択されません。
+    /// </summary>
+    public event EventHandler<FolderContextEventArgs>? ItemContextRequested;
+
+    /// <summary>
     /// ドライブや機器の増減と、名前の変化を、ツリーに反映した後に発生するイベント。
     /// </summary>
     public event EventHandler<DrivesChangedEventArgs>? DrivesChanged;
@@ -126,6 +131,8 @@ public partial class FolderTreeView : UserControl, IDisposable
         _rows.Updated += SyncSelection;
         treeList.ItemsSource = _rows.Rows;
         treeList.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        treeList.AddHandler(PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
+        treeList.AddHandler(ContextRequestedEvent, OnContextRequested);
 
         CreateRootItems();
 
@@ -520,6 +527,26 @@ public partial class FolderTreeView : UserControl, IDisposable
     }
 
     /// <summary>
+    /// 右クリックでは選択を変えません。取り出すドライブを、メニューを出すだけで開いてしまわないようにするためです。
+    /// </summary>
+    private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(treeList).Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)
+            e.Handled = true;
+    }
+
+    private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (ItemContextRequested is not { } handler ||
+            (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)
+                is not { DataContext: FolderTreeItemViewModel { IsSelectable: true } item } container)
+            return;
+
+        e.Handled = true;
+        handler(this, new FolderContextEventArgs(item.Item, container, e.TryGetPosition(container, out _)));
+    }
+
+    /// <summary>
     /// ツリーのキー操作。↑ と ↓ は、一覧のコントロールに任せます。
     /// </summary>
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
@@ -646,6 +673,14 @@ public partial class FolderTreeView : UserControl, IDisposable
 /// <param name="Drives">現在のドライブと機器のルートパス（ツリーに並んでいる順）</param>
 /// <param name="Removed">ツリーから取り除いたドライブのルートパス。名前が変わって入れ替えたドライブも含む</param>
 public record DrivesChangedEventArgs(IReadOnlyList<string> Drives, IReadOnlyList<string> Removed);
+
+/// <summary>
+/// アイテムのメニューが求められたときのイベントの引数クラス。
+/// </summary>
+/// <param name="Item">対象のアイテム</param>
+/// <param name="Target">メニューを表示するコントロール</param>
+/// <param name="IsPointer">マウスなどで求められたかどうか。キーの場合は false</param>
+public record FolderContextEventArgs(IFolderItem Item, Control Target, bool IsPointer);
 
 /// <summary>
 /// フォルダ選択変更イベントの引数クラス。
