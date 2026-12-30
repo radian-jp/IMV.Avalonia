@@ -27,6 +27,17 @@ public class ImageTests : TestBase
         Samples.AssertColor(color, thumbnail!.GetPixel(10, 5), 3);
     }
 
+    /// <summary>部品が入っていない PC では、DLL を読み込めず、画像をすべて表示できなくなる</summary>
+    [TestMethod]
+    [DataRow("rsimage.dll")]
+    [DataRow("dav1d.dll")]
+    public void 画像の展開用のDLLはVisualCppの部品を必要としない(string name)
+    {
+        var data = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, name));
+        Assert.AreEqual(-1, data.AsSpan().IndexOf("VCRUNTIME140"u8));
+        Assert.AreEqual(-1, data.AsSpan().IndexOf("MSVCP140"u8));
+    }
+
     [TestMethod]
     public void 向き情報に合わせて回転する()
     {

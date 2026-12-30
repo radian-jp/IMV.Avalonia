@@ -3,6 +3,7 @@
 Windows 用の画像・動画ビューアーです。フォルダツリーとサムネイル一覧から選んで、見開きで読めます。
 
 - **見開き表示**: 2ページを並べて表示。右開き・左開きの両方に対応し、漫画や電子書籍の画像も読みやすい
+- **拡大と回転**: 見開きのまま拡大して動かしたり、ページを掴んで好きな角度に回したりできる
 - **ZIP、PDF、複数ページの TIFF をそのまま閲覧**: ZIP は解凍せずに、PDF や TIFF はページを画像として、フォルダと同じように開ける
 - **サムネイルが速い**: 複数の画像を同時に読み込み、一度作ったサムネイルは保存して再利用
 - **スマートフォンの写真も**: USB でつないだスマートフォンの写真を、PC にコピーせずに一覧から選んで見られる
@@ -14,7 +15,7 @@ Windows 用の画像・動画ビューアーです。フォルダツリーとサ
 
 操作や設定の説明は、マニュアルをご覧ください。
 
-基本機能は、けんじ氏作成のフリーソフト [Leeyes](http://www3.tokai.or.jp/boxes/leeyes/) を参考にしています。フル機能のカバーは目指さず、自分の欲しい機能を中心に開発中です。
+基本機能は、けんじ氏作成のフリーソフト [Leeyes](http://www3.tokai.or.jp/boxes/leeyes/) を参考にしています。フル機能のカバーは目指さず、自分の欲しい機能を中心に開発しています。
 
 <img width="1062" height="732" alt="imv" src="docs/public/overview.png" />
 
@@ -144,13 +145,15 @@ vcpkg でインストールします。`C:\vcpkg` は任意の場所に変更で
 ```powershell
 git clone https://github.com/microsoft/vcpkg.git C:\vcpkg
 C:\vcpkg\bootstrap-vcpkg.bat
-C:\vcpkg\vcpkg.exe install dav1d:x64-windows
+C:\vcpkg\vcpkg.exe install dav1d:x64-windows-static-crt --overlay-triplets=external/vcpkg-triplets
 ```
+
+Visual C++ の部品（`VCRUNTIME140.dll`）がない PC でも動くよう、部品を DLL の中に組み込む設定（`external/vcpkg-triplets`）でビルドします。dav1d 1.5.3 は Visual C++ 14.52 でビルドできないため、設定で 14.44 を指定しています。ない場合は、Visual Studio のインストーラーの「個別のコンポーネント」で、「MSVC v143」の 14.44 を入れます。
 
 pkg-config が dav1d を見つけられるように、環境変数を設定します。
 
 ```powershell
-[Environment]::SetEnvironmentVariable("PKG_CONFIG_PATH", "C:\vcpkg\installed\x64-windows\lib\pkgconfig", "User")
+[Environment]::SetEnvironmentVariable("PKG_CONFIG_PATH", "C:\vcpkg\installed\x64-windows-static-crt\lib\pkgconfig", "User")
 ```
 
 設定後、PowerShell を開き直し、次のコマンドでバージョンが表示されることを確認します。
@@ -184,6 +187,7 @@ rsimage をビルドし、`rsimage.dll` と、vcpkg の `dav1d.dll` を `src/Rad
 | `cargo was not found` | Rust をインストールし、PowerShell を開き直す |
 | `pkg-config was not found` | pkg-config をインストールし、PowerShell を開き直す |
 | `dav1d was not found` | `pkg-config --modversion dav1d` の結果と、環境変数 `PKG_CONFIG_PATH` を確認する |
+| `needs VCRUNTIME140.dll` | 環境変数 `PKG_CONFIG_PATH` が、`x64-windows-static-crt` のフォルダを指しているか確認する |
 | `turbojpeg-sys` のビルドに失敗する | NASM と CMake が入っているか確認する。それでも失敗する場合は、環境変数 `CMAKE_GENERATOR` に `NMake Makefiles` を設定する |
 
 ## Win32 の定義の更新
