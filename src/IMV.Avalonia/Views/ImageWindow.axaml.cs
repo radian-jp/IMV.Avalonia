@@ -10,6 +10,7 @@ using IMV.Common;
 using IMV.Config;
 using IMV.Media;
 using IMV.State;
+using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
 using RadianTools.UI.IO;
 using RadianTools.UI.ViewModels;
@@ -119,6 +120,7 @@ public partial class ImageWindow : Window
     {
         InitializeComponent();
         _pageRequests = new PageRequestQueue(SetPageIndexAsync);
+        DisplayColor.Track(this);
 
         // 設定の読み込み
         var config = IMVConfig.Shared.Load();

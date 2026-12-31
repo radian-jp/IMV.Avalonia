@@ -175,7 +175,7 @@ public partial class MediaViewerControl : UserControl
 
         PART_Image.PropertyChanged += (_, e) =>
         {
-            if (e.Property != Image.SourceProperty && e.Property != BoundsProperty)
+            if (e.Property != ColorManagedImage.SourceProperty && e.Property != BoundsProperty)
                 return;
             UpdateView();
             ImageScaleChanged?.Invoke(this, EventArgs.Empty);

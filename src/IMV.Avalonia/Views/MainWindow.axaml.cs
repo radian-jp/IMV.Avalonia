@@ -66,6 +66,8 @@ public partial class MainWindow : Window, IFolderView
         };
         addressBox.AddHandler(PointerPressedEvent, OnAddressPointerPressed, RoutingStrategies.Tunnel);
 
+        DisplayColor.Track(this);
+
         // 設定の読み込み
         var isFirstRun = !IMVConfig.Shared.Exists;
         var config = IMVConfig.Shared.Load();
@@ -106,6 +108,7 @@ public partial class MainWindow : Window, IFolderView
         RsImageFactory.MaxImageBytes =
             Math.Clamp(config.MaxImageMB, IMVConfig.MinMaxImageMB, IMVConfig.MaxMaxImageMB) * 1024L * 1024;
         PagedDocument.ViewDpi = IMVConfig.PdfDpiChoices.Contains(config.PdfDpi) ? config.PdfDpi : IMVConfig.PdfDpiChoices[0];
+        DisplayColor.Enabled = config.MatchDisplayColor;
         thumbnailList.CacheInfo = config.GetResolvedThumbnailCacheInfo();
         if (!config.CheckUpdateOnStartup)
             updateButton.IsVisible = false;

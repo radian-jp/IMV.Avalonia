@@ -37,6 +37,7 @@ public class Constants
     public const uint IOCTL_STORAGE_GET_DEVICE_NUMBER_EX = 0x002D1084U;
     public const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400U;
     public const int MAX_PATH = 260;
+    public const uint MONITOR_DEFAULTTONEAREST = 0x00000002U;
     public const int OPEN_EXISTING = 3;
     public const uint SFGAO_BROWSABLE = 0x08000000U;
     public const int SFGAO_CANCOPY = 1;
@@ -828,11 +829,23 @@ public static partial class Gdi32
 {
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial HDC CreateDCW(char* pwszDriver, char* pwszDevice, char* pszPort, DEVMODEW* pdm);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial BOOL DeleteDC(HDC hdc);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static unsafe partial BOOL DeleteObject(void* ho);
 
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static unsafe partial int GetDIBits(HDC hdc, HBITMAP hbm, uint start, uint cLines, void* lpvBits, BITMAPINFO* lpbmi, uint usage);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial BOOL GetICMProfileW(HDC hdc, uint* pBufSize, char* pszFilename);
 }
 
 public static partial class User32
@@ -855,7 +868,15 @@ public static partial class User32
 
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial BOOL GetMonitorInfoW(HMONITOR hMonitor, MONITORINFO* lpmi);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static unsafe partial BOOL GetWindowPlacement(HWND hWnd, WINDOWPLACEMENT* lpwndpl);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial HMONITOR MonitorFromWindow(HWND hwnd, uint dwFlags);
 
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
@@ -1949,6 +1970,55 @@ public struct DEVICE_SEEK_PENALTY_DESCRIPTOR
     public byte IncursSeekPenalty;
 }
 
+[StructLayout(LayoutKind.Explicit, CharSet = CharSet.Unicode)]
+public struct DEVMODEW
+{
+    [FieldOffset(0)] public _Array_char_32 dmDeviceName;
+    [FieldOffset(64)] public ushort dmSpecVersion;
+    [FieldOffset(66)] public ushort dmDriverVersion;
+    [FieldOffset(68)] public ushort dmSize;
+    [FieldOffset(70)] public ushort dmDriverExtra;
+    [FieldOffset(72)] public uint dmFields;
+    [FieldOffset(76)] public short dmOrientation;
+    [FieldOffset(78)] public short dmPaperSize;
+    [FieldOffset(80)] public short dmPaperLength;
+    [FieldOffset(82)] public short dmPaperWidth;
+    [FieldOffset(84)] public short dmScale;
+    [FieldOffset(86)] public short dmCopies;
+    [FieldOffset(88)] public short dmDefaultSource;
+    [FieldOffset(90)] public short dmPrintQuality;
+    [FieldOffset(76)] public POINTL dmPosition;
+    [FieldOffset(84)] public uint dmDisplayOrientation;
+    [FieldOffset(88)] public uint dmDisplayFixedOutput;
+    [FieldOffset(92)] public short dmColor;
+    [FieldOffset(94)] public short dmDuplex;
+    [FieldOffset(96)] public short dmYResolution;
+    [FieldOffset(98)] public short dmTTOption;
+    [FieldOffset(100)] public short dmCollate;
+    [FieldOffset(102)] public _Array_char_32 dmFormName;
+    [FieldOffset(166)] public ushort dmLogPixels;
+    [FieldOffset(168)] public uint dmBitsPerPel;
+    [FieldOffset(172)] public uint dmPelsWidth;
+    [FieldOffset(176)] public uint dmPelsHeight;
+    [FieldOffset(180)] public uint dmDisplayFlags;
+    [FieldOffset(180)] public uint dmNup;
+    [FieldOffset(184)] public uint dmDisplayFrequency;
+    [FieldOffset(188)] public uint dmICMMethod;
+    [FieldOffset(192)] public uint dmICMIntent;
+    [FieldOffset(196)] public uint dmMediaType;
+    [FieldOffset(200)] public uint dmDitherType;
+    [FieldOffset(204)] public uint dmReserved1;
+    [FieldOffset(208)] public uint dmReserved2;
+    [FieldOffset(212)] public uint dmPanningWidth;
+    [FieldOffset(216)] public uint dmPanningHeight;
+
+    [InlineArray(32)]
+    public struct _Array_char_32
+    {
+        private char _element0;
+    }
+}
+
 [StructLayout(LayoutKind.Sequential)]
 public struct DEVPROPKEY
 {
@@ -1977,6 +2047,12 @@ public struct HDC__
 
 [StructLayout(LayoutKind.Sequential)]
 public struct HICON__
+{
+    public int unused;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct HMONITOR__
 {
     public int unused;
 }
@@ -2053,6 +2129,31 @@ public struct KNOWNFOLDER_DEFINITION
     public Guid ftidType;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+public struct MONITORINFO
+{
+    public uint cbSize;
+    public RECT rcMonitor;
+    public RECT rcWork;
+    public uint dwFlags;
+}
+
+[StructLayout(LayoutKind.Explicit, CharSet = CharSet.Unicode)]
+public struct MONITORINFOEXW
+{
+    [FieldOffset(0)] public uint cbSize;
+    [FieldOffset(4)] public RECT rcMonitor;
+    [FieldOffset(20)] public RECT rcWork;
+    [FieldOffset(36)] public uint dwFlags;
+    [FieldOffset(40)] public _Array_char_32 szDevice;
+
+    [InlineArray(32)]
+    public struct _Array_char_32
+    {
+        private char _element0;
+    }
+}
+
 [StructLayout(LayoutKind.Explicit)]
 public struct OVERLAPPED
 {
@@ -2066,6 +2167,13 @@ public struct OVERLAPPED
 
 [StructLayout(LayoutKind.Sequential)]
 public struct POINT
+{
+    public int x;
+    public int y;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct POINTL
 {
     public int x;
     public int y;
@@ -2411,6 +2519,56 @@ public struct HICON : IEquatable<HICON>, IEquatable<IntPtr>
         => left.Equals(right);
 
     public static bool operator !=(HICON left, HICON right)
+        => !left.Equals(right);
+
+    public override string ToString()
+        => $"0x{_value.ToString("X16")}";
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct HMONITOR : IEquatable<HMONITOR>, IEquatable<IntPtr>
+{
+    public static readonly HMONITOR Null = default;
+
+    private readonly IntPtr _value;
+
+    public HMONITOR(IntPtr value)
+        => _value = value;
+
+    public IntPtr Value => _value;
+
+    public bool IsNull => _value == default;
+    public bool IsNotNull => _value != default;
+
+    public static implicit operator HMONITOR(IntPtr value)
+        => new(value);
+
+    public static implicit operator IntPtr(HMONITOR value)
+        => value._value;
+
+    public bool Equals(HMONITOR other)
+        => _value.Equals(other._value);
+
+    public bool Equals(IntPtr other)
+        => _value.Equals(other);
+
+    public override bool Equals(object? obj)
+    {
+        return obj switch
+        {
+            HMONITOR value => Equals(value),
+            IntPtr value => Equals(value),
+            _ => false,
+        };
+    }
+
+    public override int GetHashCode()
+        => _value.GetHashCode();
+
+    public static bool operator ==(HMONITOR left, HMONITOR right)
+        => left.Equals(right);
+
+    public static bool operator !=(HMONITOR left, HMONITOR right)
         => !left.Equals(right);
 
     public override string ToString()

@@ -121,6 +121,13 @@
                                 <ComboBoxItem Content="2ページ（左→右）" Tag="{x:Static views:ImageWindowPageMode.DoubleLR}" />
                             </ComboBox>
                         </Grid>
+                        <StackPanel>
+                            <CheckBox
+                                x:Name="matchDisplayColor"
+                                Content="画像と動画の色を、モニターに合わせて表示する"
+                                IsChecked="{Binding MatchDisplayColor}" />
+                            <TextBlock Classes="note" Text="Windows でモニターに設定された色のプロファイルを使い、Chrome などのブラウザに近い色で表示します。&#10;色の範囲が広いモニターで違いが出ます。コピーする画像の色は変わりません。" />
+                        </StackPanel>
                         <Grid Classes="item" ColumnDefinitions="*,Auto">
                             <StackPanel>
                                 <TextBlock Text="開ける画像の大きさの上限（MB）" />

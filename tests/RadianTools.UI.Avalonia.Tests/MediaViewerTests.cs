@@ -46,7 +46,7 @@ public class MediaViewerTests : TestBase
     private static IFileEntry Png(MediaViewerTests test)
         => test.Entry("a.png", Samples.Image(SKEncodedImageFormat.Png, 10, 10, SKColors.Red));
 
-    private static Image ImageOf(MediaViewerControl viewer) => viewer.FindControl<Image>("PART_Image")!;
+    private static ColorManagedImage ImageOf(MediaViewerControl viewer) => viewer.FindControl<ColorManagedImage>("PART_Image")!;
 
     [TestMethod]
     public Task 大きさを変えずに回し指定した範囲だけに表示する() => RunOnUI(async () =>

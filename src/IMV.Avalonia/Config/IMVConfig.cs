@@ -95,6 +95,9 @@ public class IMVConfig
     public WindowInfo ImageWindowInfo { get; set; } = new WindowInfo();
     public ImageWindowPageMode ImageWindowPageMode { get; set; } = ImageWindowPageMode.DoubleRL;
 
+    /// <summary>画像と動画の色を、モニターのプロファイルに合わせて表示する。多くのブラウザと同じ色になる</summary>
+    public bool MatchDisplayColor { get; set; } = false;
+
     /// <summary>PDF の解像度（dpi）として選べる値。先頭が初期値</summary>
     public static readonly int[] PdfDpiChoices = [PagedDocument.DefaultViewDpi, 300, 400];
 

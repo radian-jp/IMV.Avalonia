@@ -7,6 +7,7 @@ namespace RadianTools.UI.Controls;
 
 /// <summary>
 /// サムネイルを中央に表示する。大きさがちょうど合う画像は、ぼやけないよう、画像の1ピクセルを画面の1ピクセルに合わせて描く。
+/// 色は、<see cref="DisplayColor"/> でモニターに合わせる。
 /// </summary>
 public class ThumbnailImage : Control
 {
@@ -19,7 +20,7 @@ public class ThumbnailImage : Control
         set => SetValue(SourceProperty, value);
     }
 
-    static ThumbnailImage() => AffectsRender<ThumbnailImage>(SourceProperty);
+    static ThumbnailImage() => AffectsRender<ThumbnailImage>(SourceProperty, DisplayColor.FilterProperty);
 
     public override void Render(DrawingContext context)
     {
@@ -27,8 +28,9 @@ public class ThumbnailImage : Control
             return;
 
         var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
-        var rect = GetPixelRect(source.PixelSize, PixelSize.FromSize(Bounds.Size, scaling));
-        context.DrawImage(source, new Rect(source.Size), rect.ToRect(scaling));
+        var rect = GetPixelRect(source.PixelSize, PixelSize.FromSize(Bounds.Size, scaling)).ToRect(scaling);
+        DisplayColor.Draw(context, DisplayColor.GetFilter(this), rect,
+            () => context.DrawImage(source, new Rect(source.Size), rect));
     }
 
     /// <summary>

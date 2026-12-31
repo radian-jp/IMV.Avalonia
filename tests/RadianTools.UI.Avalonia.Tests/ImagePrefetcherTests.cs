@@ -208,6 +208,6 @@ public class ImagePrefetcherTests : TestBase
         await viewer.ShowAsync(e[1]);
         await viewer.ShowAsync(e[0]);
         AssertLoads("a", "b");
-        Assert.AreEqual(new Size(10, 10), viewer.FindControl<Image>("PART_Image")!.Source?.Size);
+        Assert.AreEqual(new Size(10, 10), viewer.FindControl<ColorManagedImage>("PART_Image")!.Source?.Size);
     });
 }

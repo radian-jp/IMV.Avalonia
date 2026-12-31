@@ -24,6 +24,7 @@
   ],
   "Structs": [
     "DEV_BROADCAST_DEVICEINTERFACE_W",
+    "MONITORINFOEXW",
     "SHChangeNotifyEntry",
     "STORAGE_PROPERTY_QUERY",
     "DEVICE_SEEK_PENALTY_DESCRIPTOR",
@@ -59,6 +60,7 @@
       "FILE_SHARE_",
       "IOCTL_STORAGE_GET_DEVICE_NUMBER",
       "IOCTL_STORAGE_QUERY_PROPERTY",
+      "MONITOR_DEFAULTTONEAREST",
       "OPEN_EXISTING",
       "SHCNE_ASSOCCHANGED",
       "SHCNE_MEDIA",
@@ -154,8 +156,11 @@
       {
         "DllName": "gdi32.dll",
         "FindExact": [
+          "CreateDCW",
+          "DeleteDC",
           "DeleteObject",
-          "GetDIBits"
+          "GetDIBits",
+          "GetICMProfileW"
         ]
       },
       {
@@ -165,6 +170,8 @@
           "DestroyIcon",
           "GetIconInfo",
           "GetDC",
+          "GetMonitorInfoW",
+          "MonitorFromWindow",
           "ReleaseDC",
           "RegisterDeviceNotificationW",
           "UnregisterDeviceNotification",
@@ -182,6 +189,7 @@
       "HANDLE",
       "HBITMAP",
       "HDC",
+      "HMONITOR",
       "HWND",
       "HICON"
     ]

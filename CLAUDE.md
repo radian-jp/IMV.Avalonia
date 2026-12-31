@@ -11,6 +11,8 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 - `src/RadianTools.UI.Avalonia`: 共通ライブラリ。LibVLC には依存させない（動画の再生は、アプリが `IMediaPlaybackFactory` を実装して `MediaViewerControl` に渡す）
   - `Windows/Interop/CppTypes.cs` は Cpp2CS の出力なので、手で直さない。Win32 や COM の定義を加えるときは、
     `Windows/Interop/CppTypes.config.json` に加えて `update_cpptypes.bat --no-pause` を実行し、差分を確認する
+  - 画像と動画は `ColorManagedImage`、サムネイルは `ThumbnailImage` で描き、設定が有効なら `DisplayColor` がモニターの色に合わせる。
+    画像を表示する所を増やすときは、`Image` ではなくこれらを使い、ウィンドウを増やすときは `DisplayColor.Track` を呼ぶ
 - `tests/RadianTools.UI.Avalonia.Tests`: 共通ライブラリの自動テスト（MSTest）。ライブラリだけで流用できるよう、アプリは参照しない。
   サンプルのファイルはコードで作る（`Samples.cs`）
 - `tests/IMV.Tests`: アプリの自動テスト。`Samples.cs` と `TestBase.cs` は、共通ライブラリのテストのものをリンクで取り込む

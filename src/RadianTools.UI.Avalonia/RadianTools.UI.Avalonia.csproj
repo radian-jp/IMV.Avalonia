@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.2" />
+    <!-- 描画の途中で SkiaSharp を使うため（DisplayColor）。Avalonia と同じ版にする -->
+    <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
     <!-- サムネイルのキャッシュ用。SQLite は Windows に含まれる winsqlite3.dll を使用する。SkiaSharp は Avalonia が使用する版に合わせる -->
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="11.0.1" />
     <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="3.0.5" />
