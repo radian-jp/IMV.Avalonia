@@ -34,7 +34,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
   `TiffFile` で調べる。そのため、一覧では画像の並びのままにし、フォルダツリーには表示しない
 - 展開は rsimage の `rsimage_document_*` で行う。rsimage は、ファイルの読み込みをせず、メモリ上のデータだけを扱う方針。
   文書を閉じるまで元のデータを参照するため、`PagedDocument` がファイル全体を読み込んで保持する
-- ライセンス文書を作り直すときは、hayro（PDF の描画に使用）に同梱のフォントなどの分（`hayro-assets-licenses.txt`）も確認する
+- ライセンス文書を作り直すときは、hayro（PDF の描画に使用）に同梱のフォントなど（`hayro-assets-licenses.txt`）、libwebp（`libwebp-license.txt`）、rav1e の特許（`rav1e-patents.txt`）の分も確認する
 - ZIP の中のものも同じように扱う。パスは `x.zip\y.pdf` の形で、メモリに展開して開く。
   「.pdf」などで終わる名前のフォルダとは、`ZipDocumentFinder` で ZIP の中を調べて区別する
 - パスワード付きの PDF は対象外

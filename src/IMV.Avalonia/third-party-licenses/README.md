@@ -15,7 +15,9 @@
 | Tmds.DBus.Protocol | 0.94.1 | MIT | Tmds.DBus.Protocol_license.txt |
 | dav1d | 1.6.0 | BSD-2-Clause、ISC | dav1d_license.txt |
 | libjpeg-turbo | - | BSD 系 | libjpeg-turbo-license.md |
+| libwebp | - | BSD-3-Clause | libwebp-license.txt |
 | rsimage が使用する Rust クレート | - | 文書を参照 | rsimage-third-party-licenses.txt |
+| rav1e（特許のライセンス） | - | AOM Patent License 1.0 | rav1e-patents.txt |
 | hayro に同梱のフォントなど（PDF の描画に使用） | - | BSD-3-Clause、CC0-1.0 | hayro-assets-licenses.txt |
 
 ## LibVLC / LibVLCSharp（LGPL）について

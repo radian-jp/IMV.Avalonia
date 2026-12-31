@@ -122,7 +122,8 @@ Visual Studio のインストーラーで、「C++ によるデスクトップ�
 | ツール | 用途 |
 |---|---|
 | Rust（1.92 以降） | rsimage のビルド |
-| CMake、NASM | libjpeg-turbo のビルド |
+| CMake | libjpeg-turbo のビルド |
+| NASM | libjpeg-turbo と rav1e（AVIF の圧縮）のビルド |
 | pkg-config | dav1d の検出 |
 
 ```powershell
@@ -186,7 +187,9 @@ git submodule update --init --remote external/rsimage
 
 rsimage をビルドし、`rsimage.dll` と、vcpkg の `dav1d.dll` を `src/RadianTools.UI.Avalonia` にコピーします。サブモジュールが未取得の場合は、自動で取得します。初回は数分かかります。
 
-更新後はアプリをビルドして動作を確認し、2つの DLL と `external/rsimage` の変更をまとめてコミットします。
+`external/rsimage/third-party-licenses` のライセンス文が変わった場合は、`src/IMV.Avalonia/third-party-licenses` にも反映します（`THIRD_PARTY_LICENSES.txt` は、`rsimage-third-party-licenses.txt` という名前で置きます）。文書が増えた場合は、そのフォルダの `README.md` の表にも加えます。
+
+更新後はアプリをビルドして動作を確認し、2つの DLL、ライセンス文、`external/rsimage` の変更をまとめてコミットします。
 
 ### うまくいかないとき
 
