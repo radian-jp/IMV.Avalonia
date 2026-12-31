@@ -13,7 +13,7 @@
 | SkiaSharp | 3.119.4 | MIT | SkiaSharp_license.txt, SkiaSharp_THIRD-PARTY-NOTICES.txt |
 | SQLitePCLRaw | 3.0.5 | Apache-2.0 | SQLitePCLRaw_license.txt |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | Tmds.DBus.Protocol_license.txt |
-| dav1d | - | BSD-2-Clause | dav1d_license.txt |
+| dav1d | 1.6.0 | BSD-2-Clause、ISC | dav1d_license.txt |
 | libjpeg-turbo | - | BSD 系 | libjpeg-turbo-license.md |
 | rsimage が使用する Rust クレート | - | 文書を参照 | rsimage-third-party-licenses.txt |
 | hayro に同梱のフォントなど（PDF の描画に使用） | - | BSD-3-Clause、CC0-1.0 | hayro-assets-licenses.txt |

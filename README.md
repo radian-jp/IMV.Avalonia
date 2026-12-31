@@ -148,7 +148,15 @@ C:\vcpkg\bootstrap-vcpkg.bat
 C:\vcpkg\vcpkg.exe install dav1d:x64-windows-static-crt --overlay-triplets=external/vcpkg-triplets
 ```
 
-Visual C++ の部品（`VCRUNTIME140.dll`）がない PC でも動くよう、部品を DLL の中に組み込む設定（`external/vcpkg-triplets`）でビルドします。dav1d 1.5.3 は Visual C++ 14.52 でビルドできないため、設定で 14.44 を指定しています。ない場合は、Visual Studio のインストーラーの「個別のコンポーネント」で、「MSVC v143」の 14.44 を入れます。
+Visual C++ の部品（`VCRUNTIME140.dll`）がない PC でも動くよう、部品を DLL の中に組み込む設定（`external/vcpkg-triplets`）でビルドします。今の `dav1d.dll` は 1.6.0 です。dav1d 1.5.4 以前は Visual C++ 14.52 でビルドできないため、前に入れた vcpkg を使う場合は、先に新しくします。
+
+```powershell
+git -C C:\vcpkg pull
+C:\vcpkg\bootstrap-vcpkg.bat
+C:\vcpkg\vcpkg.exe upgrade dav1d:x64-windows-static-crt --overlay-triplets=external/vcpkg-triplets --no-dry-run
+```
+
+RAM ディスクに置いた vcpkg では、最後のコピーで失敗することがあります（`Install data not found`）。
 
 pkg-config が dav1d を見つけられるように、環境変数を設定します。
 
