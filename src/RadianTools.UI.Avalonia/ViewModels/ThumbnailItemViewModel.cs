@@ -28,6 +28,9 @@ public class ThumbnailItemViewModel : ViewModelBase
     /// <summary>画像のないフォルダなど、サムネイルを作れないことが分かっているかどうか。</summary>
     public bool HasNoThumbnail { get; set; }
 
+    /// <summary>サムネイルが古い可能性があるかどうか。作り直すまでは、今のサムネイルを表示しておく。画面のスレッドから使うこと</summary>
+    internal bool IsOutdated { get; set; }
+
     public string DisplayName => FolderPath != null
         ? Path.GetFileName(FolderPath)
         : FileEntry?.DisplayName ?? string.Empty;

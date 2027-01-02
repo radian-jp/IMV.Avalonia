@@ -72,14 +72,22 @@ public sealed class FolderTreeRows
             return;
 
         var count = CountDescendants(index);
-        if (count == 0 && !(item.IsExpanded && item.Children.Count > 0))
+        var rows = item.IsExpanded ? GetVisible(item.Children) : [];
+
+        // 変わらない行は残す。フォーカスのある行や、見えている行を、作り直さないようにするため
+        var start = 0;
+        while (start < count && start < rows.Count && Rows[index + 1 + start] == rows[start])
+            start++;
+        var end = 0;
+        while (end < count - start && end < rows.Count - start && Rows[index + count - end] == rows[^(end + 1)])
+            end++;
+        if (start + end == count && count == rows.Count)
             return;
 
         Update(() =>
         {
-            Remove(index + 1, count);
-            if (item.IsExpanded)
-                Insert(index + 1, item.Children);
+            Remove(index + 1 + start, count - start - end);
+            InsertRows(index + 1 + start, rows.GetRange(start, rows.Count - start - end));
         });
     }
 
@@ -101,17 +109,25 @@ public sealed class FolderTreeRows
         Rows.RemoveRange(index, count);
     }
 
-    private void Insert(int index, IEnumerable<FolderTreeItemViewModel> items)
+    private void Insert(int index, IEnumerable<FolderTreeItemViewModel> items) => InsertRows(index, GetVisible(items));
+
+    /// <summary>1件ずつ加えると、そのたびに一覧の並べ直しが起きるため、まとめて加える</summary>
+    private void InsertRows(int index, List<FolderTreeItemViewModel> rows)
     {
-        // 1件ずつ加えると、そのたびに一覧の並べ直しが起きるため、まとめて加える
-        var rows = new List<FolderTreeItemViewModel>();
-        AddVisible(items);
         if (rows.Count == 0)
             return;
 
         foreach (var row in rows)
             row.StructureChanged += OnStructureChanged;
         Rows.InsertRange(index, rows);
+    }
+
+    /// <summary>アイテムと、展開されている配下のアイテムを、上から順に並べる</summary>
+    private static List<FolderTreeItemViewModel> GetVisible(IEnumerable<FolderTreeItemViewModel> items)
+    {
+        var rows = new List<FolderTreeItemViewModel>();
+        AddVisible(items);
+        return rows;
 
         void AddVisible(IEnumerable<FolderTreeItemViewModel> items)
         {

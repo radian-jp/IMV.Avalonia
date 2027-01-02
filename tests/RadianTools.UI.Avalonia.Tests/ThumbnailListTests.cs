@@ -6,6 +6,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
+using RadianTools.UI.ViewModels;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 
@@ -172,6 +173,123 @@ public class ThumbnailListTests : TestBase
         Assert.AreEqual($"{first:000}.img", _factory.Names[1]);
         Assert.IsNull(list.Items[0].Thumbnail, "中断した読み込みの結果は表示しない");
         window.Close();
+    });
+
+    [TestMethod]
+    public Task 更新しても選択と位置を保つ() => RunOnUI(async () =>
+    {
+        var folder = CreateImages("a", 500);
+        var (window, list) = Show(folder);
+        try
+        {
+            await WaitAsync(() => list.Items[0].Thumbnail != null);
+            var (viewer, box) = (ScrollerOf(list), ListOf(list));
+            list.SelectPath(Path.Combine(folder, "300.img"));
+            viewer.Offset = viewer.Offset.WithY(viewer.Offset.Y + 30);
+            box.UpdateLayout();
+            var selected = list.SelectedItem!;
+            await WaitAsync(() => selected.Thumbnail != null);
+            var thumbnail = selected.Thumbnail;
+            double Top() => box.ContainerFromItem(selected)!.TranslatePoint(default, viewer)!.Value.Y;
+            var top = Top();
+
+            Assert.IsFalse(await list.RefreshAsync(), "変化がない");
+            Assert.AreEqual(top, Top(), 0.01);
+
+            // 前に、ちょうど 2 行分を加える
+            for (var i = 0; i < ColumnsOf(list) * 2; i++)
+                WriteFile(Path.Combine(folder, $"100_{i}.img"));
+            Assert.IsTrue(await list.RefreshAsync());
+            box.UpdateLayout();
+            Assert.AreSame(selected, list.SelectedItem);
+            Assert.AreSame(thumbnail, selected.Thumbnail);
+            Assert.AreSame(selected, list.Items[list.SelectedIndex]);
+            Assert.AreEqual(top, Top(), 0.01);
+            Assert.IsTrue(box.IsKeyboardFocusWithin, "続けてキーで操作できる");
+
+            // 選択中のファイルがなくなると、次のファイルを選択する
+            File.Delete(Path.Combine(folder, "300.img"));
+            File.Delete(Path.Combine(folder, "301.img"));
+            Assert.IsTrue(await list.RefreshAsync());
+            Assert.AreEqual("302.img", list.SelectedItem!.DisplayName);
+            Assert.AreEqual("302.img", list.Items[list.SelectedIndex].DisplayName);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [TestMethod]
+    public Task 更新すると変わったファイルのサムネイルだけを作り直す() => RunOnUI(async () =>
+    {
+        var folder = CreateImages("a", 3);
+        var (window, list) = Show(folder);
+        try
+        {
+            await WaitAsync(() => list.Items.All(x => x.Thumbnail != null));
+            var item = list.Items[1];
+            var (entry, old) = (item.FileEntry, item.Thumbnail);
+            _factory.Requests.Clear();
+
+            File.SetLastWriteTimeUtc(Path.Combine(folder, "001.img"), new DateTime(2020, 1, 1));
+            Assert.IsTrue(await list.RefreshAsync());
+            Assert.AreSame(item, list.Items[1]);
+            Assert.AreNotSame(entry, item.FileEntry);
+            Assert.AreSame(old, item.Thumbnail, "作り直すまでは、前のものを表示する");
+            await WaitAsync(() => item.Thumbnail != old);
+            CollectionAssert.AreEqual(new[] { "001.img" }, _factory.DistinctNames);
+
+            // すべてなくなった後に、加わった場合
+            Directory.Delete(folder, true);
+            Assert.IsTrue(await list.RefreshAsync());
+            Assert.IsEmpty(list.Items);
+            Assert.AreEqual(-1, list.SelectedIndex);
+            CreateImages("a", 2);
+            Assert.IsTrue(await list.RefreshAsync());
+            Assert.AreEqual(0, list.SelectedIndex);
+            await WaitAsync(() => list.Items.All(x => x.Thumbnail != null));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [TestMethod]
+    public Task 更新するとフォルダの増減とサムネイルを反映する() => RunOnUI(async () =>
+    {
+        WriteFile(@"a\x\1.img");
+        WriteFile(@"a\y\1.img");
+        var folder = CreateImages("a", 2);
+        var (window, list) = Show(folder);
+        try
+        {
+            var box = ListOf(list);
+            var x = (ThumbnailItemViewModel)box.Items[0]!;
+            var y = (ThumbnailItemViewModel)box.Items[1]!;
+            await WaitAsync(() => x.Thumbnail != null && y.Thumbnail != null);
+            list.SelectPath(Path.Combine(folder, "y"));
+            File.Delete(Path.Combine(folder, @"x\1.img"));
+            Directory.CreateDirectory(Path.Combine(folder, "w"));
+
+            Assert.IsFalse(await list.RefreshAsync(), "画像に変化はない");
+            CollectionAssert.AreEqual(
+                new[] { "w", "x", "y", "000.img", "001.img" }, box.Items.Select(i => ((ThumbnailItemViewModel)i!).DisplayName).ToArray());
+            Assert.AreSame(y, list.SelectedItem);
+            await WaitAsync(() => x.Thumbnail == null);
+            Assert.IsNotNull(y.Thumbnail);
+
+            // 読み直している間に別のフォルダを開いた場合は、結果を捨てる
+            var refresh = list.RefreshAsync();
+            list.Folder = Path.Combine(folder, "y");
+            Assert.IsFalse(await refresh);
+            Assert.HasCount(1, list.Items);
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     private ThumbnailCacheInfo CacheInfo => new() { Folder = Path.Combine(Folder, "cache"), SkipThresholdMs = 0, FillMode = ThumbnailFillMode.All };

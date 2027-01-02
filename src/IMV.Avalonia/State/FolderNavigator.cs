@@ -24,6 +24,14 @@ public interface IFolderView
     /// <returns>ファイルが指定されていて、一覧で選択できなかった場合は false</returns>
     bool ShowFolder(AddressTarget target, bool focus, FolderHistoryEntry? entry);
 
+    /// <summary>
+    /// 一覧に表示中のフォルダの変化を、選択と位置を保ったまま反映する。画像ウィンドウを開いている場合は、そこにも反映する。
+    /// </summary>
+    Task RefreshListAsync();
+
+    /// <summary>ツリーの、読み込み済みのフォルダの増減を反映する。</summary>
+    Task RefreshTreeAsync();
+
     /// <summary>一覧で選択しているファイルかフォルダのパス。ない場合は null</summary>
     string? SelectedPath { get; }
 
@@ -196,6 +204,39 @@ public sealed class FolderNavigator(IFolderView view)
             }
             return null;
         }
+    }
+
+    /// <summary>
+    /// 開いているフォルダと、ツリーを最新の状態にする。フォルダがなくなっている場合は、残っている階層を開く。
+    /// </summary>
+    public async Task RefreshAsync()
+    {
+        var (folder, version) = (CurrentFolder, _version);
+        var treeTask = view.RefreshTreeAsync();
+        if (folder.Length > 0)
+        {
+            // PDF は、ここで読み込んだものを一覧の更新で使うため、終わるまで参照を残す
+            var target = IsVirtualFolder(folder)
+                ? new AddressTarget(folder, null)
+                : await Task.Run(() => AddressResolver.ResolvePath(folder));
+            if (IsCurrent(version))
+            {
+                if (target != null)
+                    await view.RefreshListAsync();
+                else
+                    await LeaveMissingFolderAsync(folder);
+            }
+            GC.KeepAlive(target);
+        }
+        await treeTask;
+    }
+
+    private async Task LeaveMissingFolderAsync(string folder)
+    {
+        var version = _version + 1;
+        await RestoreAsync(folder);
+        if (IsCurrent(version))
+            view.ShowMessage(CurrentFolder == folder ? "見つかりません" : "フォルダがなくなったため、上のフォルダを開きました");
     }
 
     /// <summary>

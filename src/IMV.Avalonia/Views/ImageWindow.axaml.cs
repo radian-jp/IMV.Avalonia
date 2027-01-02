@@ -87,6 +87,9 @@ public partial class ImageWindow : Window
     /// <summary><see cref="SelectedIndex"/> のページを表示し終えたかどうか。読み込み中と、途中でやめた場合は false</summary>
     private bool _isShown;
 
+    /// <summary>表示し終えたファイル。一覧が更新されたときに、表示し直す必要があるかどうかを調べるために使う</summary>
+    private (IFileEntry? Left, IFileEntry? Right) _shownFiles;
+
     private readonly ImagePrefetcher _prefetcher = new(IMVImageFactory.Shared, 0)
     {
         CanPrefetch = entry => !VideoPlaybackFactory.Shared.CanOpen(entry.DisplayName)
@@ -295,12 +298,36 @@ public partial class ImageWindow : Window
     }
 
     /// <summary>
+    /// 一覧の内容が変わったことを反映する。表示中の画像に変化がなければ、動画の再生や拡大を妨げないよう、そのままにする。
+    /// </summary>
+    public Task UpdateImagesAsync(IReadOnlyList<ThumbnailItemViewModel> items, ImageViewState imageViewState)
+    {
+        if (_items != items || items.Count == 0 || !_isShown || _pageRequests.Next != null || _delayLoadPageIndex != null)
+            return ShowImagesAsync(items, imageViewState);
+
+        var index = SelectedIndex;
+        var pages = GetCurrentPageViewModel(index);
+        if (_shownFiles != (pages.Left?.FileEntry, pages.Right?.FileEntry))
+            return ShowImagesAsync(items, imageViewState);
+
+        _updatingSlider = true;
+        PageSlider.Maximum = items.Count - 1;
+        _updatingSlider = false;
+        UpdateSlider(index);
+        UpdateTitle(index, pages);
+        _prefetcher.Keep([.. GetEntries(index), .. GetNeighborEntries(index)]);
+        StartPrefetch();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
     /// 画像更新
     /// </summary>
     private async Task UpdateImagesAsync(int index, CurrentPages pages, CancellationToken token)
     {
         var left = pages.Left;
         var right = pages.Right;
+        var files = (left?.FileEntry, right?.FileEntry);
 
         await LeftImage.ShowAsync(left?.FileEntry, token);
         await RightImage.ShowAsync(right?.FileEntry, token);
@@ -310,6 +337,7 @@ public partial class ImageWindow : Window
             return;
 
         _isShown = true;
+        _shownFiles = files;
 
         _currentLeft = left;
         _currentRight = right;

@@ -35,8 +35,15 @@ public partial class MainWindow
 
         _searchStatusTimer.Tick += (_, _) => UpdateSearchStatus();
         searchBox.KeyDown += OnSearchKeyDown;
-        KeyDown += (_, e) =>
+        KeyDown += async (_, e) =>
         {
+            if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                await RefreshAsync();
+                return;
+            }
+
             if (e.Key != Key.F || e.KeyModifiers != KeyModifiers.Control)
                 return;
 
@@ -162,7 +169,8 @@ public partial class MainWindow
         }
     }
 
-    private async Task SearchSubfoldersAsync(string folder, NameFilter filter)
+    /// <param name="selectedPath">結果を表示するときに選択するもの。ない場合は、先頭を選択する</param>
+    private async Task SearchSubfoldersAsync(string folder, NameFilter filter, string? selectedPath = null)
     {
         var text = searchBox.Text!;
         var cts = _searchCts = new CancellationTokenSource();
@@ -183,7 +191,24 @@ public partial class MainWindow
         UpdateNavigationButtons();
         thumbnailList.Filter = new NameFilter("");
         thumbnailList.ShowSearchResult(folder, searcher.Folders, searcher.Files);
+        if (selectedPath != null)
+            thumbnailList.SelectPath(selectedPath, focus: false);
         await ShowArrangedAsync();
+    }
+
+    /// <summary>
+    /// 表示中のサブフォルダの検索の結果を、同じ条件で探し直して更新する。
+    /// </summary>
+    private async Task RefreshSearchResultAsync()
+    {
+        // 別の条件で探している途中の場合は、その結果が表示されるのを待つ
+        if (_searcher != null || _navigator.History.Current?.Search is not { } search || thumbnailList.Folder is not { } folder)
+            return;
+
+        searchBox.Text = search.Text;
+        subfoldersButton.IsChecked = true;
+        StopSearch();
+        await SearchSubfoldersAsync(folder, new NameFilter(search.Text), thumbnailList.SelectedItem?.FullPath);
     }
 
     /// <summary>

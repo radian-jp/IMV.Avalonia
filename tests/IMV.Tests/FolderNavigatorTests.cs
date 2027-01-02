@@ -43,6 +43,18 @@ public class FolderNavigatorTests : TestBase
             return true;
         }
 
+        public Task RefreshListAsync()
+        {
+            Calls.Add("一覧の更新");
+            return Task.CompletedTask;
+        }
+
+        public Task RefreshTreeAsync()
+        {
+            Calls.Add("ツリーの更新");
+            return Task.CompletedTask;
+        }
+
         public void UpdateLocation() => Message = null;
         public void ShowMessage(string message, bool isError) => Message = message;
         public Task UpdateImageWindowAsync(bool open)
@@ -141,6 +153,38 @@ public class FolderNavigatorTests : TestBase
         await first;
         Assert.DoesNotContain($"ツリー {_a}", _view.Calls);
         Assert.AreEqual(_b, _navigator.CurrentFolder);
+    });
+
+    [TestMethod]
+    public Task 更新では今のフォルダを開き直さずに反映する() => RunOnUI(async () =>
+    {
+        // まだ開いていない場合は、ツリーだけを更新する
+        await _navigator.RefreshAsync();
+        CollectionAssert.AreEqual(new[] { "ツリーの更新" }, _view.Calls);
+
+        await _navigator.OpenFolderAsync(_a);
+        _view.Calls.Clear();
+        await _navigator.RefreshAsync();
+        CollectionAssert.AreEqual(new[] { "ツリーの更新", "一覧の更新" }, _view.Calls);
+        Assert.IsNull(_navigator.History.Previous);
+
+        // 調べている間に、別のフォルダを開いた場合
+        _view.Calls.Clear();
+        var refresh = _navigator.RefreshAsync();
+        await _navigator.OpenFolderAsync(_b);
+        await refresh;
+        Assert.DoesNotContain("一覧の更新", _view.Calls);
+    });
+
+    [TestMethod]
+    public Task 更新したときにフォルダがなくなっていれば上のフォルダを開く() => RunOnUI(async () =>
+    {
+        await _navigator.OpenFolderAsync(_a);
+        Directory.Delete(_a);
+        await _navigator.RefreshAsync();
+        Assert.AreEqual(Folder, _navigator.CurrentFolder);
+        Assert.AreEqual("フォルダがなくなったため、上のフォルダを開きました", _view.Message);
+        Assert.DoesNotContain("一覧の更新", _view.Calls);
     });
 
     [TestMethod]

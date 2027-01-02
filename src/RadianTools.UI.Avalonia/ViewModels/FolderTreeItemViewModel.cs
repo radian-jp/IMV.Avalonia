@@ -96,24 +96,7 @@ public class FolderTreeItemViewModel : ViewModelBase, IDisposable
 
     private async Task LoadChildrenCoreAsync()
     {
-        IFolderItem[] folders = [];
-        try
-        {
-            // フォルダが多いと時間がかかるため、取得とソートは別スレッドで行う
-            var items = await Item.EnumFoldersAsync(_loadCts.Token);
-
-            // フォルダ優先で名前順に並び替え
-            folders = await Task.Run(() => items
-                .OrderBy(x => string.IsNullOrEmpty(x.FilePath))
-                .ThenBy(x => !Directory.Exists(x.FilePath))
-                .ThenBy(x => x.FilePath, NaturalStringComparer.Shared)
-                .ThenBy(x => x.DisplayName, NaturalStringComparer.Shared)
-                .ToArray(), _loadCts.Token);
-        }
-        catch
-        {
-            // アクセス権限エラー等を想定、特に処理はしない
-        }
+        var folders = await GetFoldersAsync() ?? [];
 
         // スマートフォンは、ロックを解除してファイル転送を許可するまで中身が見えない。もう一度開けるように、読み込む前の状態に戻す
         if (folders.Length == 0 && PortableDevices.GetDevicePath(FilePath) == FilePath && !_loadCts.IsCancellationRequested)
@@ -138,6 +121,98 @@ public class FolderTreeItemViewModel : ViewModelBase, IDisposable
             _children.Add(child);
         OnPropertyChanged(nameof(HasChildren));
         StructureChanged?.Invoke(this);
+    }
+
+    /// <returns>並べ替えた子フォルダ。読み込めない場合は null</returns>
+    private async Task<IFolderItem[]?> GetFoldersAsync()
+    {
+        try
+        {
+            // フォルダが多いと時間がかかるため、取得とソートは別スレッドで行う
+            var items = await Item.EnumFoldersAsync(_loadCts.Token);
+
+            // フォルダ優先で名前順に並び替え
+            return await Task.Run(() => items
+                .OrderBy(x => string.IsNullOrEmpty(x.FilePath))
+                .ThenBy(x => !Directory.Exists(x.FilePath))
+                .ThenBy(x => x.FilePath, NaturalStringComparer.Shared)
+                .ThenBy(x => x.DisplayName, NaturalStringComparer.Shared)
+                .ToArray(), _loadCts.Token);
+        }
+        catch
+        {
+            // アクセス権限エラー等を想定、特に処理はしない
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 読み込み済みの階層を読み直し、増えたものと、なくなったものだけを反映します。残っているものの展開や選択は保たれます。
+    /// </summary>
+    /// <remarks>終わる前に、もう一度呼び出さないこと</remarks>
+    public async Task RefreshAsync()
+    {
+        if (_loadTask is not { } loadTask)
+            return;
+
+        await loadTask;
+        if (_loadTask == null || await GetFoldersAsync() is not { } folders || _loadCts.IsCancellationRequested)
+            return;
+
+        // スマートフォンがロックされて、中身が見えなくなっただけの場合は、そのままにする
+        if (folders.Length == 0 && PortableDevices.GetDevicePath(FilePath) == FilePath)
+            return;
+
+        var current = new Dictionary<(string, string), FolderTreeItemViewModel>();
+        foreach (var child in _children.Where(x => x.IsSelectable))
+            current.TryAdd((child.FilePath, child.Name), child);
+
+        var children = await Task.Run(() => folders.Select(x =>
+        {
+            if (!current.Remove((x.FilePath, x.DisplayName), out var child))
+                return (Child: new FolderTreeItemViewModel(ItemFactory, x, this), IsNew: true, x.HasSubFolder);
+
+            var hasSubFolder = x.HasSubFolder;
+            x.Dispose();
+            return (Child: child, IsNew: false, HasSubFolder: hasSubFolder);
+        }).ToArray());
+        if (_loadCts.IsCancellationRequested)
+        {
+            foreach (var child in children.Where(x => x.IsNew))
+                child.Child.Dispose();
+            return;
+        }
+
+        foreach (var child in children.Where(x => !x.IsNew))
+            child.Child.UpdateHasSubFolder(child.HasSubFolder);
+
+        if (!_children.SequenceEqual(children.Select(x => x.Child)))
+        {
+            var removed = _children.Except(children.Select(x => x.Child)).ToArray();
+            _children.Clear();
+            foreach (var child in children)
+                _children.Add(child.Child);
+            OnPropertyChanged(nameof(HasChildren));
+            StructureChanged?.Invoke(this);
+            foreach (var child in removed)
+                child.Dispose();
+        }
+
+        foreach (var child in children.Where(x => !x.IsNew))
+            await child.Child.RefreshAsync();
+    }
+
+    /// <summary>まだ読み込んでいない場合に、展開の矢印を表示するかどうかを変えます。</summary>
+    private void UpdateHasSubFolder(bool value)
+    {
+        if (_loadTask != null || value == HasChildren)
+            return;
+
+        if (value)
+            _children.Add(new FolderTreeItemViewModel(ItemFactory, ItemFactory.GetDummyItem(), this));
+        else
+            _children.Clear();
+        OnPropertyChanged(nameof(HasChildren));
     }
 
     /// <summary>

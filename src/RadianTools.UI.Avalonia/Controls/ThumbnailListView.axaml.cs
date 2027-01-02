@@ -334,14 +334,15 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// 指定したパスのフォルダかファイルを選択し、見える位置までスクロールしてフォーカスを移します。
     /// </summary>
     /// <param name="path"><see cref="ThumbnailItemViewModel.FullPath"/> の値</param>
+    /// <param name="focus">フォーカスを移すかどうか</param>
     /// <returns>一覧に見つかった場合は true。</returns>
-    public bool SelectPath(string path)
+    public bool SelectPath(string path, bool focus = true)
     {
         var index = _entries.ToList().FindIndex(x => path.Equals(x.FullPath, StringComparison.OrdinalIgnoreCase));
         if (index < 0)
             return false;
 
-        SelectAndFocus(index);
+        SelectAndFocus(index, focus);
         return true;
     }
 
@@ -355,12 +356,13 @@ public partial class ThumbnailListView : UserControl, IDisposable
     }
 
     /// <param name="index"><see cref="_entries"/> 内の位置</param>
-    private void SelectAndFocus(int index)
+    private void SelectAndFocus(int index, bool focus = true)
     {
         PART_ListBox.SelectedIndex = index;
         PART_ListBox.ScrollIntoView(index);
         PART_ListBox.UpdateLayout();
-        PART_ListBox.ContainerFromIndex(index)?.Focus();
+        if (focus)
+            PART_ListBox.ContainerFromIndex(index)?.Focus();
     }
 
     /// <summary>
@@ -629,6 +631,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
     /// <param name="files">見つけたファイル</param>
     public void ShowSearchResult(string folder, IEnumerable<string> folders, IEnumerable<IFileEntry> files)
     {
+        _contentVersion++;
         IsSearchResult = true;
         _skipLoadingFolder = true;
         try
@@ -701,38 +704,46 @@ public partial class ThumbnailListView : UserControl, IDisposable
         _items.Clear();
         _entries.Clear();
 
-        foreach (var folder in _allFolders.Where(x => Filter.IsMatch(x.DisplayName)))
+        foreach (var folder in GetArrangedFolders())
             _entries.Add(folder);
         _folderCount = _entries.Count;
 
-        foreach (var file in ThumbnailSort.Sort(_allFiles.Where(x => Filter.IsMatch(x.DisplayName)), SortKey, SortDescending))
+        foreach (var file in GetArrangedFiles())
         {
             _items.Add(file);
             _entries.Add(file);
         }
     }
 
+    private IEnumerable<ThumbnailItemViewModel> GetArrangedFolders() => _allFolders.Where(x => Filter.IsMatch(x.DisplayName));
+
+    private IEnumerable<ThumbnailItemViewModel> GetArrangedFiles()
+        => ThumbnailSort.Sort(_allFiles.Where(x => Filter.IsMatch(x.DisplayName)), SortKey, SortDescending);
+
     #endregion
 
     private void LoadEntries()
     {
+        _contentVersion++;
         _allFolders.Clear();
         _allFiles.Clear();
 
-        // フォルダ内のファイルを走査
-        var enumerator = FileEnumeratorFactory.Create(Folder);
-
-        var folders = enumerator
-            .EnumerateFolders()
-            .OrderBy(x => Path.GetFileName(x), NaturalStringComparer.Shared);
-
-        foreach (var folder in folders)
-            _allFolders.Add(new ThumbnailItemViewModel { FolderPath = folder, Kind = GetFolderKind(folder) });
-
-        foreach (var file in enumerator.Enumerate().Where(CanShow))
-            _allFiles.Add(new ThumbnailItemViewModel { FileEntry = file });
+        var (folders, files) = ReadFolder(Folder);
+        _allFolders.AddRange(folders.Select(CreateFolderItem));
+        _allFiles.AddRange(files.Select(x => new ThumbnailItemViewModel { FileEntry = x }));
 
         ArrangeEntries();
+    }
+
+    private static ThumbnailItemViewModel CreateFolderItem(string folder) => new() { FolderPath = folder, Kind = GetFolderKind(folder) };
+
+    /// <summary>フォルダの中の、一覧に表示できるフォルダとファイルを調べます。フォルダは名前の順に並べます。</summary>
+    private (string[] Folders, IFileEntry[] Files) ReadFolder(string? folder)
+    {
+        var enumerator = FileEnumeratorFactory.Create(folder);
+        return (
+            [.. enumerator.EnumerateFolders().OrderBy(x => Path.GetFileName(x), NaturalStringComparer.Shared)],
+            [.. enumerator.Enumerate().Where(CanShow)]);
     }
 
     /// <summary>
@@ -846,7 +857,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
         var targets = _entries
             .Skip(startIndex)
             .Take(endIndex - startIndex + 1)
-            .Where(x => x.Thumbnail == null && !x.HasNoThumbnail)
+            .Where(x => (x.Thumbnail == null && !x.HasNoThumbnail) || x.IsOutdated)
             .ToArray();
 
         // サムネイルサイズを構成
@@ -907,6 +918,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
                 if (entry == null)
                 {
                     item.HasNoThumbnail = true;
+                    await SetThumbnailAsync(item, null, token).ConfigureAwait(false);
                     return;
                 }
 
@@ -934,15 +946,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
                 if (thumbnail == null && entry is IRenderableFileEntry)
                     item.HasNoThumbnail = true;
 
-                if (thumbnail != null)
-                {
-                    // Dispatcher で UI 側にセット
-                    await SafeDispatcher.InvokeAsync(() =>
-                    {
-                        if (!token.IsCancellationRequested && item.Thumbnail == null)
-                            item.Thumbnail = thumbnail;
-                    });
-                }
+                await SetThumbnailAsync(item, thumbnail, token).ConfigureAwait(false);
             }
             finally
             {
@@ -963,8 +967,21 @@ public partial class ThumbnailListView : UserControl, IDisposable
             // アクセスできないフォルダや壊れたZIPなど。ほかのアイテムの読み込みは続ける
             Logger.Shared.Error(ex.ToString());
             item.HasNoThumbnail = true;
+            await SetThumbnailAsync(item, null, token).ConfigureAwait(false);
         }
     }
+
+    /// <summary>作成したサムネイルを表示します。古いサムネイルがある場合は、入れ替えます。</summary>
+    /// <param name="thumbnail">作成できなかった場合は null</param>
+    private static Task SetThumbnailAsync(ThumbnailItemViewModel item, Bitmap? thumbnail, CancellationToken token)
+        => SafeDispatcher.InvokeAsync(() =>
+        {
+            if (token.IsCancellationRequested || (item.Thumbnail != null && !item.IsOutdated))
+                return;
+
+            item.Thumbnail = thumbnail;
+            item.IsOutdated = false;
+        });
 
     /// <summary>
     /// ファイルを読み込んでサムネイルを生成します。

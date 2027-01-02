@@ -357,6 +357,52 @@ public partial class MainWindow : Window, IFolderView
         return true;
     }
 
+    Task IFolderView.RefreshTreeAsync() => folderTree.RefreshAsync();
+
+    async Task IFolderView.RefreshListAsync()
+    {
+        if (thumbnailList.IsSearchResult)
+        {
+            await RefreshSearchResultAsync();
+            return;
+        }
+
+        var isChanged = await thumbnailList.RefreshAsync();
+        UpdateSearchStatus();
+        if (isChanged && _imageWindow != null)
+            await _imageWindow.UpdateImagesAsync(thumbnailList.Items, ImageViewState.Shared);
+    }
+
+    private async void OnRefreshClick(object? sender, RoutedEventArgs e) => await RefreshAsync();
+
+    /// <summary>
+    /// 一覧とツリーを最新の状態にする。終わる前に、もう一度求められた場合は何もしない。
+    /// </summary>
+    private async Task RefreshAsync()
+    {
+        if (_refreshing || _closing)
+            return;
+
+        const string Message = "読み込んでいます…";
+        _refreshing = true;
+        try
+        {
+            ShowAddressError(null);
+            var task = _navigator.RefreshAsync();
+            if (await Task.WhenAny(task, Task.Delay(500)) != task && !_closing)
+                ((IFolderView)this).ShowMessage(Message, isError: false);
+            await task;
+        }
+        finally
+        {
+            _refreshing = false;
+            if (addressError.Text == Message)
+                ShowAddressError(null);
+        }
+    }
+
+    private bool _refreshing;
+
     async Task<bool> IFolderView.SelectInTreeAsync(string path, bool isTreePath, Func<bool> isCurrent)
     {
         var find = isTreePath ? folderTree.FindItemFromTreePathAsync(path) : folderTree.FindItemFromFilePathAsync(path);

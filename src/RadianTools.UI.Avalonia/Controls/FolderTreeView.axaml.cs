@@ -340,16 +340,38 @@ public partial class FolderTreeView : UserControl, IDisposable
 
         static bool IsSame(FolderTreeItemViewModel vm, IFolderItem item)
             => vm.FilePath == item.FilePath && vm.Name == item.DisplayName;
+    }
 
-        static bool IsInTree(FolderTreeItemViewModel? item, FolderTreeItemViewModel root)
-        {
-            while (item != null && item != root)
-                item = item.Parent;
-            return item != null;
-        }
+    private static bool IsInTree(FolderTreeItemViewModel? item, FolderTreeItemViewModel root)
+    {
+        while (item != null && item != root)
+            item = item.Parent;
+        return item != null;
     }
 
     #endregion
+
+    /// <summary>
+    /// 読み込み済みの階層を読み直し、フォルダの増減を反映します。展開と選択は保ち、選択中のフォルダがなくなった場合は、選択を外します。
+    /// </summary>
+    /// <remarks>終わる前に、もう一度呼び出さないこと</remarks>
+    public async Task RefreshAsync()
+    {
+        // 機器とのやり取りには時間がかかるため、機器の中を開いているときだけ読み直す
+        await Task.WhenAll(_rootItems
+            .Where(x => !PortableDevices.IsPortablePath(x.FilePath) || IsInTree(_selected, x))
+            .Select(x => x.RefreshAsync())
+            .ToArray());
+
+        for (var item = _selected; item != null; item = item.Parent)
+        {
+            if ((item.Parent?.Children ?? _rootItems).Contains(item))
+                continue;
+
+            ClearSelection();
+            return;
+        }
+    }
 
     /// <summary>
     /// 前の検索を中止し、新しい検索を始めます。
@@ -405,7 +427,7 @@ public partial class FolderTreeView : UserControl, IDisposable
                 child.IsExpanded = true;
                 await child.LoadChildrenAsync();
                 token.ThrowIfCancellationRequested();
-                var result = await SearchChildFromFilePathAsync(filePath, child.Children, token);
+                var result = await SearchChildFromFilePathAsync(filePath, [.. child.Children], token);
                 if (result != null) return result;
             }
         }

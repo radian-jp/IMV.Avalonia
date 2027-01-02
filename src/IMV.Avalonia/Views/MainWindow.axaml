@@ -156,6 +156,15 @@
                     ToolTip.Tip="一つ上のフォルダへ">
                     <PathIcon Data="M12,3 L19,11 H13.2 V21 H10.8 V11 H5 Z" />
                 </Button>
+                <!--  一覧の選択から続けてキーで操作できるよう、フォーカスを移さない  -->
+                <Button
+                    x:Name="refreshButton"
+                    Classes="toolButton"
+                    Click="OnRefreshClick"
+                    Focusable="False"
+                    ToolTip.Tip="最新の状態に更新（F5）">
+                    <PathIcon Data="M20.47,13.49 A8.6,8.6 0 1 1 16.3,4.55 L17.93,1.74 L21.09,8.65 L13.53,9.36 L15.15,6.54 A6.3,6.3 0 1 0 18.2,13.09 Z" />
+                </Button>
             </StackPanel>
             <TextBox
                 x:Name="addressBox"

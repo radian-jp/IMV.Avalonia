@@ -35,6 +35,25 @@ public class FolderTreeTests : TestBase
         public void Dispose() { }
     }
 
+    /// <summary>実際のフォルダを読み取るアイテム</summary>
+    private sealed class DiskItem(string path) : IFolderItem
+    {
+        public IFolderItem? Parent => null;
+        public string FilePath => path;
+        public string TreePath => path;
+        public string DisplayName => Path.GetFileName(path);
+        public bool IsFolder => true;
+        public bool HasSubFolder => Directory.EnumerateDirectories(path).Any();
+        public object? Icon => null;
+        public bool IsDummy => false;
+        public IEnumerable<IFolderItem> EnumFolders() => Directory.GetDirectories(path).Select(x => new DiskItem(x));
+        public Task<IReadOnlyList<IFolderItem>> EnumFoldersAsync(CancellationToken token)
+            => Task.FromResult<IReadOnlyList<IFolderItem>>([.. EnumFolders()]);
+        public IEnumerable<IFolderItem> EnumFiles() => [];
+        public IEnumerable<IFolderItem> EnumAllChilds() => [];
+        public void Dispose() { }
+    }
+
     private sealed class FakeItemFactory : IFolderItemFactory
     {
         public FolderRootMode RootMode { get; set; }
@@ -154,6 +173,67 @@ public class FolderTreeTests : TestBase
         Assert.IsNull(UsbStorage.Find(@"PC\Phone"));
         Assert.IsNull(UsbStorage.Find(""));
     }
+
+    [TestMethod]
+    public Task ツリーの更新では増減だけを反映する() => RunOnUI(async () =>
+    {
+        var path = Path.Combine(Folder, "r");
+        void Create(string name) => Directory.CreateDirectory(Path.Combine(path, name));
+        Create(@"b\1");
+        Create("c");
+        Create("d");
+
+        var view = new FolderTreeView();
+        var window = new Window { Content = view, Width = 300, Height = 400 };
+        window.Show();
+        try
+        {
+            var root = new FolderTreeItemViewModel(new FakeItemFactory(), new DiskItem(path), null);
+            view._rootItems.Clear();
+            view._rootItems.Add(root);
+            root.IsExpanded = true;
+            await root.LoadChildrenAsync();
+            var (b, c) = (root.Children[0], root.Children[1]);
+            b.IsExpanded = true;
+            await b.LoadChildrenAsync();
+            var selected = b.Children[0];
+            view.SelectItem(selected);
+            var list = view.FindControl<ListBox>("treeList")!;
+            string Rows() => string.Join(" ", list.Items.Select(x => $"{((FolderTreeItemViewModel)x!).Depth}{((FolderTreeItemViewModel)x).Name}"));
+            var changes = 0;
+            view.SelectedItemChanged += (_, _) => changes++;
+
+            Create("a");
+            Create(@"b\2");
+            Create(@"c\1");
+            Directory.Delete(Path.Combine(path, "d"));
+            Assert.IsFalse(c.HasChildren);
+            await view.RefreshAsync();
+            Assert.AreEqual("0r 1a 1b 21 22 1c", Rows());
+            Assert.AreSame(b, root.Children[1]);
+            Assert.AreSame(selected, list.SelectedItem);
+            Assert.IsTrue(c.HasChildren, "展開の矢印が付く");
+            Assert.AreEqual(0, changes);
+
+            // 開き直した行も、これまでどおり展開できる
+            c.IsExpanded = true;
+            await c.LoadChildrenAsync();
+            Assert.AreEqual("0r 1a 1b 21 22 1c 21", Rows());
+
+            // 選択中のフォルダがなくなった場合は、別のフォルダを選択しない
+            Directory.Delete(Path.Combine(path, "b"), true);
+            await view.RefreshAsync();
+            Assert.AreEqual("0r 1a 1c 21", Rows());
+            Assert.IsNull(view.SelectedItem);
+            Assert.AreEqual(-1, list.SelectedIndex);
+            Assert.AreEqual(1, changes);
+        }
+        finally
+        {
+            window.Close();
+            view.Dispose();
+        }
+    });
 
     [TestMethod]
     public Task ツリーはホイールで設定の行数だけ動く() => RunOnUI(async () =>
