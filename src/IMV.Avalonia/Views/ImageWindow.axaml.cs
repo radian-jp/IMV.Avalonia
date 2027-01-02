@@ -268,6 +268,9 @@ public partial class ImageWindow : Window
     /// <returns>今の一覧での位置。残っているものがない場合は null</returns>
     private int? FindRemaining(ThumbnailItemViewModel[] old, int index, int direction)
     {
+        if (_items.Count == 0)
+            return null;
+
         index = Math.Clamp(index, 0, old.Length - 1);
         var positions = _items.Select((x, i) => (x, i)).ToDictionary(x => x.x, x => x.i);
         var (before, after) = (old.Take(index).Reverse(), old.Skip(index + 1));
@@ -333,11 +336,29 @@ public partial class ImageWindow : Window
     }
 
     /// <summary>
+    /// 表示をそのまま残し、一覧から切り離す。フォルダごとなくなり、一覧に別のフォルダを表示するときに使う。
+    /// </summary>
+    public void DetachItems()
+    {
+        CancelPageRequests();
+        _prefetcher.Keep([]);
+        _items = [];
+
+        _updatingSlider = true;
+        PageSlider.Maximum = 0;
+        _updatingSlider = false;
+    }
+
+    /// <summary>
     /// 一覧の内容が変わったことを反映する。表示中の画像に変化がなければ、動画の再生や拡大を妨げないよう、そのままにする。
     /// ファイルがなくなったことを表示している場合も、移動するまでそのままにする。
     /// </summary>
     public Task UpdateImagesAsync(IReadOnlyList<ThumbnailItemViewModel> items, ImageViewState imageViewState)
     {
+        // フォルダごとなくなった場合は、次に開かれるまで、別のフォルダの画像を表示しない
+        if (_missing != null && _isShown && _items.Count == 0)
+            return Task.CompletedTask;
+
         if (_missing != null && _isShown && _items == items)
         {
             _updatingSlider = true;

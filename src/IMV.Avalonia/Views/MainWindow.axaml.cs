@@ -379,7 +379,8 @@ public partial class MainWindow : Window, IFolderView
     {
         if (!thumbnailList.IsSearchResult)
         {
-            await RefreshAsync();
+            // ZIP やフォルダごとなくなっていた場合も、画像ウィンドウで知らせたまま、続けて操作できるようにする
+            await RefreshAsync(keepImage: true);
             return;
         }
 
@@ -397,7 +398,7 @@ public partial class MainWindow : Window, IFolderView
     /// <summary>
     /// 一覧とツリーを最新の状態にする。終わる前に、もう一度求められた場合は何もしない。
     /// </summary>
-    private async Task RefreshAsync()
+    private async Task RefreshAsync(bool keepImage = false)
     {
         if (_refreshing || _closing)
             return;
@@ -407,7 +408,7 @@ public partial class MainWindow : Window, IFolderView
         try
         {
             ShowAddressError(null);
-            var task = _navigator.RefreshAsync();
+            var task = _navigator.RefreshAsync(keepImage);
             if (await Task.WhenAny(task, Task.Delay(500)) != task && !_closing)
                 ((IFolderView)this).ShowMessage(Message, isError: false);
             await task;
@@ -477,6 +478,8 @@ public partial class MainWindow : Window, IFolderView
         if (!isError)
             addressError.Foreground = addressBox.Foreground;
     }
+
+    void IFolderView.KeepImageWindow() => _imageWindow?.DetachItems();
 
     async Task IFolderView.UpdateImageWindowAsync(bool open)
     {

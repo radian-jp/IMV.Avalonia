@@ -51,6 +51,9 @@ public interface IFolderView
     /// <summary>画像ウィンドウを開いている場合は、一覧の画像に切り替える</summary>
     /// <param name="open">開いていない場合も、一覧で選択している画像で開くかどうか</param>
     Task UpdateImageWindowAsync(bool open);
+
+    /// <summary>画像ウィンドウの表示をそのまま残し、これから一覧に表示する画像には移動できないようにする</summary>
+    void KeepImageWindow();
 }
 
 /// <summary>
@@ -216,7 +219,8 @@ public sealed class FolderNavigator(IFolderView view)
     /// <summary>
     /// 前回終了時のフォルダを開く。なくなっている場合は、残っている階層を開く。
     /// </summary>
-    public async Task RestoreAsync(string folder)
+    /// <param name="keepImage">画像ウィンドウの表示を残し、フォーカスも移さない</param>
+    public async Task RestoreAsync(string folder, bool keepImage = false)
     {
         var version = ++_version;
         _restoring = (folder, version);
@@ -224,7 +228,7 @@ public sealed class FolderNavigator(IFolderView view)
         {
             var target = await Task.Run(FindExistingFolder);
             if (IsCurrent(version) && target != null)
-                await OpenAsync(target);
+                await OpenAsync(target, keepImage: keepImage);
         }
         finally
         {
@@ -247,11 +251,13 @@ public sealed class FolderNavigator(IFolderView view)
     /// 開いているフォルダと、ツリーを最新の状態にする。フォルダがなくなっている場合は、残っている階層を開く。
     /// 前の更新が終わっていない場合は、それを待つ。
     /// </summary>
-    public Task RefreshAsync() => _refreshTask.IsCompleted ? _refreshTask = RefreshCoreAsync() : _refreshTask;
+    /// <param name="keepImage">上のフォルダを開く場合に、画像ウィンドウの表示を残し、フォーカスも移さない</param>
+    public Task RefreshAsync(bool keepImage = false)
+        => _refreshTask.IsCompleted ? _refreshTask = RefreshCoreAsync(keepImage) : _refreshTask;
 
     private Task _refreshTask = Task.CompletedTask;
 
-    private async Task RefreshCoreAsync()
+    private async Task RefreshCoreAsync(bool keepImage)
     {
         var (folder, version) = (CurrentFolder, _version);
         var treeTask = view.RefreshTreeAsync();
@@ -266,17 +272,17 @@ public sealed class FolderNavigator(IFolderView view)
                 if (target != null)
                     await view.RefreshListAsync();
                 else
-                    await LeaveMissingFolderAsync(folder);
+                    await LeaveMissingFolderAsync(folder, keepImage);
             }
             GC.KeepAlive(target);
         }
         await treeTask;
     }
 
-    private async Task LeaveMissingFolderAsync(string folder)
+    private async Task LeaveMissingFolderAsync(string folder, bool keepImage)
     {
         var version = _version + 1;
-        await RestoreAsync(folder);
+        await RestoreAsync(folder, keepImage);
         if (IsCurrent(version))
             view.ShowMessage(CurrentFolder == folder ? "見つかりません" : "フォルダがなくなったため、上のフォルダを開きました");
     }
@@ -375,7 +381,8 @@ public sealed class FolderNavigator(IFolderView view)
             current.SelectedPath = view.SelectedPath;
     }
 
-    private async Task OpenAsync(AddressTarget target, FolderHistoryEntry? entry = null, IFolderItem? treeItem = null, bool openImage = false)
+    private async Task OpenAsync(
+        AddressTarget target, FolderHistoryEntry? entry = null, IFolderItem? treeItem = null, bool openImage = false, bool keepImage = false)
     {
         var version = _version;
 
@@ -386,7 +393,9 @@ public sealed class FolderNavigator(IFolderView view)
 
         SaveSelection();
         CurrentFolder = target.Folder;
-        var selected = view.ShowFolder(target, focus: treeItem == null, entry);
+        if (keepImage)
+            view.KeepImageWindow();
+        var selected = view.ShowFolder(target, focus: treeItem == null && !keepImage, entry);
 
         if (entry != null)
             History.MoveTo(entry);
@@ -405,7 +414,8 @@ public sealed class FolderNavigator(IFolderView view)
 
         // PDF などは、最初のページから表示する。開けなかった場合は、Document がない
         var hasImage = selected && (target.FileName != null || target.Document != null);
-        await view.UpdateImageWindowAsync(open: openImage && hasImage);
+        if (!keepImage)
+            await view.UpdateImageWindowAsync(open: openImage && hasImage);
         await treeTask;
     }
 

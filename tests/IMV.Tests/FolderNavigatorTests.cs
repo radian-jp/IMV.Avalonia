@@ -57,6 +57,7 @@ public class FolderNavigatorTests : TestBase
 
         public void UpdateLocation() => Message = null;
         public void ShowMessage(string message, bool isError) => Message = message;
+        public void KeepImageWindow() => Calls.Add("画像を残す");
         public Task UpdateImageWindowAsync(bool open)
         {
             if (open)
@@ -185,6 +186,25 @@ public class FolderNavigatorTests : TestBase
         Assert.AreEqual(Folder, _navigator.CurrentFolder);
         Assert.AreEqual("フォルダがなくなったため、上のフォルダを開きました", _view.Message);
         Assert.DoesNotContain("一覧の更新", _view.Calls);
+    });
+
+    [TestMethod]
+    public Task 画像ウィンドウから更新した場合は上のフォルダを開いても画像とフォーカスを残す() => RunOnUI(async () =>
+    {
+        var zip = WriteFile("x.zip", Samples.Zip(("a.png", [1])));
+        await _navigator.OpenFolderAsync(zip);
+        Assert.AreEqual(zip, _navigator.CurrentFolder);
+        _view.Calls.Clear();
+
+        // なくなっていない場合は、ふつうの更新と同じ
+        await _navigator.RefreshAsync(keepImage: true);
+        CollectionAssert.AreEqual(new[] { "ツリーの更新", "一覧の更新" }, _view.Calls);
+
+        _view.Calls.Clear();
+        File.Move(zip, Path.Combine(Folder, "y.zip"));
+        await _navigator.RefreshAsync(keepImage: true);
+        CollectionAssert.AreEqual(new[] { "ツリーの更新", "画像を残す", $"一覧 {Folder}", $"ツリー {Folder}" }, _view.Calls);
+        Assert.AreEqual("フォルダがなくなったため、上のフォルダを開きました", _view.Message);
     });
 
     [TestMethod]
