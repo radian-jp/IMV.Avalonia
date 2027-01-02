@@ -57,6 +57,17 @@ public class AnimationTests : TestBase
     }
 
     [TestMethod]
+    public async Task DisplayP3のアニメーションの色を直す()
+    {
+        using var colorSpace = Samples.DisplayP3();
+        var data = Samples.WithProfile(Samples.AnimatedWebp(100, new SKColor(200, 50, 50), SKColors.White), colorSpace);
+        using var playback = await AnimationPlayback.OpenAsync(data, CancellationToken.None);
+
+        // Display P3 と sRGB の定義から計算した値
+        Samples.AssertColor(new SKColor(218, 24, 40), playback!.Bitmap.GetPixel(5, 5), 3);
+    }
+
+    [TestMethod]
     public async Task GIFの直前に戻すフレーム()
     {
         // 赤の上に、左上だけの青（表示後に戻す）、右下だけの緑を重ねる

@@ -27,6 +27,25 @@ public class ImageTests : TestBase
         Samples.AssertColor(color, thumbnail!.GetPixel(10, 5), 3);
     }
 
+    /// <summary>画像に付いているプロファイル（ICC）に合わせて、色を sRGB に直す</summary>
+    [TestMethod]
+    [DataRow("a.png", SKEncodedImageFormat.Png)]
+    [DataRow("a.jpg", SKEncodedImageFormat.Jpeg)]
+    [DataRow("a.webp", SKEncodedImageFormat.Webp)]
+    public void DisplayP3の画像の色を直す(string name, SKEncodedImageFormat format)
+    {
+        using var colorSpace = Samples.DisplayP3();
+        var data = Samples.Image(format, 80, 40, new SKColor(200, 50, 50), colorSpace);
+        using var factory = new RsImageFactory();
+
+        // Display P3 と sRGB の定義から計算した値
+        var expected = new SKColor(218, 24, 40);
+        using var image = factory.CreateImage(name, new MemoryStream(data));
+        Samples.AssertColor(expected, image!.GetPixel(40, 20), 3);
+        using var thumbnail = factory.CreateThumbnail(name, new MemoryStream(data), new Size(20, 20));
+        Samples.AssertColor(expected, thumbnail!.GetPixel(10, 5), 3);
+    }
+
     /// <summary>部品が入っていない PC では、DLL を読み込めず、画像をすべて表示できなくなる</summary>
     [TestMethod]
     [DataRow("rsimage.dll")]

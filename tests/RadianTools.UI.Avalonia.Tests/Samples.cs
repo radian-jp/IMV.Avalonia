@@ -15,22 +15,27 @@ internal static class Samples
 {
     #region 画像
 
-    public static byte[] Image(SKEncodedImageFormat format, int width, int height, SKColor color)
+    /// <param name="colorSpace">ファイルに付けるプロファイル（ICC）。画素の値は、<paramref name="color"/> のまま変えない</param>
+    public static byte[] Image(
+        SKEncodedImageFormat format, int width, int height, SKColor color, SKColorSpace? colorSpace = null)
     {
         using var bitmap = new SKBitmap(width, height);
         bitmap.Erase(color);
+        using var pixmap = new SKPixmap(bitmap.Info.WithColorSpace(colorSpace), bitmap.GetPixels(), bitmap.RowBytes);
 
         // WebP は、色が変わらない可逆圧縮にする
         if (format == SKEncodedImageFormat.Webp)
         {
-            using var pixmap = bitmap.PeekPixels();
-            using var webp = pixmap!.Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossless, 100))!;
+            using var webp = pixmap.Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossless, 100))!;
             return webp.ToArray();
         }
 
-        using var data = bitmap.Encode(format, 100);
+        using var data = pixmap.Encode(format, 100);
         return data.ToArray();
     }
+
+    public static SKColorSpace DisplayP3()
+        => SKColorSpace.CreateRgb(SKColorSpaceTransferFn.Srgb, SKColorSpaceXyz.DisplayP3);
 
     /// <summary>64×32 の AVIF。表示するときに回転と反転を行う情報が付いている</summary>
     public static byte[] Avif() => Convert.FromBase64String(
@@ -281,6 +286,19 @@ internal static class Samples
             if (data.Length % 2 != 0)
                 body.WriteByte(0);
         }
+    }
+
+    /// <summary>アニメーション WebP に、プロファイル（ICC）を付ける</summary>
+    public static byte[] WithProfile(byte[] animatedWebp, SKColorSpace colorSpace)
+    {
+        // プロファイルのチャンク（ICCP）は、静止画から取り出す。どちらも、30 バイト目までは RIFF、WEBP、VP8X
+        var still = Image(SKEncodedImageFormat.Webp, 10, 10, SKColors.Red, colorSpace);
+        Assert.AreEqual("ICCP", Encoding.ASCII.GetString(still, 30, 4));
+        var size = BitConverter.ToInt32(still, 34);
+        byte[] data = [.. animatedWebp[..30], .. still[30..(38 + size + size % 2)], .. animatedWebp[30..]];
+        data[20] |= 0x20;
+        BitConverter.TryWriteBytes(data.AsSpan(4), data.Length - 8);
+        return data;
     }
 
     #endregion

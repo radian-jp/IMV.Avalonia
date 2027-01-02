@@ -120,7 +120,9 @@ public sealed class AnimationPlayback : IMediaPlayback
     {
         _codec = codec;
         _frames = frames;
-        _info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        // 画像にプロファイル（ICC）が付いている場合は、展開するときに sRGB に直す
+        _info = new SKImageInfo(
+            codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb());
         _pixels = new byte[_info.BytesSize];
         Bitmap = new WriteableBitmap(
             new PixelSize(_info.Width, _info.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
