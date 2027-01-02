@@ -54,6 +54,21 @@ public partial class ThumbnailListView
         return isUpdated || isRearranged;
     }
 
+    /// <summary>
+    /// なくなった項目だけを、フォルダを読み直さずに取り除きます。サブフォルダの検索の結果で、探し直さずに済ませるために使います。
+    /// </summary>
+    /// <returns>取り除いたものがある場合は true</returns>
+    public bool RemoveItems(IReadOnlyCollection<ThumbnailItemViewModel> items)
+    {
+        if (_allFolders.RemoveAll(items.Contains) + _allFiles.RemoveAll(items.Contains) == 0)
+            return false;
+
+        CancelLoading(null);
+        ReplaceKeepingPosition();
+        RestartLoading();
+        return true;
+    }
+
     private void MergeFolders(string[] folders)
     {
         var current = ToDictionary(_allFolders);

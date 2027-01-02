@@ -90,6 +90,15 @@ public partial class ImageWindow : Window
     /// <summary>表示し終えたファイル。一覧が更新されたときに、表示し直す必要があるかどうかを調べるために使う</summary>
     private (IFileEntry? Left, IFileEntry? Right) _shownFiles;
 
+    /// <summary>
+    /// 表示しようとしたファイルがなくなっていた場合の、そのときの一覧と位置。一覧から取り除かれた後も、そこから前後に移動できるようにする。
+    /// それ以外の場合は null
+    /// </summary>
+    private (ThumbnailItemViewModel[] Items, int Index)? _missing;
+
+    /// <summary>表示しようとしたファイルが、なくなっていたときに発生するイベント。一覧の更新を求める</summary>
+    public event Action<IReadOnlyList<ThumbnailItemViewModel>>? FilesMissing;
+
     private readonly ImagePrefetcher _prefetcher = new(IMVImageFactory.Shared, 0)
     {
         CanPrefetch = entry => !VideoPlaybackFactory.Shared.CanOpen(entry.DisplayName)
@@ -225,6 +234,16 @@ public partial class ImageWindow : Window
     private async Task MovePageAsync(int direction, bool onePage = false)
     {
         var step = onePage ? 1 : (int)PageSlider.SmallChange;
+        if (_missing is { } missing && _isShown)
+        {
+            if (FindRemaining(missing.Items, missing.Index + direction * step, direction) is not { } page)
+                return;
+
+            CancelPageRequests();
+            UpdateSlider(page);
+            await _pageRequests.RequestAsync(page);
+            return;
+        }
 
         // 続けて操作した場合は、表示を待っているページから数える
         var current = (int)PageSlider.Value;
@@ -242,6 +261,22 @@ public partial class ImageWindow : Window
         CancelPageRequests();
         UpdateTitle(index, GetCurrentPageViewModel(index), true);
         await _pageRequests.RequestAsync(index);
+    }
+
+    /// <param name="old">なくなったファイルを含む、前の一覧</param>
+    /// <param name="index">移動先の、前の一覧での位置。なくなっている場合は、その先に残っているものにする</param>
+    /// <returns>今の一覧での位置。残っているものがない場合は null</returns>
+    private int? FindRemaining(ThumbnailItemViewModel[] old, int index, int direction)
+    {
+        index = Math.Clamp(index, 0, old.Length - 1);
+        var positions = _items.Select((x, i) => (x, i)).ToDictionary(x => x.x, x => x.i);
+        var (before, after) = (old.Take(index).Reverse(), old.Skip(index + 1));
+        foreach (var item in direction > 0 ? [old[index], .. after, .. before] : new[] { old[index] }.Concat(before).Concat(after))
+        {
+            if (positions.TryGetValue(item, out var position))
+                return position;
+        }
+        return null;
     }
 
     private void OnePageButton_Click(object? sender, RoutedEventArgs e) =>
@@ -299,9 +334,19 @@ public partial class ImageWindow : Window
 
     /// <summary>
     /// 一覧の内容が変わったことを反映する。表示中の画像に変化がなければ、動画の再生や拡大を妨げないよう、そのままにする。
+    /// ファイルがなくなったことを表示している場合も、移動するまでそのままにする。
     /// </summary>
     public Task UpdateImagesAsync(IReadOnlyList<ThumbnailItemViewModel> items, ImageViewState imageViewState)
     {
+        if (_missing != null && _isShown && _items == items)
+        {
+            _updatingSlider = true;
+            PageSlider.Maximum = items.Count - 1;
+            _updatingSlider = false;
+            UpdateSlider(Math.Max(0, SelectedIndex));
+            return Task.CompletedTask;
+        }
+
         if (_items != items || items.Count == 0 || !_isShown || _pageRequests.Next != null || _delayLoadPageIndex != null)
             return ShowImagesAsync(items, imageViewState);
 
@@ -332,6 +377,10 @@ public partial class ImageWindow : Window
         await LeftImage.ShowAsync(left?.FileEntry, token);
         await RightImage.ShowAsync(right?.FileEntry, token);
 
+        // 表示できなかった場合だけ、ファイルがあるかどうかを調べる
+        var isLeftMissing = await IsMissingAsync(LeftImage, left);
+        var isRightMissing = await IsMissingAsync(RightImage, right);
+
         // 古い結果と、途中でやめた結果なら破棄
         if (token.IsCancellationRequested)
             return;
@@ -339,13 +388,28 @@ public partial class ImageWindow : Window
         _isShown = true;
         _shownFiles = files;
 
-        _currentLeft = left;
-        _currentRight = right;
+        // なくなったファイルでは、右クリックメニューを表示しない
+        _currentLeft = isLeftMissing ? null : left;
+        _currentRight = isRightMissing ? null : right;
 
         // タイトル更新（ロード完了）
         UpdateTitle(index, pages);
 
+        if (isLeftMissing || isRightMissing)
+        {
+            LeftImage.Message = isLeftMissing ? GetMissingMessage(left!) : null;
+            RightImage.Message = isRightMissing ? GetMissingMessage(right!) : null;
+            _missing = ([.. _items], index);
+            FilesMissing?.Invoke([.. new[] { isLeftMissing ? left : null, isRightMissing ? right : null }.OfType<ThumbnailItemViewModel>()]);
+            return;
+        }
+
         StartPrefetch();
+
+        static async Task<bool> IsMissingAsync(MediaViewerControl viewer, ThumbnailItemViewModel? item)
+            => viewer.IsEmpty && item?.FileEntry is { } entry && await Task.Run(entry.IsMissing);
+
+        static string GetMissingMessage(ThumbnailItemViewModel item) => $"ファイルが見つかりません\n{item.DisplayName}";
     }
 
     /// <summary>
@@ -552,7 +616,7 @@ public partial class ImageWindow : Window
         if (_items.Count == 0)
             return;
 
-        if (SelectedIndex == index && _isShown)
+        if (SelectedIndex == index && _isShown && _missing == null)
         {
             // 移動した後、読み込む前に元のページに戻った場合。タイトルだけが移動先のものになっている
             UpdateTitle(index, GetCurrentPageViewModel(index));
@@ -598,6 +662,7 @@ public partial class ImageWindow : Window
         _loadCts?.Dispose();
         _loadCts = new CancellationTokenSource();
         _isShown = false;
+        _missing = null;
 
         var index = SelectedIndex;
 

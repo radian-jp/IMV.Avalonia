@@ -6,6 +6,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using RadianTools.UI.Controls;
 using RadianTools.UI.Imaging;
+using RadianTools.UI.IO;
 using RadianTools.UI.ViewModels;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
@@ -213,6 +214,31 @@ public class ThumbnailListTests : TestBase
             Assert.IsTrue(await list.RefreshAsync());
             Assert.AreEqual("302.img", list.SelectedItem!.DisplayName);
             Assert.AreEqual("302.img", list.Items[list.SelectedIndex].DisplayName);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [TestMethod]
+    public Task 検索の結果から項目だけを取り除く() => RunOnUI(async () =>
+    {
+        var folder = CreateImages("a", 4);
+        var (window, list) = Show(null);
+        try
+        {
+            list.ShowSearchResult(folder, [], [.. Enumerable.Range(0, 4).Select(i => new DirectoryFileEntry(Path.Combine(folder, $"{i:000}.img")))]);
+            list.SelectPath(Path.Combine(folder, "001.img"));
+            Assert.IsFalse(await list.RefreshAsync());
+
+            var removed = list.SelectedItem!;
+            Assert.IsTrue(list.RemoveItems([removed]));
+            Assert.IsFalse(list.RemoveItems([removed]));
+            CollectionAssert.AreEqual(new[] { "000.img", "002.img", "003.img" }, list.Items.Select(x => x.DisplayName).ToArray());
+            Assert.AreEqual("002.img", list.SelectedItem!.DisplayName);
+            Assert.IsTrue(list.IsSearchResult);
+            Assert.AreEqual(3, list.TotalCount);
         }
         finally
         {

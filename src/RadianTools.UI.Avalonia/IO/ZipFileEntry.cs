@@ -9,6 +9,9 @@ public sealed class ZipFileEntry : IFileEntry
     private readonly string _zipPath;
     private readonly string _entryFullName;
 
+    /// <summary>この項目が入っている ZIP のパス</summary>
+    internal string ZipPath => _zipPath;
+
     public string DisplayName { get; }
     public string LogicalPath => $"{_zipPath}/{_entryFullName}";
     public long Length { get; }

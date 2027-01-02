@@ -261,6 +261,7 @@ public partial class MainWindow : Window, IFolderView
         {
             _imageWindow = new ImageWindow();
             _imageWindow.Closed += (_, _) => _imageWindow = null;
+            _imageWindow.FilesMissing += OnFilesMissing;
         }
 
         var window = _imageWindow;
@@ -371,6 +372,24 @@ public partial class MainWindow : Window, IFolderView
         UpdateSearchStatus();
         if (isChanged && _imageWindow != null)
             await _imageWindow.UpdateImagesAsync(thumbnailList.Items, ImageViewState.Shared);
+    }
+
+    /// <summary>画像ウィンドウで開いたファイルが、なくなっていた場合</summary>
+    private async void OnFilesMissing(IReadOnlyList<ThumbnailItemViewModel> items)
+    {
+        if (!thumbnailList.IsSearchResult)
+        {
+            await RefreshAsync();
+            return;
+        }
+
+        // サブフォルダの検索は、探し直すと時間がかかるため、なくなったものだけを取り除く
+        if (!_closing && thumbnailList.RemoveItems(items))
+        {
+            UpdateSearchStatus();
+            if (_imageWindow != null)
+                await _imageWindow.UpdateImagesAsync(thumbnailList.Items, ImageViewState.Shared);
+        }
     }
 
     private async void OnRefreshClick(object? sender, RoutedEventArgs e) => await RefreshAsync();

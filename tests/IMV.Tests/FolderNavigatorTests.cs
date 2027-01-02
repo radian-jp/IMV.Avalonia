@@ -188,6 +188,29 @@ public class FolderNavigatorTests : TestBase
     });
 
     [TestMethod]
+    public Task なくなったフォルダは開かずに今のフォルダを更新する() => RunOnUI(async () =>
+    {
+        await _navigator.OpenFolderAsync(_a);
+        _view.Calls.Clear();
+
+        await _navigator.OpenFolderAsync(Path.Combine(_a, "ない"));
+        Assert.AreEqual(_a, _navigator.CurrentFolder);
+        Assert.AreEqual("見つかりません", _view.Message);
+        Assert.IsNull(_navigator.History.Previous);
+        CollectionAssert.AreEqual(new[] { "ツリーの更新", "一覧の更新" }, _view.Calls);
+
+        // ツリーで選択した場合は、選択を今のフォルダに戻す。ZIP と PDF も同じ
+        foreach (var name in new[] { "ない", "ない.zip", @"ない.zip\x", "ない.pdf" })
+        {
+            _view.Calls.Clear();
+            await _navigator.OpenFromTreeAsync(Item(Path.Combine(_a, name)));
+            CollectionAssert.AreEqual(new[] { "ツリーの更新", "一覧の更新", $"ツリー {_a}" }, _view.Calls, name);
+            Assert.AreEqual(_a, _navigator.CurrentFolder);
+            Assert.IsNotNull(_view.Message);
+        }
+    });
+
+    [TestMethod]
     public Task 取り消した後と閉じた後は開かない() => RunOnUI(async () =>
     {
         var task = _navigator.OpenPathAsync(_a);

@@ -230,6 +230,27 @@ public class MediaViewerTests : TestBase
     });
 
     [TestMethod]
+    public Task なくなったファイルでは理由を表示できる() => RunOnUI(async () =>
+    {
+        var viewer = new MediaViewerControl();
+        var missing = new DirectoryFileEntry(Path.Combine(Folder, "ない.png"));
+        await viewer.ShowAsync(Png(this));
+        Assert.IsFalse(viewer.IsEmpty);
+
+        await viewer.ShowAsync(missing);
+        Assert.IsTrue(viewer.IsEmpty);
+        viewer.Message = "見つかりません";
+
+        var existing = Png(this);
+        await viewer.ShowAsync(existing);
+        Assert.IsTrue(string.IsNullOrEmpty(viewer.Message), "次の画像には重ねない");
+
+        Assert.IsTrue(missing.IsMissing());
+        Assert.IsTrue(new ZipFileEntry(Path.Combine(Folder, "ない.zip"), 1, "a.png").IsMissing());
+        Assert.IsFalse(new DirectoryFileEntry(WriteFile("ある.png")).IsMissing());
+    });
+
+    [TestMethod]
     public Task 操作バーの音量は再生中のものと連動する() => RunOnUI(() =>
     {
         var playback = new FakePlayback();

@@ -38,6 +38,17 @@ public interface IFileEntry
 public static class FileEntryExtensions
 {
     /// <summary>
+    /// ファイルがなくなっているかどうかを調べる。ZIP の中などの場合は、元のファイルを調べる。機器の中のファイルは、いつもあるとみなす
+    /// </summary>
+    public static bool IsMissing(this IFileEntry entry) => entry switch
+    {
+        IRenderableFileEntry page => page.Source.IsMissing(),
+        ZipFileEntry zip => !File.Exists(zip.ZipPath),
+        DirectoryFileEntry => !File.Exists(entry.LogicalPath),
+        _ => false
+    };
+
+    /// <summary>
     /// 途中の位置から読み取れる形で開く。ZIP の中の圧縮されたファイルなどは、読み取った位置までをメモリに残す。
     /// </summary>
     /// <param name="maxBufferSize">

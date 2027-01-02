@@ -7,7 +7,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
 
 - `src/IMV.Avalonia`: アプリ本体（出力は `IMV.exe`）
   - フォルダを開く処理は、ツリー、一覧、アドレス欄、履歴のどこからでも `State/FolderNavigator.cs` を通す。`MainWindow` で直接開かない
-  - 表示中のフォルダの変化は、`FolderNavigator.RefreshAsync` で反映する（更新のボタンと F5）。変わった分だけを直す処理は、一覧が `ThumbnailListView.Refresh.cs`、ツリーが `FolderTreeItemViewModel.RefreshAsync`。
+  - 表示中のフォルダの変化は、`FolderNavigator.RefreshAsync` で反映する（更新のボタン、F5 と、開いたファイルやフォルダがなくなっていたとき。自動では反映しない）。変わった分だけを直す処理は、一覧が `ThumbnailListView.Refresh.cs`、ツリーが `FolderTreeItemViewModel.RefreshAsync`。
     `ThumbnailListView.Reload` は、選択と位置を先頭に戻す
   - 起動時に渡されたファイルは、起動中の IMV があれば `State/OpenRequestChannel.cs`（名前付きパイプ）で渡して終了する。確認用に別の IMV を起動するときは、ユーザーの IMV に渡らないよう、名前を変える
 - `src/RadianTools.UI.Avalonia`: 共通ライブラリ。LibVLC には依存させない（動画の再生は、アプリが `IMediaPlaybackFactory` を実装して `MediaViewerControl` に渡す）

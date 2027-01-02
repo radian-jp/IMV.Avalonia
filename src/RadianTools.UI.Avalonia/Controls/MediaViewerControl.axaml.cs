@@ -22,6 +22,16 @@ public partial class MediaViewerControl : UserControl
     /// <summary>表示中の静止画</summary>
     private LoadedImage? _image;
 
+    /// <summary>画像も動画も表示していないかどうか</summary>
+    public bool IsEmpty => _image == null && _playback == null;
+
+    /// <summary>画像の代わりに表示する、表示できない理由。次のファイルを表示するか、表示を消すと、なくなる。</summary>
+    public string? Message
+    {
+        get => PART_Message.Text;
+        set => PART_Message.Text = value;
+    }
+
     /// <summary>画像を作成するファクトリ。作成した画像は、表示が終わるとこのコントロールが破棄する</summary>
     public IImageFactory ImageFactory { get; set; } = new RsImageFactory();
 
@@ -287,6 +297,7 @@ public partial class MediaViewerControl : UserControl
         _playback?.Dispose();
         _playback = null;
         PART_Image.Source = null;
+        Message = null;
 
         // 大きい画像は1枚で 100MB 近くになり、GC に任せると、続けて切り替えたときに溜まっていく
         var image = _image;

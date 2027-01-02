@@ -133,11 +133,48 @@ public sealed class FolderNavigator(IFolderView view)
         if (FileSourceFactory.IsDocument(folder) || PortableDevices.IsPortablePath(folder))
         {
             await ResolveAndOpenAsync(() => AddressResolver.ResolvePath(folder), treeItem: treeItem);
+            if (FileSourceFactory.IsDocument(folder) && !Exists(folder) && view.IsVisible && CurrentFolder != folder)
+                await RefreshAfterMissingAsync(treeItem);
             return;
         }
 
         _version++;
+        if (!Exists(folder))
+        {
+            view.ShowMessage("見つかりません");
+            await RefreshAfterMissingAsync(treeItem);
+            return;
+        }
+
         await OpenAsync(new AddressTarget(folder, null), treeItem: treeItem);
+    }
+
+    /// <summary>
+    /// フォルダ（ZIP、PDF なども可）があるかどうかを調べる。仮想フォルダと、ディスクの入っていないドライブなどは、あるとみなす。
+    /// </summary>
+    private static bool Exists(string folder)
+    {
+        if (!Path.IsPathFullyQualified(folder) || Path.GetPathRoot(folder) == folder || Directory.Exists(folder) || File.Exists(folder))
+            return true;
+
+        // ZIP の中のもの
+        for (var path = Path.GetDirectoryName(folder); path != null && !Directory.Exists(path); path = Path.GetDirectoryName(path))
+        {
+            if (File.Exists(path))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>開こうとしたフォルダがなくなっていた場合に、今のフォルダのまま、一覧とツリーを最新の状態にする。</summary>
+    private async Task RefreshAfterMissingAsync(IFolderItem? treeItem)
+    {
+        var version = _version;
+        await RefreshAsync();
+
+        // ツリーでは、なくなったフォルダが選択されていた
+        if (treeItem != null && IsCurrent(version) && DisplayFolder.Length > 0)
+            await view.SelectInTreeAsync(CurrentFolder, isTreePath: false, () => IsCurrent(version));
     }
 
     /// <summary>
@@ -208,8 +245,13 @@ public sealed class FolderNavigator(IFolderView view)
 
     /// <summary>
     /// 開いているフォルダと、ツリーを最新の状態にする。フォルダがなくなっている場合は、残っている階層を開く。
+    /// 前の更新が終わっていない場合は、それを待つ。
     /// </summary>
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => _refreshTask.IsCompleted ? _refreshTask = RefreshCoreAsync() : _refreshTask;
+
+    private Task _refreshTask = Task.CompletedTask;
+
+    private async Task RefreshCoreAsync()
     {
         var (folder, version) = (CurrentFolder, _version);
         var treeTask = view.RefreshTreeAsync();

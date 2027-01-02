@@ -16,6 +16,18 @@
             </Panel>
         </Panel>
 
+        <!--  表示できない理由  -->
+        <TextBlock
+            x:Name="PART_Message"
+            Margin="16"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            FontSize="16"
+            Foreground="#CCCCCC"
+            IsHitTestVisible="False"
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+
         <!--  動画とアニメーションの操作バー（その上でマウスを動かすと表示する）  -->
         <local:MediaControlBar x:Name="PART_ControlBar" VerticalAlignment="Bottom" />
 
