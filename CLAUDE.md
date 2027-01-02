@@ -9,6 +9,7 @@ Windows 用の画像・動画ビューアー。返答、コメント、コミッ
   - フォルダを開く処理は、ツリー、一覧、アドレス欄、履歴のどこからでも `State/FolderNavigator.cs` を通す。`MainWindow` で直接開かない
   - 起動時に渡されたファイルは、起動中の IMV があれば `State/OpenRequestChannel.cs`（名前付きパイプ）で渡して終了する。確認用に別の IMV を起動するときは、ユーザーの IMV に渡らないよう、名前を変える
 - `src/RadianTools.UI.Avalonia`: 共通ライブラリ。LibVLC には依存させない（動画の再生は、アプリが `IMediaPlaybackFactory` を実装して `MediaViewerControl` に渡す）
+  - 項目の並ぶ一覧（`ListBox`）を増やすときは、`WheelScroll.Attach` を呼ぶ。Avalonia は、ホイールの行数の設定を使わないため
   - `Windows/Interop/CppTypes.cs` は Cpp2CS の出力なので、手で直さない。Win32 や COM の定義を加えるときは、
     `Windows/Interop/CppTypes.config.json` に加えて `update_cpptypes.bat --no-pause` を実行し、差分を確認する
   - 画像と動画は `ColorManagedImage`、サムネイルは `ThumbnailImage` で描き、設定が有効なら `DisplayColor` がモニターの色に合わせる。

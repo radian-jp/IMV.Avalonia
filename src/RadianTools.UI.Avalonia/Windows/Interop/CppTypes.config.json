@@ -41,6 +41,7 @@
       "SFGAO_",
       "SHGFI_",
       "SHIL_",
+      "SPI_GETWHEELSCROLLLINES",
       "FOLDERID_",
       "CLSID_",
       "IID_",
@@ -69,6 +70,7 @@
       "SHCNRF_",
       "SWP_",
       "SW_RESTORE",
+      "WHEEL_PAGESCROLL",
       "WM_DEVICECHANGE",
       "SICHINTF",
       "GETPROPERTYSTOREFLAGS",
@@ -179,7 +181,8 @@
           "GetWindowPlacement",
           "SetWindowPlacement",
           "SetWindowPos",
-          "ShowWindow"
+          "ShowWindow",
+          "SystemParametersInfoW"
         ]
       }
     ]

@@ -255,6 +255,7 @@ public partial class ThumbnailListView : UserControl, IDisposable
 
         PART_ListBox.ItemsSource = _entries;
         PART_ListBox.AddHandler(KeyDownEvent, PART_ListBox_PreviewKeyDown, RoutingStrategies.Tunnel);
+        WheelScroll.Attach(PART_ListBox);
 
         _scrollStopTimer.Tick += OnScrollStopped;
 

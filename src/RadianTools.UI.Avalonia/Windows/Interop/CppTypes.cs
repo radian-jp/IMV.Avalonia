@@ -110,6 +110,7 @@ public class Constants
     public const int SHIL_LAST = 4;
     public const int SHIL_SMALL = 1;
     public const int SHIL_SYSSMALL = 3;
+    public const uint SPI_GETWHEELSCROLLLINES = 0x00000068U;
     public const int SW_RESTORE = 9;
     public const uint SWP_ASYNCWINDOWPOS = 0x00004000U;
     public const uint SWP_DEFERERASE = 0x00002000U;
@@ -127,6 +128,7 @@ public class Constants
     public const uint SWP_NOSIZE = 0x00000001U;
     public const uint SWP_NOZORDER = 0x00000004U;
     public const uint SWP_SHOWWINDOW = 0x00000040U;
+    public const uint WHEEL_PAGESCROLL = 0xFFFFFFFFU;
     public const uint WM_DEVICECHANGE = 0x00000219U;
 }
 
@@ -901,6 +903,10 @@ public static partial class User32
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial BOOL ShowWindow(HWND hWnd, int nCmdShow);
+
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static unsafe partial BOOL SystemParametersInfoW(uint uiAction, uint uiParam, void* pvParam, uint fWinIni);
 
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvStdcall) })]
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]

@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -153,6 +154,39 @@ public class FolderTreeTests : TestBase
         Assert.IsNull(UsbStorage.Find(@"PC\Phone"));
         Assert.IsNull(UsbStorage.Find(""));
     }
+
+    [TestMethod]
+    public Task ツリーはホイールで設定の行数だけ動く() => RunOnUI(async () =>
+    {
+        var original = WheelScroll.GetLines;
+        var view = new FolderTreeView();
+        var window = new Window { Content = view, Width = 300, Height = 400 };
+        window.Show();
+        try
+        {
+            var root = Root("a", 3000);
+            view._rootItems.Clear();
+            view._rootItems.Add(root);
+            root.IsExpanded = true;
+            await root.LoadChildrenAsync();
+            var list = view.FindControl<ListBox>("treeList")!;
+            list.UpdateLayout();
+            var row = list.GetRealizedContainers().First().Bounds.Height;
+            var viewer = list.FindDescendantOfType<ScrollViewer>()!;
+            WheelScroll.GetLines = () => 3;
+            for (var i = 1; i <= 20; i++)
+            {
+                window.MouseWheel(new Point(100, 100), new Vector(0, -1));
+                list.UpdateLayout();
+                Assert.AreEqual(row * 3 * i, viewer.Offset.Y, 0.5);
+            }
+        }
+        finally
+        {
+            WheelScroll.GetLines = original;
+            window.Close();
+        }
+    });
 
     [TestMethod]
     public Task ツリーで見えるアイテムだけを作る() => RunOnUI(async () =>

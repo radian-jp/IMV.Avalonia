@@ -131,6 +131,7 @@ public partial class FolderTreeView : UserControl, IDisposable
         _rows.Updated += SyncSelection;
         treeList.ItemsSource = _rows.Rows;
         treeList.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        WheelScroll.Attach(treeList);
         treeList.AddHandler(PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
         treeList.AddHandler(ContextRequestedEvent, OnContextRequested);
 

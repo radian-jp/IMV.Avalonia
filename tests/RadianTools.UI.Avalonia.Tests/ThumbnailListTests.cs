@@ -62,10 +62,10 @@ public class ThumbnailListTests : TestBase
         return Path.Combine(Folder, folder);
     }
 
-    private (Window Window, ThumbnailListView List) Show(string? folder, int threads = 1)
+    private (Window Window, ThumbnailListView List) Show(string? folder, int threads = 1, double height = 500)
     {
         var list = new ThumbnailListView { ImageFactory = _factory, LoadThreads = threads };
-        var window = new Window { Width = 660, Height = 500, Content = list };
+        var window = new Window { Width = 660, Height = height, Content = list };
         window.Show();
         list.Folder = folder;
         return (window, list);
@@ -100,6 +100,58 @@ public class ThumbnailListTests : TestBase
         Assert.IsLessThan(100, last);
         CollectionAssert.AreEqual(Enumerable.Range(0, last + 1).Select(i => $"{i:000}.img").ToArray(), _factory.DistinctNames);
         window.Close();
+    });
+
+    [TestMethod]
+    [DataRow(3u, 1000.0, 3)]
+    [DataRow(3u, 350.0, 2)] // 3 段見えているときは、1 段を残す
+    [DataRow(3u, 90.0, 1)] // 1 段も入らない高さでも動く
+    [DataRow(1u, 1000.0, 1)]
+    [DataRow(0u, 1000.0, 0)]
+    [DataRow(uint.MaxValue, 350.0, 3)] // 1 画面ずつ
+    public void ホイールで動かす段数は_設定の行数と見えている段数から決まる(uint lines, double viewport, int rows)
+        => Assert.AreEqual(rows, WheelScroll.GetRows(lines, viewport, 100));
+
+    [TestMethod]
+    public Task ホイールで設定の行数と同じ段数だけ動く() => RunOnUI(async () =>
+    {
+        var original = WheelScroll.GetLines;
+        var (window, list) = Show(CreateImages("a", 500), height: 1000);
+        try
+        {
+            await WaitAsync(() => list.Items[0].Thumbnail != null);
+            var (viewer, row) = (ScrollerOf(list), ListOf(list).GetRealizedContainers().First().Bounds.Height);
+            void Wheel(double delta)
+            {
+                window.MouseWheel(new Point(100, 100), new Vector(0, delta));
+                ListOf(list).UpdateLayout();
+            }
+
+            Assert.IsGreaterThan(row * 4, viewer.Viewport.Height);
+            WheelScroll.GetLines = () => 1;
+            Wheel(-1);
+            Assert.AreEqual(row, viewer.Offset.Y, 0.01);
+            WheelScroll.GetLines = () => 2;
+            Wheel(-2);
+            Assert.AreEqual(row * 5, viewer.Offset.Y, 0.01);
+            Wheel(1);
+            Assert.AreEqual(row * 3, viewer.Offset.Y, 0.01);
+
+            // 目盛りより細かい動きは、これまでどおりの量だけ動かす
+            Wheel(-0.1);
+            Assert.AreEqual(row * 3 + 5, viewer.Offset.Y, 0.01);
+
+            // 端で止まる
+            Wheel(100);
+            Assert.AreEqual(0, viewer.Offset.Y);
+            Wheel(-1000);
+            Assert.AreEqual(viewer.Extent.Height - viewer.Viewport.Height, viewer.Offset.Y, 0.01);
+        }
+        finally
+        {
+            WheelScroll.GetLines = original;
+            window.Close();
+        }
     });
 
     [TestMethod]
