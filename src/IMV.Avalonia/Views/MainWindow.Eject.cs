@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using IMV.IO;
 using IMV.State;
 using RadianTools.UI.Controls;
 using RadianTools.UI.Windows;
@@ -15,12 +16,20 @@ public partial class MainWindow
     private bool _ejecting;
 
     /// <summary>
-    /// ツリーの右クリックメニュー。今のところ、USB でつながっているドライブにだけ表示する
+    /// ツリーの右クリックメニュー。USB でつながっているドライブでは取り出しを、ドライブ以外のフォルダでは IMChg に送る項目を表示する
     /// </summary>
     private async void OnTreeContextRequested(object? sender, FolderContextEventArgs e)
     {
         // ドライブ以外の項目では、機器を調べない
         var drive = e.Item.FilePath;
+        if (IMChgLink.GetSendPath(drive) is { } path && Path.GetPathRoot(path) != path)
+        {
+            var itemIMChg = new MenuItem { Header = "IMChgに送る" };
+            itemIMChg.Click += async (_, _) => await WindowIMChg.SendAsync(this, path);
+            OpenTreeMenu(e, itemIMChg);
+            return;
+        }
+
         if (_ejecting || Path.GetPathRoot(drive) != drive || await Task.Run(() => UsbStorage.Find(drive)) is not { } storage)
             return;
 
@@ -30,6 +39,11 @@ public partial class MainWindow
 
         var item = new MenuItem { Header = "取り出し" };
         item.Click += async (_, _) => await EjectAsync(e.Item.DisplayName, storage);
+        OpenTreeMenu(e, item);
+    }
+
+    private static void OpenTreeMenu(FolderContextEventArgs e, MenuItem item)
+    {
         var menu = new ContextMenu
         {
             ItemsSource = new[] { item },

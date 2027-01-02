@@ -107,6 +107,9 @@ public class IMVConfig
     /// <summary>次と前のページの画像を先に読み込んでおくための、メモリの上限（MB）。0 は先に読み込まない</summary>
     public int ImagePrefetchMB { get; set; } = 512;
 
+    /// <summary>「IMChgに送る」で起動する IMChg.exe のパス。まだ分からない場合は空</summary>
+    public string IMChgPath { get; set; } = "";
+
     /// <summary>設定画面で編集するための写しを作る</summary>
     public IMVConfig Clone()
     {
@@ -128,5 +131,6 @@ public class IMVConfig
         AddressHistory = source.AddressHistory;
         ThumbnailSortKey = source.ThumbnailSortKey;
         ThumbnailSortDescending = source.ThumbnailSortDescending;
+        IMChgPath = source.IMChgPath;
     }
 }

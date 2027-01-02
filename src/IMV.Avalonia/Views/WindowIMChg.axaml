@@ -1,0 +1,41 @@
+<Window
+    x:Class="IMV.Views.WindowIMChg"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="IMChgに送る"
+    Width="480"
+    CanMinimize="False"
+    CanResize="False"
+    Icon="/icon/imv.ico"
+    ShowInTaskbar="False"
+    SizeToContent="Height"
+    WindowStartupLocation="CenterOwner">
+
+    <StackPanel Margin="20" Spacing="16">
+        <TextBlock x:Name="missingText" TextWrapping="Wrap" />
+        <TextBlock Text="IMChg.exe の場所を記憶するので、IMChg を起動してください。起動すると、選んだものを送ります。" TextWrapping="Wrap" />
+        <TextBlock Text="IMChg は、画像の形式をまとめて変換するツールです。まだない場合は、ダウンロードして展開してください。" TextWrapping="Wrap" />
+
+        <StackPanel Spacing="8">
+            <TextBlock Text="IMChg の起動を待っています…" />
+            <ProgressBar IsIndeterminate="True" />
+        </StackPanel>
+
+        <StackPanel
+            HorizontalAlignment="Right"
+            Orientation="Horizontal"
+            Spacing="8">
+            <Button
+                x:Name="downloadButton"
+                Click="OnDownloadClick"
+                Content="ダウンロード先を開く"
+                ToolTip.Tip="ブラウザーで GitHub のページを開く" />
+            <Button
+                MinWidth="100"
+                HorizontalContentAlignment="Center"
+                Click="OnCancelClick"
+                Content="キャンセル"
+                IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

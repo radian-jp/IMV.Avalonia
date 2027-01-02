@@ -63,10 +63,18 @@ public class ImageContextMenu : ContextMenu
                 await OpenLocation(_vm);
         };
 
+        var itemIMChg = new MenuItem { Header = "IMChgに送る" };
+        itemIMChg.Click += async (_, _) =>
+        {
+            if (IMChgLink.GetSendPath(_vm) is { } path && TopLevel.GetTopLevel(_owner) is Window window)
+                await WindowIMChg.SendAsync(window, path);
+        };
+
         Items.Add(itemLocation);
         Items.Add(itemOpen);
         Items.Add(itemExplorer);
         Items.Add(itemImageCopy);
+        Items.Add(itemIMChg);
 
         Opening += (_, e) =>
         {
@@ -80,6 +88,7 @@ public class ImageContextMenu : ContextMenu
             itemExplorer.IsVisible = _vm?.Kind == ThumbnailItemKind.Folder;
             itemOpen.IsVisible = !itemExplorer.IsVisible;
             itemImageCopy.IsVisible = _vm?.IsFolder == false;
+            itemIMChg.IsVisible = IMChgLink.GetSendPath(_vm) != null;
             itemLocation.IsVisible = _vm?.Location != null && OpenLocation != null;
         };
 

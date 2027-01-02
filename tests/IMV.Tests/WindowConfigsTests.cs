@@ -18,7 +18,8 @@ public class WindowConfigsTests : TestBase
     [
         nameof(IMVConfig.MainWindowInfo), nameof(IMVConfig.ImageWindowInfo), nameof(IMVConfig.TreeColumnWidth),
         nameof(IMVConfig.LastFolder), nameof(IMVConfig.AddressHistory),
-        nameof(IMVConfig.ThumbnailSortKey), nameof(IMVConfig.ThumbnailSortDescending)
+        nameof(IMVConfig.ThumbnailSortKey), nameof(IMVConfig.ThumbnailSortDescending),
+        nameof(IMVConfig.IMChgPath)
     ];
 
     /// <summary>設定の項目名と値。サムネイルのキャッシュの設定は、中の項目に分ける</summary>
