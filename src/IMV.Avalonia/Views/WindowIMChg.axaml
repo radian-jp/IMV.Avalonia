@@ -13,12 +13,25 @@
 
     <StackPanel Margin="20" Spacing="16">
         <TextBlock x:Name="missingText" TextWrapping="Wrap" />
-        <TextBlock Text="IMChg.exe の場所を記憶するので、IMChg を起動してください。起動すると、選んだものを送ります。" TextWrapping="Wrap" />
-        <TextBlock Text="IMChg は、画像の形式をまとめて変換するツールです。まだない場合は、ダウンロードして展開してください。" TextWrapping="Wrap" />
 
-        <StackPanel Spacing="8">
-            <TextBlock Text="IMChg の起動を待っています…" />
-            <ProgressBar IsIndeterminate="True" />
+        <!--  古いバージョンの場合のお知らせ  -->
+        <StackPanel
+            x:Name="oldPanel"
+            IsVisible="False"
+            Spacing="16">
+            <TextBlock x:Name="oldText" TextWrapping="Wrap" />
+            <TextBlock Text="新しいものを使う場合は、キャンセルして、新しい IMChg を起動してから、もう一度送ってください。" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!--  起動を待つ場合  -->
+        <StackPanel x:Name="waitPanel" Spacing="16">
+            <TextBlock Text="IMChg.exe の場所を記憶するので、IMChg を起動してください。起動すると、選んだものを送ります。" TextWrapping="Wrap" />
+            <TextBlock Text="IMChg は、画像の形式をまとめて変換するツールです。まだない場合は、ダウンロードして展開してください。" TextWrapping="Wrap" />
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="IMChg の起動を待っています…" />
+                <ProgressBar IsIndeterminate="True" />
+            </StackPanel>
         </StackPanel>
 
         <StackPanel
@@ -30,6 +43,12 @@
                 Click="OnDownloadClick"
                 Content="ダウンロード先を開く"
                 ToolTip.Tip="ブラウザーで GitHub のページを開く" />
+            <Button
+                x:Name="sendButton"
+                MinWidth="100"
+                HorizontalContentAlignment="Center"
+                Content="このまま送る"
+                IsVisible="False" />
             <Button
                 MinWidth="100"
                 HorizontalContentAlignment="Center"
